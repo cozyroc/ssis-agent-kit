@@ -27,6 +27,8 @@ keep going until every package has run successfully. If command output is cut of
    `<kit>/examples/Smoke/Build.cs` adds Sequence, parameterised source, Multicast, Data Conversion, replace-column, more aggregates.
    `<kit>/examples/Extras/Build.cs` adds Union All, Merge Join (with MarkSorted), a Type 1 Slowly Changing Dimension with an
    OLE DB Command, and a Foreach file loop.
+   `<kit>/examples/Ingest/Build.cs` adds Flat File Source with bad rows redirected to an error table, File System copy/delete
+   (archive), ADO.NET and ODBC sources and destinations, For Loop + Expression Task, and Execute Package with a parameter binding.
 3. **Build + validate**: `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/build.ps1 -Source Build.cs <args for your program>`
    It compiles with SsisKit and runs your program, which validates every package and saves the `.ispac`.
    **Do steps 3, 4 and 6 in one call** once it builds: add `-Run * -Param "LoadDate=2026-10-15,ExportFolder=C:\out" -Dtproj <projectFolder>`
@@ -82,6 +84,15 @@ var ua = f.UnionAll("UA", a.Out(), b.Out());                                // c
 var mj = f.MergeJoin("MJ", left, right, "inner", 1, new[]{"Id","Amount"}, new[]{"Name"});  // sorted inputs (f.Sort or f.MarkSorted)
 var scd = f.Scd("SCD", s.Out(), dw, "dim.Customer", keys: new[]{"CustomerID"}, changing: new[]{"City"});  // + New/Changing outputs
 var loop = p.ForEachFile("FEL Files", "@[$Project::ImportFolder]", "*.csv", "User::File");  // tasks go inside: loop.DataFlow(p, ...)
+var ff = f.FlatFileSource("FFS", "Orders File", @"C:\in\sample.csv", new[]{"Id:i4", "Name:str(50)", "Amount:numeric(18,2)"},
+                          pathExpression: "@[User::File]");                // reads CSV (header, '"' qualifier, 1252) from the loop's file
+var bad = f.RedirectErrors(ff);                                             // bad rows -> bad (ErrorCode, ErrorColumn); good rows -> ff.Out()
+loop.Chain(f.Task, loop.FileTask("FST Archive", FileOp.MoveFile, "User::File", "User::ArchiveFolder"));  // Copy/Move/Delete/Rename file, folders
+var ado = proj.AdoNet("Src", "localhost", "Db"); var odbc = proj.Odbc("Dw", "Driver={ODBC Driver 18 for SQL Server};Server=...;Trusted_Connection=Yes;");
+f.OdbcDest("DST", f.AdoNetSource("SRC", ado, "SELECT ...").Out(), odbc, "dbo.X");   // also f.OdbcSource, f.AdoNetDest(..., "\"dbo\".\"X\"")
+var fl = p.ForLoop("FLC", "@[User::i] = 0", "@[User::i] < 3", "@[User::i] = @[User::i] + 1");  // add tasks inside: fl.SqlTask(...)
+fl.ExpressionTask("EXP Sum", "@[User::Total] = @[User::Total] + @[User::i]");
+child.PackageParam("Batch", TypeCode.Int32, 0);  fl.ExecutePackage("EPT Child", "Child", "Batch=User::i");  // project reference
 p.Chain(t, f.Task, logTask);                                                // success precedence constraints
 return proj.Save(@"C:\out\Name.ispac") == 0 ? 0 : 2;                        // validates all packages, then saves
 ```
@@ -98,6 +109,8 @@ Expression helpers (return SSIS expression text): `Ssis.Str("Sales_")` -> escape
 SsisProject(string name)
 Parameter         Param(string name, TypeCode type, object value, bool required = false)   // TypeCode.String/Int32/DateTime/Boolean...
 ConnectionManager OleDb(string name, string server, string database)                        // project-level .conmgr
+ConnectionManager AdoNet(string name, string server, string database)                       // ADO.NET SqlClient, Windows auth
+ConnectionManager Odbc(string name, string connectionString)                                // e.g. "Driver={ODBC Driver 18 for SQL Server};Server=..;Database=..;Trusted_Connection=Yes;TrustServerCertificate=Yes;"
 Package           Package(string name)                                                      // adds Name.dtsx, LocaleID 1033
 int               Save(string ispacPath)                    // validate all + save; returns validation error count (+1 if the save failed)
 
@@ -107,6 +120,15 @@ Variable  p.ExprVar(string name, object initial, string expr)                // 
                                                                              // value (a source reading SQL from it gets metadata from it)
 TaskHost  parent.SqlTask(string name, ConnectionManager cm, string sql)      // Execute SQL Task
 TaskHost  parent.CreateFolder(string name, string folderVariable)            // File System Task, "User::Folder"; ok if it exists
+TaskHost  parent.FileTask(string name, FileOp op, string sourceVariable, string destinationVariable = null, bool overwrite = true)
+                                                                             // FileOp.CopyFile MoveFile RenameFile DeleteFile CreateFolder CopyFolder
+                                                                             // MoveFolder DeleteFolder DeleteFolderContent; paths in String variables;
+                                                                             // copy/move destination = a folder variable, rename destination = full path
+TaskHost  parent.ExecutePackage(string name, string childPackage, params string[] bindings)   // same project; bindings "ChildParam=User::Var"
+                                                                             // or "ChildParam=$Project::P"; the child declares it with p.PackageParam
+Parameter p.PackageParam(string name, TypeCode type, object value, bool required = false)    // $Package::Name
+TaskHost  parent.ExpressionTask(string name, string expression)              // "@[User::Total] = @[User::Total] + 1"
+ForLoop   parent.ForLoop(string name, string init, string condition, string step)   // tasks go inside, like ForEachFile
 Flow      parent.DataFlow(Package p, string name)  /  p.DataFlow(string name)
 Sequence  parent.Sequence(string name)
 ForEachLoop parent.ForEachFile(string name, string folderExpr, string fileSpec, string fileVariable, bool recurse = false)
@@ -119,6 +141,11 @@ string    Ssis.Str(text)  Ssis.Cat(params parts)  Ssis.PathJoin(folderExpr, file
 // Flow (data flow); every method returns a Comp. Pass outputs as c.Out(), c.Out("Name"), lk.Match, lk.NoMatch, f.NewOutput(mc)
 Source(name, cm, sql)                         SourceFromVariable(name, cm, "User::Sql")
 SourceWithParams(name, cm, sqlWithQuestionMarks, params string[] variables)     // "$Project::LoadDate", "User::X"
+AdoNetSource(name, adoCm, sql)                OdbcSource(name, odbcCm, sql)
+FlatFileSource(name, connName, initialPath, string[] columns, delimiter = ",", header = true, textQualifier = "\"", codePage = 1252,
+               string pathExpression = null, bool emptyAsNull = true)   // columns "Name:type" in file order; creates the FLATFILE connection;
+                                              // pathExpression (e.g. "@[User::File]") sets its path at run time + delays validation
+IDTSOutput100 RedirectErrors(Comp c)          // bad rows of c go to the returned error output (ErrorCode, ErrorColumn + the input columns)
 Derived(name, from, params Col[] cols)        // new Col(newName, type, expr) or new Col(existing, "replace", expr)
 Split(name, from, defaultOutputName, params string[] nameExprPairs)            // "Big", "Amount > 1000", "Small", "Amount < 10"
 RowCount(name, from, "User::Rows")            Multicast(name, from)   +  IDTSOutput100 NewOutput(Comp multicast)
@@ -138,6 +165,8 @@ Scd(name, from, cm, "dim.Table", string[] keys, string[] changing = null, string
                                               // "Unchanged Output", "Fixed Attribute Output". Type 1: New -> OleDbDest, Changing -> OleDbCommand UPDATE
 FlatFileDest(name, from, connName, initialPath, string[] columns = null, string delimiter = ",", bool header = true)  // creates the FLATFILE connection; path via
                                                                                 // p.Connections[connName].Expr("ConnectionString", "@[User::File]")
+AdoNetDest(name, from, adoCm, "\"dbo\".\"X\"", batchSize = 0)   // bulk insert when possible; maps by column name
+OdbcDest(name, from, odbcCm, "dbo.X", batchSize = 1000)         // batch insert; maps by column name
 // Low level, for components without a helper (class IDs: Microsoft.UnionAll, Microsoft.MergeJoin, Microsoft.Merge,
 // Microsoft.OLEDBCommand, Microsoft.CharacterMap, ...):
 Comp c = f.Add(classId, name);  f.Connect(output, c);  f.Use(c, column[, DTSUsageType.UT_READWRITE]);  c.W.SetComponentProperty(prop, value);  Flow.Reinit(c);  // reads metadata
@@ -207,6 +236,15 @@ p.Chain(mk, f.Task);
 - dtexec warning `The output column "X" ... is not subsequently used in the Data Flow task` is harmless; drop the column from the
   source SELECT to silence it. "Folder already exists" from the File System Task is also harmless (SSIS 17 has no switch to silence it).
   `run.ps1` marks both `(harmless: ...)`.
+- **Flat File Source**: list every column of the file in order; `str` for a 1252 file (`wstr` needs `codePage: 1200`, a UTF-16 file -
+  the kit stops you otherwise). Values that do not convert (e.g. `abc` in a numeric column) fail the package unless you call
+  `f.RedirectErrors(src)` and send the returned output to a table. Empty fields become NULL (`emptyAsNull`).
+- **Paths known only at run time** (a loop's file variable is empty when the package is validated) need `DelayValidation`:
+  `FileTask` and `FlatFileSource(pathExpression: ...)` set it; set `task.DelayValidation = true` yourself on other tasks that read such a variable.
+- **ADO.NET / ODBC**: the kit finds the built-in components by creation name (third-party ones with the same display name are skipped).
+  ODBC needs the 64-bit driver on the machine that runs the package (dtexec is 64-bit). ADO.NET destination table names are quoted `"dbo"."X"`.
+- **Execute Package** uses a project reference: the child must be in the same project. Bind each child parameter
+  (`p.PackageParam`) to a parent variable or parameter; values flow parent -> child only.
 - Flat File destinations **do not create folders**: "Cannot open the datafile" means the folder is missing - add `CreateFolder` before the data flow.
 - Flat File: the kit writes `wstr` columns as non-Unicode `str` (fine for CSV). Header names come from the upstream column names - name your columns as the file needs.
   Any numeric type can go straight to a flat file (`DT_UI8` counts need no conversion). `DT_CY` is written without trailing zeros

@@ -76,6 +76,9 @@ public class Agg
     public static Agg Max(string col, string output = null) { return new Agg { Input = col, Output = output ?? col, Kind = 7 }; }
 }
 
+/// <summary>File System Task operations (values = SSIS DTSFileSystemOperation).</summary>
+public enum FileOp { CopyFile = 0, MoveFile = 1, DeleteFile = 2, RenameFile = 3, CreateFolder = 5, CopyFolder = 6, MoveFolder = 7, DeleteFolder = 8, DeleteFolderContent = 9 }
+
 /// <summary>A data-flow component: metadata + design-time wrapper.</summary>
 public class Comp
 {
@@ -217,6 +220,99 @@ public class Flow
             parts.Add("\"Parameter" + i + ":Input\"," + v.ID + ";");   // v.ID already has braces
         }
         s.W.SetComponentProperty("ParameterMapping", string.Join("", parts));
+        Reinit(s); return s;
+    }
+
+    /// <summary>Class ID of a built-in Microsoft component, looked up in the SSIS version being built (the ADO.NET and ODBC
+    /// components' IDs contain that version). Third-party components with similar names are skipped.</summary>
+    static readonly Dictionary<string, string> BuiltInIds = new Dictionary<string, string>();
+    static string BuiltIn(string creationNamePart, string displayName)
+    {
+        lock (BuiltInIds)
+        {
+            if (BuiltInIds.TryGetValue(creationNamePart, out var id)) return id;
+            foreach (PipelineComponentInfo ci in new Application().PipelineComponentInfos)
+                if (ci.CreationName.IndexOf(creationNamePart, StringComparison.OrdinalIgnoreCase) >= 0 &&
+                    (ci.CreationName.StartsWith("Microsoft.") || ci.CreationName.StartsWith("DTSAdapter.")))
+                    return BuiltInIds[creationNamePart] = ci.CreationName;
+            throw new Exception(displayName + " is not installed with this SSIS version (scripts\\doctor.ps1 lists the installed versions)");
+        }
+    }
+
+    /// <summary>Flat File Source plus its connection manager. columns = the file's columns in order, as "Name:type"
+    /// ("CustomerID:i4", "Name:str(50)", "Amount:numeric(18,2)", "OrderDate:dbdate"; see SsisType). Delimited, header row,
+    /// fields optionally quoted with textQualifier, LocaleID 1033 (numbers with '.', dates yyyy-MM-dd), empty fields -> NULL.
+    /// codePage: 1252 (default), 65001 = UTF-8, 1200 = UTF-16 (only then may columns be wstr). In a non-Unicode file text
+    /// columns are str(n) - convert to wstr with f.Convert(...) when the destination is nvarchar.
+    /// pathExpression (e.g. "@[User::CurrentFile]" inside a Foreach loop) sets the file at run time; then the file need not
+    /// exist at build time (validation of the connection and the data flow is delayed). Otherwise initialPath must exist.
+    /// The connection manager is p.Connections[connName].</summary>
+    public Comp FlatFileSource(string name, string connName, string initialPath, string[] columns, string delimiter = ",", bool header = true,
+                               string textQualifier = "\"", int codePage = 1252, string pathExpression = null, bool emptyAsNull = true)
+    {
+        if (columns == null || columns.Length == 0) throw new ArgumentException(name + ": list the file's columns as \"Name:type\", e.g. \"CustomerID:i4\", \"Name:str(50)\"");
+        bool unicode = codePage == 1200;
+        var ff = Package.Connections.Add("FLATFILE");
+        ff.Name = connName;
+        ff.ConnectionString = initialPath;
+        ff.Properties["Format"].SetValue(ff, "Delimited");
+        ff.Properties["ColumnNamesInFirstDataRow"].SetValue(ff, header);
+        ff.Properties["Unicode"].SetValue(ff, unicode);
+        if (!unicode) ff.Properties["CodePage"].SetValue(ff, codePage);
+        ff.Properties["LocaleID"].SetValue(ff, 1033);
+        ff.Properties["HeaderRowDelimiter"].SetValue(ff, "\r\n");
+        ff.Properties["RowDelimiter"].SetValue(ff, "\r\n");
+        ff.Properties["TextQualifier"].SetValue(ff, string.IsNullOrEmpty(textQualifier) ? "<none>" : textQualifier);
+        var ffi = (Wrap.IDTSConnectionManagerFlatFile100)ff.InnerObject;
+        for (int i = 0; i < columns.Length; i++)
+        {
+            int colon = columns[i].IndexOf(':');
+            if (colon < 1) throw new ArgumentException(name + ": column '" + columns[i] + "' must be \"Name:type\", e.g. \"Amount:numeric(18,2)\"");
+            string colName = columns[i].Substring(0, colon).Trim();
+            var t = SsisType.Parse(columns[i].Substring(colon + 1));
+            if (t.Type == Wrap.DataType.DT_WSTR && !unicode)
+                throw new ArgumentException(name + ": " + colName + " is wstr but the file is not Unicode (codePage " + codePage + "). Read it as str(" + t.Length +
+                    ") and convert with f.Convert(..., new Col(\"" + colName + "W\", \"wstr(" + t.Length + ")\", \"" + colName + "\")) if the destination is nvarchar.");
+            bool text = t.Type == Wrap.DataType.DT_STR || t.Type == Wrap.DataType.DT_WSTR;
+            var c = ffi.Columns.Add();
+            c.ColumnType = "Delimited";
+            c.ColumnDelimiter = i == columns.Length - 1 ? "\r\n" : delimiter;
+            c.TextQualified = text && !string.IsNullOrEmpty(textQualifier);
+            c.DataType = t.Type;
+            c.ColumnWidth = 0;
+            c.MaximumWidth = text ? t.Length : 0;
+            c.DataPrecision = t.Precision;
+            c.DataScale = t.Scale;   // text columns take the connection's code page
+            ((Wrap.IDTSName100)c).Name = colName;
+        }
+        if (pathExpression != null)
+        {
+            ff.SetExpression("ConnectionString", pathExpression);
+            ff.DelayValidation = true; Task.DelayValidation = true;   // the file exists only at run time
+        }
+        var s = Add("Microsoft.FlatFileSource", name);
+        s.Meta.RuntimeConnectionCollection[0].ConnectionManager = DtsConvert.GetExtendedInterface(ff);
+        s.Meta.RuntimeConnectionCollection[0].ConnectionManagerID = ff.ID;
+        s.W.SetComponentProperty("RetainNulls", emptyAsNull);
+        try { s.W.AcquireConnections(null); } catch { }   // metadata comes from the connection's column list, not the file
+        try { s.W.ReinitializeMetaData(); } finally { try { s.W.ReleaseConnections(); } catch { } }
+        return s;
+    }
+
+    /// <summary>ADO.NET Source from a SQL command (connection from proj.AdoNet(...)).</summary>
+    public Comp AdoNetSource(string name, ConnectionManager cm, string sql)
+    {
+        var s = Add(BuiltIn("DataReaderSourceAdapter", "ADO NET Source"), name); SetConn(s, cm);
+        s.W.SetComponentProperty("AccessMode", 2); s.W.SetComponentProperty("SqlCommand", sql);
+        Reinit(s); return s;
+    }
+
+    /// <summary>ODBC Source from a SQL command (connection from proj.Odbc(...)). Batch fetch. varchar comes out as str (code page
+    /// 1252), nvarchar as wstr.</summary>
+    public Comp OdbcSource(string name, ConnectionManager cm, string sql)
+    {
+        var s = Add(BuiltIn("ODBCSource", "ODBC Source"), name); SetConn(s, cm);
+        s.W.SetComponentProperty("AccessMode", 1); s.W.SetComponentProperty("SqlCommand", sql);   // 0 table, 1 SQL command
         Reinit(s); return s;
     }
 
@@ -567,6 +663,64 @@ public class Flow
         return d;
     }
 
+    /// <summary>ADO.NET Destination (bulk insert when the provider supports it, i.e. SqlClient) mapped by column name.
+    /// table as the provider quotes it, e.g. "\"dbo\".\"Sales\"" or "dbo.Sales".</summary>
+    public Comp AdoNetDest(string name, IDTSOutput100 from, ConnectionManager cm, string table, int batchSize = 0)
+    {
+        var d = Add(BuiltIn("ADONETDestination", "ADO NET Destination"), name); SetConn(d, cm);
+        d.W.SetComponentProperty("TableOrViewName", table);
+        d.W.SetComponentProperty("BatchSize", batchSize);
+        d.W.SetComponentProperty("UseBulkInsertWhenPossible", true);
+        Reinit(d);
+        Connect(from, d);
+        MapByName(d);
+        return d;
+    }
+
+    /// <summary>ODBC Destination (batch inserts) mapped by column name. table e.g. "dbo.Sales".</summary>
+    public Comp OdbcDest(string name, IDTSOutput100 from, ConnectionManager cm, string table, int batchSize = 1000)
+    {
+        var d = Add(BuiltIn("ODBCDst", "ODBC Destination"), name); SetConn(d, cm);
+        d.W.SetComponentProperty("TableName", table);
+        d.W.SetComponentProperty("InsertMethod", 1);   // 0 row by row, 1 batch
+        d.W.SetComponentProperty("BatchSize", batchSize);
+        Reinit(d);
+        Connect(from, d);
+        MapByName(d);
+        return d;
+    }
+
+    /// <summary>Sends rows that fail in component c (conversion errors, truncation, constraint violations at a destination)
+    /// to its error output instead of failing the data flow, and returns that output - always wire it, e.g. to an error table:
+    /// f.OleDbDest("DST Errors", f.RedirectErrors(der), dw, "[dbo].[LoadErrors]") (columns ErrorCode, ErrorColumn + the
+    /// input columns). Call it right after creating c. Lookup no-matches are separate: use lk.NoMatch.</summary>
+    public IDTSOutput100 RedirectErrors(Comp c)
+    {
+        var r = DTSRowDisposition.RD_RedirectRow; var unused = DTSRowDisposition.RD_NotUsed;
+        foreach (IDTSInput100 i in c.Meta.InputCollection)
+        {
+            if (i.ErrorRowDisposition != unused) i.ErrorRowDisposition = r;
+            if (i.TruncationRowDisposition != unused) i.TruncationRowDisposition = r;
+            foreach (IDTSInputColumn100 col in i.InputColumnCollection)
+            {
+                if (col.ErrorRowDisposition != unused) col.ErrorRowDisposition = r;
+                if (col.TruncationRowDisposition != unused) col.TruncationRowDisposition = r;
+            }
+        }
+        foreach (IDTSOutput100 o in c.Meta.OutputCollection)
+        {
+            if (o.IsErrorOut) continue;
+            if (o.ErrorRowDisposition != unused) o.ErrorRowDisposition = r;
+            if (o.TruncationRowDisposition != unused) o.TruncationRowDisposition = r;
+            foreach (IDTSOutputColumn100 col in o.OutputColumnCollection)
+            {
+                if (col.ErrorRowDisposition != unused) col.ErrorRowDisposition = r;
+                if (col.TruncationRowDisposition != unused) col.TruncationRowDisposition = r;
+            }
+        }
+        return c.ErrorOut;
+    }
+
     void MapByName(Comp dest, bool flatFile = false)
     {
         var cols = dest.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>()
@@ -665,6 +819,27 @@ public class SsisProject
         return item.ConnectionManager;
     }
 
+    /// <summary>Project ADO.NET connection manager for SQL Server (SqlClient, Windows auth), saved as name.conmgr.
+    /// For another ADO.NET provider: P.ConnectionManagerItems.Add("ADO.NET:" + providerTypeName, name + ".conmgr").</summary>
+    public ConnectionManager AdoNet(string name, string server, string database)
+    {
+        var item = P.ConnectionManagerItems.Add("ADO.NET:System.Data.SqlClient.SqlConnection, System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089", name + ".conmgr");
+        item.ConnectionManager.Name = name;
+        item.ConnectionManager.ConnectionString = "Data Source=" + server + ";Initial Catalog=" + database + ";Integrated Security=True;";
+        return item.ConnectionManager;
+    }
+
+    /// <summary>Project ODBC connection manager, saved as name.conmgr. connectionString is a DSN-less ODBC string, e.g.
+    /// "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=Sales;Trusted_Connection=Yes;TrustServerCertificate=Yes;"
+    /// or "DSN=MyDsn;". The driver must be installed in 64-bit (Get-OdbcDriver -Platform 64-bit lists them).</summary>
+    public ConnectionManager Odbc(string name, string connectionString)
+    {
+        var item = P.ConnectionManagerItems.Add("ODBC", name + ".conmgr");
+        item.ConnectionManager.Name = name;
+        item.ConnectionManager.ConnectionString = connectionString;
+        return item.ConnectionManager;
+    }
+
     /// <summary>Adds a package (LocaleID 1033). Use the returned instance - it sees project connections and parameters.</summary>
     public Package Package(string name)
     {
@@ -738,13 +913,95 @@ public static class Ssis
     /// Put it before any data flow that writes files there: Flat File destinations do not create folders.</summary>
     public static TaskHost CreateFolder(this IDTSSequence parent, string name, string folderVariable)
     {
+        return FileTask(parent, name, FileOp.CreateFolder, folderVariable);   // overwrite = do not fail when the folder exists
+    }
+
+    /// <summary>File System Task. Paths come from String variables (usually expression variables or a Foreach loop's file
+    /// variable): "User::CurrentFile". CopyFile/MoveFile: destination = the target folder (keeps the file name) or a full
+    /// file path. RenameFile: destination = the new full path (a different folder moves it). CopyFolder/MoveFolder: destination
+    /// = the target folder. DeleteFile/DeleteFolder/DeleteFolderContent/CreateFolder take no destination.
+    /// overwrite: replace existing destination files (and for CreateFolder: succeed if the folder exists).</summary>
+    public static TaskHost FileTask(this IDTSSequence parent, string name, FileOp op, string sourceVariable, string destinationVariable = null, bool overwrite = true)
+    {
+        bool needsDest = op == FileOp.CopyFile || op == FileOp.MoveFile || op == FileOp.RenameFile || op == FileOp.CopyFolder || op == FileOp.MoveFolder;
+        if (needsDest && destinationVariable == null) throw new ArgumentException(name + ": " + op + " needs a destination variable");
+        if (!needsDest && destinationVariable != null) throw new ArgumentException(name + ": " + op + " takes no destination");
         var th = (TaskHost)parent.Executables.Add("STOCK:FileSystemTask");
         th.Name = SafeName(name);
-        th.Properties["Operation"].SetValue(th, 5);              // DTSFileSystemOperation.CreateDirectory (verified)
+        th.Properties["Operation"].SetValue(th, (int)op);   // DTSFileSystemOperation values (verified)
         th.Properties["IsSourcePathVariable"].SetValue(th, true);
-        th.Properties["Source"].SetValue(th, folderVariable);
-        th.Properties["OverwriteDestinationFile"].SetValue(th, true);   // do not fail when the folder exists
+        th.Properties["Source"].SetValue(th, sourceVariable);
+        if (needsDest)
+        {
+            th.Properties["IsDestinationPathVariable"].SetValue(th, true);
+            th.Properties["Destination"].SetValue(th, destinationVariable);
+        }
+        th.Properties["OverwriteDestinationFile"].SetValue(th, overwrite);
+        th.DelayValidation = true;   // paths are known only at run time (a loop's file variable is empty when the package is validated)
         return th;
+    }
+
+    /// <summary>Execute Package Task that runs another package of this project (project reference). The child sees the project
+    /// parameters and connections; bindings set the child's package parameters: "ChildParam=User::Var" or "ChildParam=$Project::Param"
+    /// (create them in the child with child.PackageParam(...)).</summary>
+    public static TaskHost ExecutePackage(this IDTSSequence parent, string name, string childPackage, params string[] bindings)
+    {
+        var th = (TaskHost)parent.Executables.Add("STOCK:ExecutePackageTask");
+        th.Name = SafeName(name);
+        th.Properties["UseProjectReference"].SetValue(th, true);
+        th.Properties["PackageName"].SetValue(th, childPackage.EndsWith(".dtsx", StringComparison.OrdinalIgnoreCase) ? childPackage : childPackage + ".dtsx");
+        if (bindings.Length > 0)
+        {
+            // The task is a COM object without IDispatch: reach its parameter assignments through the typed interop assembly of
+            // the SSIS version being built (loaded here, so build scripts need no extra reference)
+            var ver = typeof(Package).Assembly.GetName().Version;
+            var wrap = System.Reflection.Assembly.Load("Microsoft.SqlServer.ExecPackageTaskWrap, Version=" + ver + ", Culture=neutral, PublicKeyToken=89845dcd8080cc91");
+            const string ns = "Microsoft.SqlServer.Dts.Tasks.ExecutePackageTask.";
+            Type task = wrap.GetType(ns + "IDTSExecutePackage100", true), list = wrap.GetType(ns + "IDTSParameterAssignments", true),
+                 item = wrap.GetType(ns + "IDTSParameterAssignment", true);
+            var assignments = task.GetProperty("ParameterAssignments").GetValue(th.InnerObject);
+            foreach (var b in bindings)
+            {
+                int eq = b.IndexOf('=');
+                if (eq < 1) throw new ArgumentException(name + ": binding '" + b + "' must be \"ChildParam=User::Var\" or \"ChildParam=$Project::Param\"");
+                var a = list.GetMethod("Add").Invoke(assignments, null);
+                item.GetProperty("ParameterName").SetValue(a, b.Substring(0, eq).Trim());
+                item.GetProperty("BindedVariableOrParameterName").SetValue(a, b.Substring(eq + 1).Trim());
+            }
+        }
+        return th;
+    }
+
+    /// <summary>Package parameter (for a child package run by ExecutePackage, or set per run with /Set). Project parameters
+    /// (proj.Param) are usually simpler: every package sees them.</summary>
+    public static Parameter PackageParam(this Package p, string name, TypeCode type, object value, bool required = false)
+    {
+        var prm = p.Parameters.Add(name, type);
+        prm.Value = value; prm.Required = required; prm.Sensitive = false;
+        return prm;
+    }
+
+    /// <summary>Expression Task: evaluates an assignment, e.g. "@[User::Total] = @[User::Total] + @[User::Rows]".</summary>
+    public static TaskHost ExpressionTask(this IDTSSequence parent, string name, string expression)
+    {
+        string id = null;
+        foreach (TaskInfo ti in new Application().TaskInfos)
+            if (ti.CreationName.StartsWith("Microsoft.SqlServer.Dts.Tasks.ExpressionTask.ExpressionTask,")) { id = ti.CreationName; break; }
+        if (id == null) throw new Exception("Expression Task is not installed with this SSIS version");
+        var th = (TaskHost)parent.Executables.Add(id);
+        th.Name = SafeName(name);
+        th.Properties["Expression"].SetValue(th, expression);
+        return th;
+    }
+
+    /// <summary>For Loop container: init, condition and step are SSIS expressions on variables, e.g.
+    /// ForLoop("FLC Batches", "@[User::i] = 0", "@[User::i] < 3", "@[User::i] = @[User::i] + 1"). Add tasks to it like to a package.</summary>
+    public static ForLoop ForLoop(this IDTSSequence parent, string name, string init, string condition, string step)
+    {
+        var loop = (ForLoop)parent.Executables.Add("STOCK:FORLOOP");
+        loop.Name = SafeName(name);
+        loop.InitExpression = init; loop.EvalExpression = condition; loop.AssignExpression = step;
+        return loop;
     }
 
     /// <summary>Property expression on any task/connection, e.g. .Expr("SqlStatementSource", "...").</summary>

@@ -12,19 +12,19 @@ with `dtexec` or in SSISDB. The kit generates **project deployment model** proje
 
 | Area | Supported with one helper call each |
 |---|---|
-| **Project** | Project parameters (typed, required or not); project-level OLE DB connection managers (MSOLEDBSQL, Windows auth); several packages per project; `DontSaveSensitive` protection; target SQL Server 2016, 2017, 2019, 2022 or 2025 |
-| **Package** | Variables; expression variables; property expressions on any task, container or connection (file names, connection strings, SQL text) |
-| **Control flow** | Execute SQL Task; File System Task (create folder); Data Flow Task; Sequence Container; Foreach Loop with the File Enumerator (folder, file mask, recursion, file-name variable); success precedence chains |
-| **Data flow sources** | OLE DB Source from SQL text, from a variable, or with `?` parameters mapped to variables |
+| **Project** | Project parameters (typed, required or not); project-level OLE DB (MSOLEDBSQL), ADO.NET (SqlClient) and ODBC connection managers; several packages per project; `DontSaveSensitive` protection; target SQL Server 2016, 2017, 2019, 2022 or 2025 |
+| **Package** | Variables; expression variables; package parameters; property expressions on any task, container or connection (file names, connection strings, SQL text) |
+| **Control flow** | Execute SQL Task; File System Task (create folder, copy, move, rename, delete files and folders); Execute Package Task (project reference, child parameters bound to parent variables); Expression Task; Data Flow Task; Sequence Container; For Loop; Foreach Loop with the File Enumerator (folder, file mask, recursion, file-name variable); success precedence chains |
+| **Data flow sources** | OLE DB Source from SQL text, from a variable, or with `?` parameters mapped to variables; ADO.NET Source; ODBC Source; Flat File Source (delimited, header, text qualifier, code page, path from a variable for file loops) |
 | **Transformations** | Derived Column; Data Conversion; Conditional Split; Lookup (full cache, join and return columns, redirect / ignore / fail on no match); Aggregate (group by, count, count all, count distinct, sum, avg, min, max with the output types SSIS requires); Sort (with duplicate removal); Multicast; Union All; Merge Join (inner, left, full; sorted-input flags set for you); Row Count; OLE DB Command (parameterized SQL per row); Slowly Changing Dimension (business key, Type 1 changing, Type 2 historical and fixed attributes) |
-| **Destinations** | OLE DB Destination (fast load, columns mapped by name, unmapped columns reported); Flat File Destination with its own connection manager (delimiter, header, column order, US locale for numbers) |
-| **Error handling** | Lookup no-match output (redirect, ignore or fail); data errors fail the component by default, so bad rows never vanish silently. Redirecting another component's error rows takes two lines of object-model code (set `ErrorRowDisposition`, wire `c.ErrorOut`) |
+| **Destinations** | OLE DB Destination (fast load, columns mapped by name, unmapped columns reported); Flat File Destination with its own connection manager (delimiter, header, column order, US locale for numbers); ADO.NET Destination (bulk insert); ODBC Destination (batch insert) |
+| **Error handling** | Lookup no-match output (redirect, ignore or fail); data errors fail the component by default, so bad rows never vanish silently; one call redirects any component's bad rows to an error output (error code and column) for an error table |
 | **Expressions** | Helpers that build SSIS expression strings (quoting, concatenation, paths, `yyyyMM` and ISO dates), so agents never hand-escape `\"` or `\\` |
 
 **Outside the helpers**, an agent can still use the full object model in the same `Build.cs`: `Flow.Add(classId, name)` adds
 any data-flow component, and `Executables.Add("STOCK:...")` any task. Those paths work but have no kit-specific guidance
-yet: Script Task / Script Component, Execute Package, Send Mail, FTP, For Loop, Excel / ADO.NET / ODBC / XML sources and
-destinations, Flat File Source, CDC, fuzzy and term components, and third-party components.
+yet: Script Task / Script Component, Send Mail, FTP, Excel / XML sources and destinations, CDC, fuzzy and term
+components, and third-party components.
 
 ## How it compares
 
@@ -87,7 +87,7 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 | Path | What it is |
 |---|---|
 | `SKILL.md` | The skill: workflow, API cheat sheet, environment facts, and every gotcha seen in practice. Agents read this first. |
-| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL, File System and Foreach file loop, expression variables and property expressions, and data-flow components (OLE DB source/destination/command, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Slowly Changing Dimension, Data Conversion, Flat File). |
+| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Slowly Changing Dimension, Data Conversion, Flat File source and destination). |
 | `scripts/build.ps1` | Compiles your `Build.cs` with the kit (Roslyn, x64, SSIS assemblies of `-Target`), runs it, validates every package and saves the `.ispac`; with `-Run * -Param ... -Dtproj` it also runs every package and writes the project in the same call. Compile errors on kit calls get a `HINT:` line. |
 | `scripts/run.ps1` | Runs or validates a package from an `.ispac` with the matching dtexec, setting project parameters (`/Set` syntax), and prints only errors (known-harmless warnings are marked). |
 | `scripts/inspect.py` | Readable outline of an `.ispac`/`.dtsx`: parameters, connections, variables, tasks, expressions, components, paths. |
@@ -100,6 +100,7 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 | `examples/CustomerSales` | Two-package reference project; passes the CustomerSales acceptance test (33/33). |
 | `examples/Smoke` | Covers the remaining helpers; verified against SQL. |
 | `examples/Extras` | Union All, Merge Join, Type 1 SCD with an OLE DB Command, Foreach file loop; verified against SQL by `mcp/tests/regression.py`. |
+| `examples/Ingest` | Flat File Source in a file loop with bad rows to an error table, File System archive (copy + delete), ADO.NET and ODBC sources and destinations, For Loop + Expression Task, Execute Package with a parameter binding; verified by `mcp/tests/regression.py`. |
 | `mcp/` | The same kit as an MCP server (C#, .NET Framework 4.8, official ModelContextProtocol SDK): `ssis_guide`, `ssis_build`, `ssis_run`, `ssis_inspect`, `ssis_review`, `ssis_write_dtproj`, `ssis_doctor`, `sql_query`. See `mcp/README.md`. |
 | `benchmarks/` | Agent benchmark results, the task, and `run.ps1`, which runs a round unattended (launchers for the `claude` and `codex` CLIs). |
 
@@ -125,6 +126,8 @@ After the low-effort benchmark round (2026-11-21):
   marked; SQL Server 2016-2022 targets with the matching dtexec (stdin from a file - dtexec 15 rejects a piped stdin); Union All,
   Merge Join, SCD, OLE DB Command and Foreach file helpers; `review.py` / `ssis_review`; `doctor.ps1` / `ssis_doctor`; `install.ps1`;
   `benchmarks/run.ps1`.
+- **More built-in components (2026-12-02):** Flat File Source, error-row redirect, File System copy/move/rename/delete, Execute Package
+  (project reference with parameter bindings), Expression Task, For Loop, ADO.NET and ODBC connections, sources and destinations.
 - **SKILL.md has a complete API reference.** Every model had been opening the 34 KB `SsisKit.cs` to find signatures. SKILL.md also has an opening that says what the kit contains and to keep going, compact `sqlcmd -W` schema output, the using directives for SSIS types, and flat-file facts (`DT_UI8` goes straight in; `DT_CY` drops trailing zeros).
 
 ## Releasing

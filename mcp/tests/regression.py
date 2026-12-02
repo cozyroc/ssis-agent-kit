@@ -152,6 +152,24 @@ check(f"Extras data: union 300, join 300 correct, dimension 300, 3 files ({count
 
 t, e = call("ssis_review", path=os.path.join(ex, "out", "KitExtras.ispac"))
 check("review of Extras: no warnings", not e and "REVIEW: 0 warning(s)" in t, t)
+
+ing = os.path.join(W, "ingest"); imp = os.path.join(ing, "import"); arc = os.path.join(ing, "archive"); os.makedirs(imp)
+open(os.path.join(imp, "good.csv"), "w").write('Id,Name,Amount,OrderDate\n1,Alpha,10.50,2026-11-01\n2,"Smith, John",20.25,2026-11-02\n3,Gamma,30.00,2026-11-03\n')
+open(os.path.join(imp, "mixed.csv"), "w").write('Id,Name,Amount,OrderDate\n4,Delta,40.00,2026-11-04\n5,Epsilon,abc,2026-11-05\n6,Zeta,60.60,2026-11-06\n')
+open(os.path.join(imp, "skip.txt"), "w").write("x")
+shutil.copy(os.path.join(KIT, "examples", "Ingest", "Build.cs"), ing)
+t, e = call("ssis_build", source_path=os.path.join(ing, "Build.cs"), args=[os.path.join(ing, "out"), WH], run_packages=["Master"],
+            parameters={"ImportFolder": imp, "ArchiveFolder": arc})
+check("Ingest build + run (Flat File, error redirect, File System, ADO.NET, ODBC, For Loop, Expression, Execute Package)",
+      not e and "RESULT SUCCESS" in t, t)
+counts = sql_scalar("SELECT CONCAT((SELECT COUNT(*) FROM dbo.KitFlat), ',', (SELECT COUNT(*) FROM dbo.KitFlatErrors), ',', (SELECT COUNT(*) FROM dbo.KitAdo), ',', "
+                    "(SELECT COUNT(*) FROM dbo.KitOdbc), ',', (SELECT STRING_AGG(CONCAT(Kind, Batch), ' ') WITHIN GROUP (ORDER BY Kind, Batch) FROM dbo.KitRuns), ',', "
+                    "(SELECT Name FROM dbo.KitFlat WHERE Id = 2)) AS c")
+files = sorted(os.listdir(imp)) + ["|"] + (sorted(os.listdir(arc)) if os.path.isdir(arc) else [])
+check(f"Ingest data: 5 rows, 1 error row, ADO.NET 300, ODBC 300, child 0-2 + total 3, quoted comma ({counts}; {files})",
+      counts.strip() == "5,1,300,300,child0 child1 child2 total3,Smith, John" and files == ["skip.txt", "|", "good.csv", "mixed.csv"], counts)
+t, e = call("ssis_review", path=os.path.join(ing, "out", "KitIngest.ispac"))
+check("review of Ingest: no warnings", not e and "REVIEW: 0 warning(s)" in t, t)
 bad = write("dropped", r'''using System; using System.IO;
 static class B { static int Main(string[] a) {
   var proj = new SsisProject("Dropped"); var src = proj.OleDb("Source", "localhost", "SsisCmp_Source");
