@@ -25,7 +25,8 @@ static class Build
         // destination tables must exist while the generator runs (it reads their metadata)
         const string ddl =
             "IF OBJECT_ID('dbo.KitFlat') IS NULL CREATE TABLE dbo.KitFlat (Id int, Name varchar(50), Amount numeric(18,2), OrderDate date);" +
-            "IF OBJECT_ID('dbo.KitFlatErrors') IS NULL CREATE TABLE dbo.KitFlatErrors (ErrorCode int, ErrorColumn int);" +
+            "IF OBJECT_ID('dbo.KitFlatErrors') IS NULL CREATE TABLE dbo.KitFlatErrors (ErrorCode int, ErrorColumn int, RawRecord varchar(max));" +
+            "IF COL_LENGTH('dbo.KitFlatErrors', 'RawRecord') IS NULL ALTER TABLE dbo.KitFlatErrors ADD RawRecord varchar(max);" +
             "IF OBJECT_ID('dbo.KitAdo') IS NULL CREATE TABLE dbo.KitAdo (CustomerID int, TerritoryID int NULL);" +
             "IF OBJECT_ID('dbo.KitOdbc') IS NULL CREATE TABLE dbo.KitOdbc (CustomerID int, TerritoryID int NULL);" +
             "IF OBJECT_ID('dbo.KitRuns') IS NULL CREATE TABLE dbo.KitRuns (Batch int, Kind varchar(10));";

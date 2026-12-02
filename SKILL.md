@@ -84,10 +84,11 @@ var ua = f.UnionAll("UA", a.Out(), b.Out());                                // c
 var mj = f.MergeJoin("MJ", left, right, "inner", 1, new[]{"Id","Amount"}, new[]{"Name"});  // sorted inputs (f.Sort or f.MarkSorted)
 var scd = f.Scd("SCD", s.Out(), dw, "dim.Customer", keys: new[]{"CustomerID"}, changing: new[]{"City"});  // + New/Changing outputs
 var loop = p.ForEachFile("FEL Files", "@[$Project::ImportFolder]", "*.csv", "User::File");  // tasks go inside: loop.DataFlow(p, ...)
-var ff = f.FlatFileSource("FFS", "Orders File", @"C:\in\sample.csv", new[]{"Id:i4", "Name:str(50)", "Amount:numeric(18,2)"},
-                          pathExpression: "@[User::File]");                // reads CSV (header, '"' qualifier, 1252) from the loop's file
-var bad = f.RedirectErrors(ff);                                             // bad rows -> bad (ErrorCode, ErrorColumn); good rows -> ff.Out()
-loop.Chain(f.Task, loop.FileTask("FST Archive", FileOp.MoveFile, "User::File", "User::ArchiveFolder"));  // Copy/Move/Delete/Rename file, folders
+var lf = loop.DataFlow(p, "DFT Load file");                                 // a data flow INSIDE the loop
+var ff = lf.FlatFileSource("FFS", "Orders File", @"C:\in\sample.csv", new[]{"Id:i4", "Name:str(50)", "Amount:numeric(18,2)"},
+                           pathExpression: "@[User::File]");               // CSV (header, '"' qualifier, 1252, CRLF) from the loop's file
+var bad = lf.RedirectErrors(ff);                                            // bad lines -> bad (ErrorCode, ErrorColumn, RawRecord); good -> ff.Out()
+loop.Chain(lf.Task, loop.FileTask("FST Archive", FileOp.MoveFile, "User::File", "User::ArchiveFolder"));  // Copy/Move/Delete/Rename file, folders
 var ado = proj.AdoNet("Src", "localhost", "Db"); var odbc = proj.Odbc("Dw", "Driver={ODBC Driver 18 for SQL Server};Server=...;Trusted_Connection=Yes;");
 f.OdbcDest("DST", f.AdoNetSource("SRC", ado, "SELECT ...").Out(), odbc, "dbo.X");   // also f.OdbcSource, f.AdoNetDest(..., "\"dbo\".\"X\"")
 var fl = p.ForLoop("FLC", "@[User::i] = 0", "@[User::i] < 3", "@[User::i] = @[User::i] + 1");  // add tasks inside: fl.SqlTask(...)
@@ -141,11 +142,14 @@ string    Ssis.Str(text)  Ssis.Cat(params parts)  Ssis.PathJoin(folderExpr, file
 // Flow (data flow); every method returns a Comp. Pass outputs as c.Out(), c.Out("Name"), lk.Match, lk.NoMatch, f.NewOutput(mc)
 Source(name, cm, sql)                         SourceFromVariable(name, cm, "User::Sql")
 SourceWithParams(name, cm, sqlWithQuestionMarks, params string[] variables)     // "$Project::LoadDate", "User::X"
-AdoNetSource(name, adoCm, sql)                OdbcSource(name, odbcCm, sql)
+AdoNetSource(name, adoCm, sql)                OdbcSource(name, odbcCm, sql, bool unicode = false)   // unicode: varchar as wstr (keeps all characters)
 FlatFileSource(name, connName, initialPath, string[] columns, delimiter = ",", header = true, textQualifier = "\"", codePage = 1252,
-               string pathExpression = null, bool emptyAsNull = true)   // columns "Name:type" in file order; creates the FLATFILE connection;
+               string pathExpression = null, bool emptyAsNull = true, string rowDelimiter = "\r\n")   // "\n" for Unix files
+                                              // columns "Name:type" in file order; creates the FLATFILE connection;
                                               // pathExpression (e.g. "@[User::File]") sets its path at run time + delays validation
-IDTSOutput100 RedirectErrors(Comp c)          // bad rows of c go to the returned error output (ErrorCode, ErrorColumn + the input columns)
+IDTSOutput100 RedirectErrors(Comp c)          // bad rows of c go to the returned error output: ErrorCode, ErrorColumn + the input columns
+                                              // (transforms, destinations) or RawRecord = the failed line as text, with its line
+                                              // ending (Flat File Source)
 Derived(name, from, params Col[] cols)        // new Col(newName, type, expr) or new Col(existing, "replace", expr)
 Split(name, from, defaultOutputName, params string[] nameExprPairs)            // "Big", "Amount > 1000", "Small", "Amount < 10"
 RowCount(name, from, "User::Rows")            Multicast(name, from)   +  IDTSOutput100 NewOutput(Comp multicast)
@@ -165,7 +169,8 @@ Scd(name, from, cm, "dim.Table", string[] keys, string[] changing = null, string
                                               // "Unchanged Output", "Fixed Attribute Output". Type 1: New -> OleDbDest, Changing -> OleDbCommand UPDATE
 FlatFileDest(name, from, connName, initialPath, string[] columns = null, string delimiter = ",", bool header = true)  // creates the FLATFILE connection; path via
                                                                                 // p.Connections[connName].Expr("ConnectionString", "@[User::File]")
-AdoNetDest(name, from, adoCm, "\"dbo\".\"X\"", batchSize = 0)   // bulk insert when possible; maps by column name
+AdoNetDest(name, from, adoCm, "\"dbo\".\"X\"", batchSize = 0, bool bulk = true)   // maps by column name; bulk: false when error
+                                                                // redirection must reject single rows (a failed bulk batch redirects all its rows)
 OdbcDest(name, from, odbcCm, "dbo.X", batchSize = 1000)         // batch insert; maps by column name
 // Low level, for components without a helper (class IDs: Microsoft.UnionAll, Microsoft.MergeJoin, Microsoft.Merge,
 // Microsoft.OLEDBCommand, Microsoft.CharacterMap, ...):
@@ -238,13 +243,17 @@ p.Chain(mk, f.Task);
   `run.ps1` marks both `(harmless: ...)`.
 - **Flat File Source**: list every column of the file in order; `str` for a 1252 file (`wstr` needs `codePage: 1200`, a UTF-16 file -
   the kit stops you otherwise). Values that do not convert (e.g. `abc` in a numeric column) fail the package unless you call
-  `f.RedirectErrors(src)` and send the returned output to a table. Empty fields become NULL (`emptyAsNull`).
+  `f.RedirectErrors(src)` and send the returned output to a table (`ErrorCode int, ErrorColumn int, RawRecord varchar(max)` - the
+  parsed columns are not in it). Empty fields become NULL (`emptyAsNull`). **Unix (LF) files need `rowDelimiter: "\n"`**: with the
+  default CRLF such a file loads zero rows and succeeds - check row counts after runs.
 - **Paths known only at run time** (a loop's file variable is empty when the package is validated) need `DelayValidation`:
   `FileTask` and `FlatFileSource(pathExpression: ...)` set it; set `task.DelayValidation = true` yourself on other tasks that read such a variable.
 - **ADO.NET / ODBC**: the kit finds the built-in components by creation name (third-party ones with the same display name are skipped).
   ODBC needs the 64-bit driver on the machine that runs the package (dtexec is 64-bit). ADO.NET destination table names are quoted `"dbo"."X"`.
+  ODBC Source gives varchar as code page 1252 `str`: characters outside it change silently - use `unicode: true` for other languages.
 - **Execute Package** uses a project reference: the child must be in the same project. Bind each child parameter
-  (`p.PackageParam`) to a parent variable or parameter; values flow parent -> child only.
+  (`p.PackageParam`) to a parent variable or parameter; values flow parent -> child only. SSIS ignores bindings to parameters the
+  child does not have, so `Save` reports them (and a missing child package) as errors.
 - Flat File destinations **do not create folders**: "Cannot open the datafile" means the folder is missing - add `CreateFolder` before the data flow.
 - Flat File: the kit writes `wstr` columns as non-Unicode `str` (fine for CSV). Header names come from the upstream column names - name your columns as the file needs.
   Any numeric type can go straight to a flat file (`DT_UI8` counts need no conversion). `DT_CY` is written without trailing zeros

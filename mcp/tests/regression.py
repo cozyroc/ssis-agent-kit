@@ -164,12 +164,18 @@ check("Ingest build + run (Flat File, error redirect, File System, ADO.NET, ODBC
       not e and "RESULT SUCCESS" in t, t)
 counts = sql_scalar("SELECT CONCAT((SELECT COUNT(*) FROM dbo.KitFlat), ',', (SELECT COUNT(*) FROM dbo.KitFlatErrors), ',', (SELECT COUNT(*) FROM dbo.KitAdo), ',', "
                     "(SELECT COUNT(*) FROM dbo.KitOdbc), ',', (SELECT STRING_AGG(CONCAT(Kind, Batch), ' ') WITHIN GROUP (ORDER BY Kind, Batch) FROM dbo.KitRuns), ',', "
-                    "(SELECT Name FROM dbo.KitFlat WHERE Id = 2)) AS c")
+                    "(SELECT Name FROM dbo.KitFlat WHERE Id = 2), '|', (SELECT RawRecord FROM dbo.KitFlatErrors)) AS c")
 files = sorted(os.listdir(imp)) + ["|"] + (sorted(os.listdir(arc)) if os.path.isdir(arc) else [])
-check(f"Ingest data: 5 rows, 1 error row, ADO.NET 300, ODBC 300, child 0-2 + total 3, quoted comma ({counts}; {files})",
-      counts.strip() == "5,1,300,300,child0 child1 child2 total3,Smith, John" and files == ["skip.txt", "|", "good.csv", "mixed.csv"], counts)
+check(f"Ingest data: 5 rows, 1 error row with its line, ADO.NET 300, ODBC 300, child 0-2 + total 3, quoted comma ({counts}; {files})",
+      counts.strip().replace("\\r\\n", "") == "5,1,300,300,child0 child1 child2 total3,Smith, John|5,Epsilon,abc,2026-11-05" and files == ["skip.txt", "|", "good.csv", "mixed.csv"], counts)
 t, e = call("ssis_review", path=os.path.join(ing, "out", "KitIngest.ispac"))
 check("review of Ingest: no warnings", not e and "REVIEW: 0 warning(s)" in t, t)
+t, e = call("ssis_build", source_path=write("binding", r'''static class B { static int Main(string[] a) {
+  var proj = new SsisProject("Bind"); var c = proj.Package("Child"); c.PackageParam("Batch", System.TypeCode.Int32, 0);
+  var p = proj.Package("Parent"); p.Var("N", 1); p.ExecutePackage("EPT Typo", "Child", "Bacth=User::N"); p.ExecutePackage("EPT Missing", "Nope");
+  return proj.Save(a[0]) == 0 ? 0 : 2; } }'''), args=[os.path.join(W, "binding", "Bind.ispac")])
+check("Execute Package: unknown child parameter and missing child are errors",
+      e and "has no parameter Bacth" in t and "package Nope.dtsx is not in the project" in t, t)
 bad = write("dropped", r'''using System; using System.IO;
 static class B { static int Main(string[] a) {
   var proj = new SsisProject("Dropped"); var src = proj.OleDb("Source", "localhost", "SsisCmp_Source");
