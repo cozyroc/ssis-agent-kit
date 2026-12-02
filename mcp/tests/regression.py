@@ -8,7 +8,8 @@ database from benchmarks/task/setup.sql (default SsisCmp_WH_Kit). Writes only to
 import json, os, re, shutil, subprocess, sys, tempfile, threading, time, zipfile
 
 KIT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-EXE = os.path.join(KIT, "mcp", "SsisKit.Mcp", "bin", "Release", "net48", "ssis-agent-kit-mcp.exe")
+# SSIS_AGENT_KIT_MCP_EXE tests another build, e.g. the mcpin of a release zip
+EXE = os.environ.get("SSIS_AGENT_KIT_MCP_EXE") or os.path.join(KIT, "mcp", "SsisKit.Mcp", "bin", "Release", "net48", "ssis-agent-kit-mcp.exe")
 WH = sys.argv[1] if len(sys.argv) > 1 else "SsisCmp_WH_Kit"
 W = os.path.join(tempfile.gettempdir(), "ssis-agent-kit-mcp-regression")
 shutil.rmtree(W, ignore_errors=True); os.makedirs(W)

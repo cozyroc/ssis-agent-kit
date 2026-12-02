@@ -20,6 +20,11 @@ namespace SsisKit.Mcp
             return 0;
         }
 
+        // the release version (csproj <Version>, or -p:Version from the release tag), without the +commit suffix
+        public static readonly string KitVersion =
+            (((System.Reflection.AssemblyInformationalVersionAttribute)System.Attribute.GetCustomAttribute(
+                typeof(Program).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)))?.InformationalVersion ?? "0.0.0").Split('+')[0];
+
         static async Task RunServer()
         {
             var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = new string[0] });
@@ -29,7 +34,7 @@ namespace SsisKit.Mcp
             builder.Services
                 .AddMcpServer(o =>
                 {
-                    o.ServerInfo = new Implementation { Name = "ssis-agent-kit", Version = "1.1.0" };
+                    o.ServerInfo = new Implementation { Name = "ssis-agent-kit", Version = KitVersion };
                     o.ServerInstructions = Kit.Instructions;
                 })
                 .WithStdioServerTransport()

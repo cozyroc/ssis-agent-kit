@@ -7,9 +7,32 @@ MCP server. No Visual Studio and no hand-written `.dtsx` XML. Targets SSIS 17 / 
 
 ## Requirements
 
-Windows with SSIS (SQL Server Integration Services 2016-2025, with its assemblies in the GAC and `dtexec`), .NET Framework 4.8,
-a C# compiler (Visual Studio Build Tools or the .NET SDK), Python 3, and a SQL Server to run the packages against.
-The .NET SDK is also needed to build the MCP server. `scripts\doctor.ps1` checks all of this.
+- Windows with SSIS (SQL Server Integration Services 2016-2025, with its assemblies in the GAC and `dtexec`) and .NET Framework 4.8.
+- A SQL Server to run the packages against.
+- For the skill's scripts: a C# compiler (Visual Studio Build Tools or the .NET SDK) and Python 3. The MCP server needs neither:
+  it compiles in-process and has its own reviewer, inspector and project writer.
+
+`scripts\doctor.ps1` (or the `ssis_doctor` tool) checks all of this.
+
+## Install
+
+**One line** (PowerShell; downloads the latest release, checks its SHA-256, unpacks it to `%LOCALAPPDATA%\ssis-agent-kit`,
+registers the skill and the MCP server, and runs the doctor; run it again to upgrade):
+
+    irm https://github.com/cozyroc/ssis-agent-kit/releases/latest/download/web-install.ps1 | iex
+
+Prefer to read the script first, or need options (`-Version 1.0.0`, `-NoSkill`, `-NoMcp`, `-Uninstall`)? Download it and run it:
+
+    irm https://github.com/cozyroc/ssis-agent-kit/releases/latest/download/web-install.ps1 -OutFile web-install.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File web-install.ps1
+
+**Ask your agent:** "Install the SSIS Agent Kit from https://github.com/cozyroc/ssis-agent-kit (its README has a one-line
+installer), then show me the doctor's output." Any agent that can run PowerShell can do this.
+
+**By hand:** download `ssis-agent-kit-<version>-win-x64.zip` from [Releases](https://github.com/cozyroc/ssis-agent-kit/releases),
+unpack it anywhere, and run `scripts\install.ps1` from it. The zip holds the skill and the prebuilt MCP server (`mcp\bin`).
+
+**From source:** clone the repo and run `scripts\install.ps1`; it builds the MCP server first (needs the .NET SDK).
 
 ## Use it with your agent
 
@@ -21,9 +44,9 @@ The kit does not depend on a particular agent. Pick what your agent supports:
 - **Any other agent that can run shell commands:** tell it to read `SKILL.md` in this folder before SSIS work, for example in
   your `AGENTS.md` or project instructions.
 
-`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1` builds the MCP server, registers the skill and the
-server where it recognises the agent's config (currently Claude Code, Codex and OpenCode), prints the entries for any other
-agent, and runs the doctor. `-Uninstall` reverses it.
+`scripts\install.ps1` (which the installers above run) registers the skill and the server where it recognises the agent's
+config (currently Claude Code, Codex and OpenCode), prints the entries for any other agent, and runs the doctor.
+Running it again re-points the registrations at that copy; `-Uninstall` removes them.
 
 | Path | What it is |
 |---|---|
@@ -35,7 +58,9 @@ agent, and runs the doctor. `-Uninstall` reverses it.
 | `scripts/review.py` | Read-only review of an `.ispac`: what validation misses (dropped rows, unmapped columns, locale, parallel tasks, ...) plus a checklist of the spec's lines. |
 | `scripts/dtproj.py` | Writes a Visual Studio project folder (`.dtproj` in VS 2026 layout, `.database`, `.sln`, unpacked packages) from an `.ispac`. |
 | `scripts/doctor.ps1` | Checks the machine: SSIS versions, compiler, Python, OLE DB driver, SQL Server and its memory limit. |
-| `scripts/install.ps1` | Builds the MCP server, installs / uninstalls the skill and the server for the agents it recognises, prints the settings for others. |
+| `scripts/install.ps1` | Registers (or with `-Uninstall` removes) the skill and the MCP server for the agents it recognises and prints the settings for others; in a source checkout it builds the server first. |
+| `scripts/web-install.ps1` | The one-line installer: downloads a release, checks its SHA-256, unpacks it per version and runs `install.ps1`. |
+| `scripts/package.ps1` | Builds the release zip (skill + prebuilt server + notices), its `.sha256`, and smoke-tests the server. |
 | `examples/CustomerSales` | Two-package reference project; passes the CustomerSales acceptance test (33/33). |
 | `examples/Smoke` | Covers the remaining helpers; verified against SQL. |
 | `examples/Extras` | Union All, Merge Join, Type 1 SCD with an OLE DB Command, Foreach file loop; verified against SQL by `mcp/tests/regression.py`. |
@@ -65,6 +90,14 @@ After the low-effort benchmark round (2026-11-21):
   Merge Join, SCD, OLE DB Command and Foreach file helpers; `review.py` / `ssis_review`; `doctor.ps1` / `ssis_doctor`; `install.ps1`;
   `benchmarks/run.ps1`.
 - **SKILL.md has a complete API reference.** Every model had been opening the 34 KB `SsisKit.cs` to find signatures. SKILL.md also has an opening that says what the kit contains and to keep going, compact `sqlcmd -W` schema output, the using directives for SSIS types, and flat-file facts (`DT_UI8` goes straight in; `DT_CY` drops trailing zeros).
+
+## Releasing
+
+Push a tag such as `v1.0.0`. `.github/workflows/release.yml` runs `scripts/package.ps1` on a Windows runner (no SSIS needed:
+the server only loads SSIS when an agent's program runs) and publishes a GitHub release with
+`ssis-agent-kit-<version>-win-x64.zip`, its `.sha256` and `web-install.ps1`. The tag sets the version the server reports.
+To try the packaging without publishing: Actions > release > Run workflow, or run `scripts\package.ps1 -Version 0.0.0-dev`
+locally (output in `out\release`).
 
 ## Security
 

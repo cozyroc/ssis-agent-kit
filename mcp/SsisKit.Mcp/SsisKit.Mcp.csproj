@@ -8,6 +8,8 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>ssis-agent-kit-mcp</AssemblyName>
     <RootNamespace>SsisKit.Mcp</RootNamespace>
+    <!-- release builds pass -p:Version=<tag without v> (scripts/package.ps1) -->
+    <Version>1.0.0</Version>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
   </PropertyGroup>

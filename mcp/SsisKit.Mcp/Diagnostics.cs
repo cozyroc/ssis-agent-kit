@@ -16,6 +16,7 @@ namespace SsisKit.Mcp
         {
             var sb = new StringBuilder(); int fails = 0;
             void Report(string level, string what, string detail) { if (level == "FAIL") fails++; sb.AppendLine(string.Format("{0,-4} {1,-26} {2}", level, what, detail)); }
+            Report("OK", "SSIS Agent Kit", "MCP server " + Program.KitVersion + " (" + System.AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\') + ")");
 
             const string gac = @"C:\Windows\Microsoft.NET\assembly";
             bool any = false;

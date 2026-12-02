@@ -23,8 +23,8 @@ Measurements and the design choices behind them: `benchmarks/README.md` (MCP v1.
 
     dotnet build mcp\SsisKit.Mcp -c Release
 
-Output: `mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.exe`. Needs the SSIS 17 assemblies in the GAC and dtexec at
-`C:\Program Files\Microsoft SQL Server\170\DTS\Binn`.
+Output: `mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.exe`. Release zips ship it prebuilt in `mcp\bin`
+(see the main README). Building needs only the .NET SDK; running packages needs SSIS (assemblies in the GAC and dtexec).
 
 `ssis_build` takes `target` ("2025" default, "2022", "2019", "2017", "2016") to build with that SSIS version; `ssis_run` uses the
 dtexec of the version that built the `.ispac` (started with stdin from NUL: dtexec 15 rejects a piped stdin).

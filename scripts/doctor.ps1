@@ -9,6 +9,10 @@ param([string]$Server = 'localhost')
 $fails = 0
 function Report($level, $what, $detail) { if ($level -eq 'FAIL') { $script:fails++ }; Write-Host ("{0,-4} {1,-26} {2}" -f $level, $what, $detail) }
 
+$kit = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$kitVersion = if (Test-Path "$kit\VERSION") { 'release ' + (Get-Content "$kit\VERSION" -TotalCount 1).Trim() } else { 'source checkout' }
+Report 'OK' 'SSIS Agent Kit' "$kitVersion ($kit)"
+
 # SSIS versions: assemblies (to build) and dtexec (to run)
 $gac = 'C:\Windows\Microsoft.NET\assembly'
 $versions = [ordered]@{ '2016' = 13; '2017' = 14; '2019' = 15; '2022' = 16; '2025' = 17 }

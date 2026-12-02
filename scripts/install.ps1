@@ -16,7 +16,10 @@
 param([switch]$Uninstall, [switch]$NoSkill, [switch]$NoMcp, [switch]$NoDoctor, [switch]$Rebuild)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$exe = Join-Path $repo 'mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.exe'
+# a release zip ships the server prebuilt in mcp\bin; a source checkout builds it
+$prebuilt = Join-Path $repo 'mcp\bin\ssis-agent-kit-mcp.exe'
+$fromSource = -not (Test-Path $prebuilt)
+$exe = if ($fromSource) { Join-Path $repo 'mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.exe' } else { $prebuilt }
 $server = 'ssis-agent-kit'          # MCP server name in client configs
 $legacy = @('ssis-kit')             # former names, removed on install and uninstall
 $name = 'ssis-authoring'            # skill name
@@ -39,9 +42,12 @@ if (-not $NoSkill) {
       continue
     }
     if ($item) {
-      if ($item.LinkType -eq 'Junction' -and ($item.Target -replace '\\$', '') -eq $repo) { Say 'skill' "already linked: $link" }
-      else { Say 'skill' "SKIPPED: $link exists and is not a link to this repo - remove it yourself to install" }
-      continue
+      $target = if ($item.LinkType -eq 'Junction') { ([string]$item.Target) -replace '\\$', '' } else { $null }
+      if ($target -eq $repo) { Say 'skill' "already linked: $link"; continue }
+      # a link to another copy of this kit (an older release, or a moved checkout) is replaced
+      $ours = $target -and (-not (Test-Path $target) -or (Select-String -Path (Join-Path $target 'SKILL.md') -Pattern "^name: $name\s*$" -Quiet -ErrorAction SilentlyContinue))
+      if (-not $ours) { Say 'skill' "SKIPPED: $link exists and is not a link to this kit - remove it yourself to install"; continue }
+      cmd /c rmdir "$link" | Out-Null; Say 'skill' "replaced the link to $target"
     }
     New-Item -ItemType Directory -Force (Split-Path $link) | Out-Null
     New-Item -ItemType Junction -Path $link -Target $repo | Out-Null
@@ -51,26 +57,29 @@ if (-not $NoSkill) {
 
 # ---------------------------------------------------------------- MCP server: build and register
 if (-not $NoMcp) {
-  if (-not $Uninstall -and ($Rebuild -or -not (Test-Path $exe))) {
+  if (-not $Uninstall -and -not $fromSource -and $Rebuild) { Say 'mcp' 'prebuilt server from the release - -Rebuild applies to a source checkout only' }
+  if (-not $Uninstall -and $fromSource -and ($Rebuild -or -not (Test-Path $exe))) {
     if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw 'dotnet SDK not found - install it to build the MCP server, or run with -NoMcp' }
     Say 'mcp' 'building the server (dotnet build -c Release)...'
     & dotnet build (Join-Path $repo 'mcp\SsisKit.Mcp') -c Release -nologo -v q | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'MCP build failed - if a client is running the server, close that session (the exe is locked) and retry' }
   }
   $jsonExe = $exe.Replace('\', '\\')
-  $remove = if ($Uninstall) { @($server) + $legacy } else { $legacy }
+  # Each install replaces the server's entry, so the registration always points at this copy (a new release lives in a new
+  # folder; the previous one may still be running in an open session, which keeps its old exe until the session ends).
+  # Entries under former names are removed too.
+  $remove = @($server) + $legacy
 
   # Claude Code (its CLI writes to stderr when the server is missing; with ErrorActionPreference=Stop PowerShell 5.1 would abort on that)
   if (Get-Command claude -ErrorAction SilentlyContinue) {
     $ErrorActionPreference = 'Continue'
-    foreach ($n in $remove) { & claude mcp get $n 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { & claude mcp remove -s user $n 2>&1 | Out-Null; Say 'claude' "MCP '$n' removed" } }
+    foreach ($n in $remove) {
+      & claude mcp get $n 2>&1 | Out-Null
+      if ($LASTEXITCODE -eq 0) { & claude mcp remove -s user $n 2>&1 | Out-Null; if ($Uninstall -or $n -ne $server) { Say 'claude' "MCP '$n' removed" } }
+    }
     if (-not $Uninstall) {
-      & claude mcp get $server 2>&1 | Out-Null
-      if ($LASTEXITCODE -eq 0) { Say 'claude' "MCP already registered (claude mcp get $server)" }
-      else {
-        & claude mcp add-json -s user $server ('{"type":"stdio","command":"' + $jsonExe + '"}').Replace('"', '\"') 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) { Say 'claude' 'MCP registered (user scope)' } else { Say 'claude' "FAILED to register - run: claude mcp add-json -s user $server ..." }
-      }
+      & claude mcp add-json -s user $server ('{"type":"stdio","command":"' + $jsonExe + '"}').Replace('"', '\"') 2>&1 | Out-Null
+      if ($LASTEXITCODE -eq 0) { Say 'claude' "MCP registered (user scope): $exe" } else { Say 'claude' "FAILED to register - run: claude mcp add-json -s user $server ..." }
     }
     $ErrorActionPreference = 'Stop'
   }
@@ -83,13 +92,10 @@ if (-not $NoMcp) {
       # the server's table and all its subtables ([mcp_servers.<n>.env], [mcp_servers.<n>.tools.x], ...)
       $e = [regex]::Escape($n)
       $block = '(?ms)^\[mcp_servers\.' + $e + '(?:\.[^\]\r\n]+)?\][^\r\n]*\r?\n.*?(?=^\[(?!mcp_servers\.' + $e + '[\].])|\z)'
-      if ($c -match $block) { $c = ([regex]::Replace($c, $block, '')).TrimEnd() + "`r`n"; Say 'codex' "MCP '$n' removed from config.toml" }
+      if ($c -match $block) { $c = ([regex]::Replace($c, $block, '')).TrimEnd() + "`r`n"; if ($Uninstall -or $n -ne $server) { Say 'codex' "MCP '$n' removed from config.toml" } }
     }
-    if (-not $Uninstall) {
-      if ($c -match ('(?m)^\[mcp_servers\.' + [regex]::Escape($server) + '\]')) { Say 'codex' 'MCP already in config.toml' }
-      else { $c = $c.TrimEnd() + "`r`n`r`n[mcp_servers.$server]`r`ncommand = '$exe'`r`ntool_timeout_sec = 600`r`n"; Say 'codex' 'MCP added to config.toml' }
-    }
-    if ($c -ne $orig) { $b = Backup $toml; WriteText $toml $c $cfg.Bom; Say 'codex' "backup: $b" }
+    if (-not $Uninstall) { $c = $c.TrimEnd() + "`r`n`r`n[mcp_servers.$server]`r`ncommand = '$exe'`r`ntool_timeout_sec = 600`r`n"; Say 'codex' "MCP registered in config.toml: $exe" }
+    if ($c -cne $orig) { $b = Backup $toml; WriteText $toml $c $cfg.Bom; Say 'codex' "backup: $b" }
   }
 
   # OpenCode
@@ -99,21 +105,21 @@ if (-not $NoMcp) {
     foreach ($n in $remove) {
       # remove the entry together with the comma that separates it from its neighbour (before it, or after it if it is first)
       $e = [regex]::Escape($n)
-      $new = [regex]::Replace($c, '(?s),\s*"' + $e + '"\s*:\s*\{[^{}]*\}', '', 1)
-      if ($new -eq $c) { $new = [regex]::Replace($c, '(?s)"' + $e + '"\s*:\s*\{[^{}]*\}\s*,?\s*', '', 1) }
-      if ($new -ne $c) { $c = $new; Say 'opencode' "MCP '$n' removed from $oc" }
+      # (a Regex instance: the static [regex]::Replace has no count argument - a 1 there means IgnoreCase and replaces every match)
+      $new = ([regex]('(?s),\s*"' + $e + '"\s*:\s*\{[^{}]*\}')).Replace($c, '', 1)
+      if ($new -ceq $c) { $new = ([regex]('(?s)"' + $e + '"\s*:\s*\{[^{}]*\}\s*,?\s*')).Replace($c, '', 1) }
+      if ($new -cne $c) { $c = $new; if ($Uninstall -or $n -ne $server) { Say 'opencode' "MCP '$n' removed from $oc" } }
     }
     $entry = '"' + $server + '": { "type": "local", "command": ["' + $jsonExe + '"], "enabled": true, "timeout": 600000 }'
     if (-not $Uninstall) {
-      if ($c -match ('"' + [regex]::Escape($server) + '"\s*:')) { Say 'opencode' "MCP already in $oc" }
-      elseif ($c -match '"mcp"\s*:\s*\{') {
+      if ($c -match '"mcp"\s*:\s*\{') {
         $sep = if ($c -match '"mcp"\s*:\s*\{\s*\}') { '' } else { ',' }   # no trailing comma in an empty object
-        $c = [regex]::Replace($c, '"mcp"\s*:\s*\{', { param($m) $m.Value + "`r`n    $entry$sep" }, 1)
-        Say 'opencode' "MCP added to $oc"
+        $c = ([regex]'"mcp"\s*:\s*\{').Replace($c, { param($m) $m.Value + "`r`n    $entry$sep" }, 1)   # the first (top-level) "mcp" only
+        Say 'opencode' "MCP registered in ${oc}: $exe"
       }
       else { Say 'opencode' "add this under an `"mcp`" object in $oc yourself: $entry" }
     }
-    if ($c -ne $orig) { $b = Backup $oc; WriteText $oc $c $cfg.Bom; Say 'opencode' "backup: $b" }
+    if ($c -cne $orig) { $b = Backup $oc; WriteText $oc $c $cfg.Bom; Say 'opencode' "backup: $b" }
   }
 }
 
