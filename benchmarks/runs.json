@@ -1,0 +1,325 @@
+[
+ {
+  "round": "r2",
+  "arm": "none",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r2-astra-plain"
+ },
+ {
+  "round": "r2",
+  "arm": "skill (v1)",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r2-astra-kit"
+ },
+ {
+  "round": "r2",
+  "arm": "none",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "medium",
+  "tag": "r2-sol-plain"
+ },
+ {
+  "round": "r2",
+  "arm": "skill (v1)",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "medium",
+  "tag": "r2-sol-kit"
+ },
+ {
+  "round": "r2",
+  "arm": "none",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "high",
+  "tag": "r2-sonnet-plain"
+ },
+ {
+  "round": "r2",
+  "arm": "skill (v1)",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "high",
+  "tag": "r2-sonnet-kit"
+ },
+ {
+  "round": "r2",
+  "arm": "none",
+  "model": "Opus 5.5",
+  "model_id": "claude-opus-5-5",
+  "effort": "default",
+  "tag": "r2-opus-plain"
+ },
+ {
+  "round": "r2",
+  "arm": "skill (v1)",
+  "model": "Opus 5.5",
+  "model_id": "claude-opus-5-5",
+  "effort": "default",
+  "tag": "r2-opus-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r3-astra-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r3-terra-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r3-sol-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r3-sonnet-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Haiku 5.5",
+  "model_id": "claude-haiku-5-5",
+  "effort": "low",
+  "tag": "r3-haiku-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Luna 6",
+  "model_id": "gpt-6-luna",
+  "effort": "low",
+  "tag": "r3-luna-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Luna 6",
+  "model_id": "gpt-6-luna",
+  "effort": "medium",
+  "tag": "r3-lunamed-kit"
+ },
+ {
+  "round": "r3",
+  "arm": "skill (v1)",
+  "model": "Luna 6",
+  "model_id": "gpt-6-luna",
+  "effort": "high",
+  "tag": "r3-lunahigh-kit"
+ },
+ {
+  "round": "r4",
+  "arm": "skill",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r4-astra-kit"
+ },
+ {
+  "round": "r4",
+  "arm": "skill",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r4-terra-kit"
+ },
+ {
+  "round": "r4",
+  "arm": "skill",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r4-sol-kit"
+ },
+ {
+  "round": "r4",
+  "arm": "skill",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r4-sonnet-kit"
+ },
+ {
+  "round": "r4",
+  "arm": "skill",
+  "model": "Haiku 5.5",
+  "model_id": "claude-haiku-5-5",
+  "effort": "low",
+  "tag": "r4-haiku-kit"
+ },
+ {
+  "round": "r5",
+  "arm": "mcp",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r5-astra-mcp"
+ },
+ {
+  "round": "r5",
+  "arm": "mcp",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r5-terra-mcp"
+ },
+ {
+  "round": "r5",
+  "arm": "mcp",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r5-sol-mcp"
+ },
+ {
+  "round": "r5",
+  "arm": "mcp",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r5-sonnet-mcp"
+ },
+ {
+  "round": "r5",
+  "arm": "mcp",
+  "model": "Haiku 5.5",
+  "model_id": "claude-haiku-5-5",
+  "effort": "low",
+  "tag": "r5-haiku-mcp"
+ },
+ {
+  "round": "r6",
+  "arm": "none",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r6-astra-plain"
+ },
+ {
+  "round": "r6",
+  "arm": "none",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r6-terra-plain"
+ },
+ {
+  "round": "r6",
+  "arm": "none",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r6-sol-plain"
+ },
+ {
+  "round": "r6",
+  "arm": "none",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r6-sonnet-plain"
+ },
+ {
+  "round": "r6",
+  "arm": "none",
+  "model": "Haiku 5.5",
+  "model_id": "claude-haiku-5-5",
+  "effort": "low",
+  "tag": "r6-haiku-plain"
+ },
+ {
+  "round": "r7",
+  "arm": "skill",
+  "model": "DeepSeek V4.1 Flash 1017 (Azure)",
+  "model_id": "azure/DeepSeek-V4.1-Flash-1017",
+  "provider": "opencode",
+  "effort": "default",
+  "tag": "r7-deepseek-kit",
+  "note": "Azure deployment: 'low' rejected (reasoning.effort unsupported), then two no_capacity errors at peak load"
+ },
+ {
+  "round": "r7",
+  "arm": "skill",
+  "model": "DeepSeek V4.1 Flash Free",
+  "model_id": "opencode/deepseek-v4.1-flash-free",
+  "provider": "opencode",
+  "effort": "low",
+  "tag": "r7-deepseek-kit"
+ },
+ {
+  "round": "r7",
+  "arm": "mcp",
+  "model": "DeepSeek V4.1 Flash Free",
+  "model_id": "opencode/deepseek-v4.1-flash-free",
+  "provider": "opencode",
+  "effort": "low",
+  "tag": "r7-deepseek-mcp"
+ },
+ {
+  "round": "r8",
+  "arm": "skill",
+  "model": "Qwen4 Max Free",
+  "model_id": "opencode/qwen4-max-free",
+  "provider": "opencode",
+  "effort": "low",
+  "tag": "r8-qwen-kit",
+  "note": "slow free endpoint: same work as its MCP run, twice the time"
+ },
+ {
+  "round": "r8",
+  "arm": "mcp",
+  "model": "Qwen4 Max Free",
+  "model_id": "opencode/qwen4-max-free",
+  "provider": "opencode",
+  "effort": "low",
+  "tag": "r8-qwen-mcp"
+ },
+ {
+  "round": "r9",
+  "arm": "skill",
+  "model": "Nemotron 3.5 Lightning Free",
+  "model_id": "opencode/nemotron-3.5-lightning-free",
+  "provider": "opencode",
+  "effort": "default",
+  "tag": "r9-nemotron-kit",
+  "note": "stopped at 12.4 min (3-minute rule): 6 failed builds, no package run; MCP arm skipped"
+ },
+ {
+  "round": "r10",
+  "arm": "mcp v1.1",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r10-sonnet-mcp",
+  "note": "MCP with background warm-up and the one-call build + run + dtproj loop"
+ },
+ {
+  "round": "r10",
+  "arm": "mcp v1.1",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r10-astra-mcp",
+  "note": "MCP with background warm-up and the one-call build + run + dtproj loop"
+ }
+]

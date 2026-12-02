@@ -1,0 +1,826 @@
+﻿// SsisKit.cs - thin, composable helpers over the SSIS 17 managed object model (ManagedDTS v17).
+// Not a pattern generator: you still write the package logic, but each component is 1-3 lines.
+// Compile together with your Build.cs via scripts/build.ps1.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Xml;
+using Microsoft.SqlServer.Dts.Runtime;
+using Microsoft.SqlServer.Dts.Pipeline.Wrapper;
+using Wrap = Microsoft.SqlServer.Dts.Runtime.Wrapper;
+
+/// <summary>A data type spec such as "wstr(50)", "str(10)", "str(10,65001)", "i4", "i8", "ui8", "cy",
+/// "numeric(18,2)", "dbdate", "dbtimestamp", "dbtimestamp2(7)", "bool", "r8", "guid".</summary>
+public struct SsisType
+{
+    public Wrap.DataType Type; public int Length, Precision, Scale, CodePage;
+
+    static readonly Dictionary<string, Wrap.DataType> Names = new Dictionary<string, Wrap.DataType>(StringComparer.OrdinalIgnoreCase)
+    {
+        {"wstr", Wrap.DataType.DT_WSTR}, {"str", Wrap.DataType.DT_STR}, {"ntext", Wrap.DataType.DT_NTEXT}, {"text", Wrap.DataType.DT_TEXT},
+        {"i1", Wrap.DataType.DT_I1}, {"i2", Wrap.DataType.DT_I2}, {"i4", Wrap.DataType.DT_I4}, {"i8", Wrap.DataType.DT_I8},
+        {"ui1", Wrap.DataType.DT_UI1}, {"ui2", Wrap.DataType.DT_UI2}, {"ui4", Wrap.DataType.DT_UI4}, {"ui8", Wrap.DataType.DT_UI8},
+        {"r4", Wrap.DataType.DT_R4}, {"r8", Wrap.DataType.DT_R8}, {"cy", Wrap.DataType.DT_CY}, {"bool", Wrap.DataType.DT_BOOL},
+        {"numeric", Wrap.DataType.DT_NUMERIC}, {"decimal", Wrap.DataType.DT_DECIMAL}, {"guid", Wrap.DataType.DT_GUID},
+        {"date", Wrap.DataType.DT_DATE}, {"dbdate", Wrap.DataType.DT_DBDATE}, {"dbtime", Wrap.DataType.DT_DBTIME},
+        {"dbtime2", Wrap.DataType.DT_DBTIME2}, {"dbtimestamp", Wrap.DataType.DT_DBTIMESTAMP},
+        {"dbtimestamp2", Wrap.DataType.DT_DBTIMESTAMP2}, {"dbtimestampoffset", Wrap.DataType.DT_DBTIMESTAMPOFFSET},
+        {"bytes", Wrap.DataType.DT_BYTES}, {"image", Wrap.DataType.DT_IMAGE},
+    };
+
+    public static SsisType Parse(string spec)
+    {
+        var m = Regex.Match(spec.Trim(), @"^(\w+)\s*(?:\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\))?$");
+        if (!m.Success || !Names.ContainsKey(m.Groups[1].Value))
+            throw new ArgumentException("Unknown SSIS type spec '" + spec + "'. Use one of: " + string.Join(" ", Names.Keys) +
+                                        ", with a length/precision where needed, e.g. wstr(50), str(10), numeric(18,2), dbtimestamp2(7)" +
+                                        (spec == "replace" ? "" : ". To overwrite an existing column in a Derived Column use the type \"replace\"."));
+        var t = new SsisType { Type = Names[m.Groups[1].Value] };
+        int a = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0, b = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0;
+        switch (t.Type)
+        {
+            case Wrap.DataType.DT_WSTR: case Wrap.DataType.DT_BYTES: t.Length = a; break;
+            case Wrap.DataType.DT_STR: t.Length = a; t.CodePage = b == 0 ? 1252 : b; break;
+            case Wrap.DataType.DT_TEXT: t.CodePage = a == 0 ? 1252 : a; break;
+            case Wrap.DataType.DT_NUMERIC: t.Precision = a == 0 ? 18 : a; t.Scale = b; break;
+            case Wrap.DataType.DT_DECIMAL: case Wrap.DataType.DT_DBTIME2: case Wrap.DataType.DT_DBTIMESTAMP2:
+            case Wrap.DataType.DT_DBTIMESTAMPOFFSET: t.Scale = a; break;
+        }
+        return t;
+    }
+    public override string ToString() { return Type + "(" + Length + "," + Precision + "," + Scale + "," + CodePage + ")"; }
+}
+
+/// <summary>One column for Derived Column / Data Conversion: name, type spec, expression or source column.</summary>
+public class Col
+{
+    public string Name, Type, Expr;
+    public Col(string name, string type, string expr) { Name = name; Type = type; Expr = expr; }
+}
+
+/// <summary>An Aggregate output column. Use the static factories.</summary>
+public class Agg
+{
+    // SSIS AggregationType values (verified): 0 GroupBy, 1 Count, 2 CountAll, 3 CountDistinct, 4 Sum, 5 Avg, 6 Min, 7 Max.
+    // Output types SSIS requires: Count/CountAll -> DT_UI8, CountDistinct -> DT_UI4 (the kit sets these).
+    public string Input, Output; public int Kind;
+    public static Agg GroupBy(string col) { return new Agg { Input = col, Output = col, Kind = 0 }; }
+    public static Agg Count(string col, string output) { return new Agg { Input = col, Output = output, Kind = 1 }; }
+    public static Agg CountAll(string output) { return new Agg { Input = null, Output = output, Kind = 2 }; }
+    public static Agg CountDistinct(string col, string output) { return new Agg { Input = col, Output = output, Kind = 3 }; }
+    public static Agg Sum(string col, string output = null) { return new Agg { Input = col, Output = output ?? col, Kind = 4 }; }
+    public static Agg Avg(string col, string output = null) { return new Agg { Input = col, Output = output ?? col, Kind = 5 }; }
+    public static Agg Min(string col, string output = null) { return new Agg { Input = col, Output = output ?? col, Kind = 6 }; }
+    public static Agg Max(string col, string output = null) { return new Agg { Input = col, Output = output ?? col, Kind = 7 }; }
+}
+
+/// <summary>A data-flow component: metadata + design-time wrapper.</summary>
+public class Comp
+{
+    public IDTSComponentMetaData100 Meta;
+    public CManagedComponentWrapper W;
+    public IDTSInput100 In { get { return Meta.InputCollection[0]; } }
+    public IDTSOutput100 Out() { foreach (IDTSOutput100 o in Meta.OutputCollection) if (!o.IsErrorOut) return o; throw new Exception(Meta.Name + ": no output"); }
+    public IDTSOutput100 Out(string name)
+    {
+        foreach (IDTSOutput100 o in Meta.OutputCollection) if (o.Name == name) return o;
+        throw new Exception(Meta.Name + ": no output named '" + name + "'. Outputs: " +
+            string.Join(", ", Meta.OutputCollection.Cast<IDTSOutput100>().Select(o => o.Name)));
+    }
+    public IDTSOutput100 ErrorOut { get { foreach (IDTSOutput100 o in Meta.OutputCollection) if (o.IsErrorOut) return o; throw new Exception(Meta.Name + ": no error output"); } }
+    // Lookup outputs
+    public IDTSOutput100 Match { get { return Out("Lookup Match Output"); } }
+    public IDTSOutput100 NoMatch { get { return Out("Lookup No Match Output"); } }
+}
+
+/// <summary>A Data Flow task. All component helpers take the upstream output and connect it.</summary>
+public class Flow
+{
+    public MainPipe Pipe; public TaskHost Task; public Package Package;
+
+    public Comp Add(string classId, string name)
+    {
+        var m = Pipe.ComponentMetaDataCollection.New();
+        m.ComponentClassID = classId;
+        var w = m.Instantiate();
+        w.ProvideComponentProperties();   // resets Name, so set it afterwards
+        m.Name = Ssis.SafeName(name);
+        return new Comp { Meta = m, W = w };
+    }
+
+    public void Connect(IDTSOutput100 from, Comp to) { Connect(from, to, to.In); }
+
+    /// <summary>Name of the component that owns an output or input (the COM objects' own Component property can be null).</summary>
+    string Owner(int outputOrInputId)
+    {
+        foreach (IDTSComponentMetaData100 m in Pipe.ComponentMetaDataCollection)
+        {
+            foreach (IDTSOutput100 o in m.OutputCollection) if (o.ID == outputOrInputId) return m.Name;
+            foreach (IDTSInput100 i in m.InputCollection) if (i.ID == outputOrInputId) return m.Name;
+        }
+        return "?";
+    }
+
+    /// <summary>Connects an output to a specific input. One output feeds exactly one input - checked here with a clear message,
+    /// because SSIS's own error for it is cryptic.</summary>
+    public void Connect(IDTSOutput100 from, Comp to, IDTSInput100 input)
+    {
+        foreach (IDTSPath100 p in Pipe.PathCollection)
+            if (p.StartPoint.ID == from.ID)
+            {
+                string feeds = Owner(p.EndPoint.ID);
+                // the helper already created `to`; remove it so a caught error leaves a valid data flow
+                if (to.Meta.InputCollection.Cast<IDTSInput100>().All(i => !i.IsAttached)) Pipe.ComponentMetaDataCollection.RemoveObjectByID(to.Meta.ID);
+                throw new InvalidOperationException(Owner(from.ID) + ": output '" + from.Name + "' already feeds '" + feeds +
+                    "'. One output can feed only one component: to send the same rows to several places use f.Multicast(...) and f.NewOutput(mc); " +
+                    "for Conditional Split / Lookup use their other outputs (sp.Out(\"Name\"), lk.NoMatch).");
+            }
+        if (input.IsAttached)
+            throw new InvalidOperationException(to.Meta.Name + ": input '" + input.Name + "' is already connected. To combine several streams use f.UnionAll(...) or f.MergeJoin(...).");
+        Pipe.PathCollection.New().AttachPathAndPropagateNotifications(from, input);
+    }
+
+    static void SetConn(Comp c, ConnectionManager cm)
+    {
+        c.Meta.RuntimeConnectionCollection[0].ConnectionManager = DtsConvert.GetExtendedInterface(cm);
+        c.Meta.RuntimeConnectionCollection[0].ConnectionManagerID = cm.ID;
+    }
+
+    public static void Reinit(Comp c)
+    {
+        try { c.W.AcquireConnections(null); c.W.ReinitializeMetaData(); }
+        catch (Exception e)
+        {
+            throw new Exception(c.Meta.Name + ": could not read metadata from the database (" + e.Message + "). The generator reads table and query " +
+                "metadata while it builds, so the table/view must already exist and the SQL must be valid against the connection's database. " +
+                "Tables the package itself creates must be created before the build (run the DDL once with sqlcmd / sql_query).", e);
+        }
+        finally { c.W.ReleaseConnections(); }
+    }
+
+    /// <summary>Marks an upstream column as an input (read-only) of component c.</summary>
+    public IDTSInputColumn100 Use(Comp c, string col, DTSUsageType usage = DTSUsageType.UT_READONLY)
+    {
+        var vin = c.In.GetVirtualInput();
+        foreach (IDTSVirtualInputColumn100 v in vin.VirtualInputColumnCollection)
+            if (string.Equals(v.Name, col, StringComparison.OrdinalIgnoreCase))
+                return c.W.SetUsageType(c.In.ID, vin, v.LineageID, usage);
+        throw new Exception(c.Meta.Name + ": no upstream column '" + col + "'. Upstream: " + Upstream(c));
+    }
+
+    static string Upstream(Comp c)
+    {
+        return string.Join(", ", c.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>().Select(v => v.Name));
+    }
+
+    /// <summary>Adds every upstream column that the expression mentions by name as a read-only input.</summary>
+    void UseReferenced(Comp c, string expr)
+    {
+        var used = new HashSet<string>(c.In.InputColumnCollection.Cast<IDTSInputColumn100>().Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
+        // strip string literals and variable references before scanning for column names
+        var scan = Regex.Replace(expr, "\"(?:[^\"\\\\]|\\\\.)*\"", " ");
+        scan = Regex.Replace(scan, @"@\[[^\]]*\]", " ");
+        // materialise names first: SetUsageType invalidates the virtual-input COM objects
+        var names = c.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>().Select(v => v.Name).ToList();
+        foreach (var n in names)
+            if (!used.Contains(n) && Regex.IsMatch(scan, @"(?<![\w\]])\[?" + Regex.Escape(n) + @"\]?(?![\w(])", RegexOptions.IgnoreCase))
+            { Use(c, n); used.Add(n); }
+    }
+
+    // ------------------------------------------------------------------ sources
+    /// <summary>OLE DB Source from a SQL command.</summary>
+    public Comp Source(string name, ConnectionManager cm, string sql)
+    {
+        var s = Add("Microsoft.OLEDBSource", name); SetConn(s, cm);
+        s.W.SetComponentProperty("AccessMode", 2); s.W.SetComponentProperty("SqlCommand", sql);
+        Reinit(s); return s;
+    }
+    /// <summary>OLE DB Source whose SQL comes from a String variable (e.g. an expression variable "User::SourceQuery").
+    /// The variable's design-time value must be a valid query so the metadata can be read.</summary>
+    public Comp SourceFromVariable(string name, ConnectionManager cm, string variable)
+    {
+        var s = Add("Microsoft.OLEDBSource", name); SetConn(s, cm);
+        s.W.SetComponentProperty("AccessMode", 3); s.W.SetComponentProperty("SqlCommandVariable", variable);
+        Reinit(s); return s;
+    }
+    /// <summary>OLE DB Source with a "?" parameterised query; params map in order, e.g. "$Project::LoadDate".</summary>
+    public Comp SourceWithParams(string name, ConnectionManager cm, string sql, params string[] variables)
+    {
+        var s = Add("Microsoft.OLEDBSource", name); SetConn(s, cm);
+        s.W.SetComponentProperty("AccessMode", 2); s.W.SetComponentProperty("SqlCommand", sql);
+        var parts = new List<string>();
+        for (int i = 0; i < variables.Length; i++)
+        {
+            var v = Package.Variables[variables[i]];
+            parts.Add("\"Parameter" + i + ":Input\"," + v.ID + ";");   // v.ID already has braces
+        }
+        s.W.SetComponentProperty("ParameterMapping", string.Join("", parts));
+        Reinit(s); return s;
+    }
+
+    // ------------------------------------------------------------------ transforms
+    /// <summary>Derived Column. Expressions use column names; referenced columns are wired automatically.
+    /// To replace an existing column use type "replace", e.g. new Col("LastName", "replace", "TRIM(LastName)").</summary>
+    public Comp Derived(string name, IDTSOutput100 from, params Col[] cols)
+    {
+        var dc = Add("Microsoft.DerivedColumn", name); Connect(from, dc);
+        var o = dc.Out();
+        foreach (var c in cols)
+        {
+            UseReferenced(dc, c.Expr);
+            if (c.Type == "replace")
+            {
+                IDTSInputColumn100 ic = dc.In.InputColumnCollection.Cast<IDTSInputColumn100>().FirstOrDefault(i => string.Equals(i.Name, c.Name, StringComparison.OrdinalIgnoreCase))
+                                        ?? Use(dc, c.Name);
+                dc.W.SetUsageType(dc.In.ID, dc.In.GetVirtualInput(), ic.LineageID, DTSUsageType.UT_READWRITE);
+                ic = dc.In.InputColumnCollection.Cast<IDTSInputColumn100>().First(i => i.LineageID == ic.LineageID);
+                ic.CustomPropertyCollection["Expression"].Value = c.Expr;
+                ic.CustomPropertyCollection["FriendlyExpression"].Value = c.Expr;
+                continue;
+            }
+            var t = SsisType.Parse(c.Type);
+            var col = dc.W.InsertOutputColumnAt(o.ID, o.OutputColumnCollection.Count, c.Name, "");
+            col.SetDataTypeProperties(t.Type, t.Length, t.Precision, t.Scale, t.CodePage);
+            col.CustomPropertyCollection["Expression"].Value = c.Expr;
+            col.CustomPropertyCollection["FriendlyExpression"].Value = c.Expr;
+            col.ErrorRowDisposition = DTSRowDisposition.RD_FailComponent;
+            col.TruncationRowDisposition = DTSRowDisposition.RD_FailComponent;
+        }
+        return dc;
+    }
+
+    /// <summary>Conditional Split. cases: pairs of (outputName, expression), evaluated in order.
+    /// Rows matching none go to the default output named defaultName.</summary>
+    public Comp Split(string name, IDTSOutput100 from, string defaultName, params string[] cases)
+    {
+        if (cases.Length % 2 != 0) throw new ArgumentException("Split cases must be (name, expression) pairs");
+        var cs = Add("Microsoft.ConditionalSplit", name); Connect(from, cs);
+        var def = cs.Out(); def.Name = defaultName;
+        for (int i = 0; i < cases.Length; i += 2)
+        {
+            UseReferenced(cs, cases[i + 1]);
+            var o = cs.W.InsertOutput(DTSInsertPlacement.IP_BEFORE, def.ID);
+            o.Name = cases[i]; o.IsErrorOut = false;
+            cs.W.SetOutputProperty(o.ID, "Expression", cases[i + 1]);
+            cs.W.SetOutputProperty(o.ID, "FriendlyExpression", cases[i + 1]);
+            cs.W.SetOutputProperty(o.ID, "EvaluationOrder", i / 2);
+        }
+        return cs;
+    }
+
+    /// <summary>Row Count into an Int32/Int64 variable, e.g. "User::RowsLoaded".</summary>
+    public Comp RowCount(string name, IDTSOutput100 from, string variable)
+    {
+        var rc = Add("Microsoft.RowCount", name); Connect(from, rc);
+        rc.W.SetComponentProperty("VariableName", variable);
+        return rc;
+    }
+
+    /// <summary>Multicast. Call NewOutput(mc) for each extra branch you need (it starts with one output).</summary>
+    public Comp Multicast(string name, IDTSOutput100 from)
+    {
+        var mc = Add("Microsoft.Multicast", name); Connect(from, mc); return mc;
+    }
+    /// <summary>Returns an unattached Multicast output, creating one if all are attached.</summary>
+    public IDTSOutput100 NewOutput(Comp mc)
+    {
+        var attached = new HashSet<int>(Pipe.PathCollection.Cast<IDTSPath100>().Select(p => p.StartPoint.ID));
+        foreach (IDTSOutput100 o in mc.Meta.OutputCollection) if (!attached.Contains(o.ID)) return o;
+        var last = mc.Meta.OutputCollection[mc.Meta.OutputCollection.Count - 1];
+        return mc.W.InsertOutput(DTSInsertPlacement.IP_AFTER, last.ID);
+    }
+
+    /// <summary>Data Conversion. Each Col: (newName, typeSpec, sourceColumn).</summary>
+    public Comp Convert(string name, IDTSOutput100 from, params Col[] cols)
+    {
+        var cv = Add("Microsoft.DataConvert", name); Connect(from, cv);
+        var o = cv.Out();
+        foreach (var c in cols)
+        {
+            var ic = Use(cv, c.Expr);
+            var t = SsisType.Parse(c.Type);
+            var oc = cv.W.InsertOutputColumnAt(o.ID, o.OutputColumnCollection.Count, c.Name, "");
+            oc.SetDataTypeProperties(t.Type, t.Length, t.Precision, t.Scale, t.CodePage);
+            oc.CustomPropertyCollection["SourceInputColumnLineageID"].Value = ic.LineageID;
+            oc.ErrorRowDisposition = DTSRowDisposition.RD_FailComponent;
+            oc.TruncationRowDisposition = DTSRowDisposition.RD_FailComponent;
+        }
+        return cv;
+    }
+
+    /// <summary>Lookup (full cache, OLE DB). joins: "InputCol" or "InputCol=RefCol". returns: "RefCol" or "OutName=RefCol".
+    /// noMatch: "fail" (default SSIS behaviour), "redirect" (to NoMatch output) or "ignore" (NULLs).
+    /// Output column types are taken from the reference query, so join columns must have identical types
+    /// on both sides (CAST in refSql if needed, e.g. nvarchar vs varchar).</summary>
+    public Comp Lookup(string name, IDTSOutput100 from, ConnectionManager cm, string refSql, string[] joins, string[] returns, string noMatch = "redirect")
+    {
+        var lk = Add("Microsoft.Lookup", name); Connect(from, lk); SetConn(lk, cm);
+        lk.W.SetComponentProperty("SqlCommand", refSql);
+        lk.W.SetComponentProperty("CacheType", 0);
+        lk.W.SetComponentProperty("NoMatchBehavior", noMatch == "redirect" ? 1 : 0);
+        Reinit(lk);
+        var refCols = RefColumns(lk);
+        foreach (var j in joins)
+        {
+            var parts = j.Split('='); string inCol = parts[0].Trim(), refCol = parts.Length > 1 ? parts[1].Trim() : inCol;
+            if (!refCols.ContainsKey(refCol)) throw new Exception(name + ": reference query has no column " + refCol + ". Reference columns: " + string.Join(", ", refCols.Keys));
+            var ic = Use(lk, inCol);
+            if (ic.DataType != refCols[refCol].Type)
+                throw new Exception(name + ": join type mismatch " + inCol + " (" + ic.DataType + ") vs " + refCol + " (" + refCols[refCol].Type + "). CAST one side.");
+            lk.W.SetInputColumnProperty(lk.In.ID, ic.ID, "JoinToReferenceColumn", refCol);
+        }
+        var match = lk.Match;
+        foreach (var r in returns)
+        {
+            var parts = r.Split('='); string outName = parts[0].Trim(), refCol = parts.Length > 1 ? parts[1].Trim() : outName;
+            if (!refCols.ContainsKey(refCol)) throw new Exception(name + ": reference query has no column " + refCol + ". Reference columns: " + string.Join(", ", refCols.Keys));
+            var t = refCols[refCol];
+            var oc = lk.W.InsertOutputColumnAt(match.ID, match.OutputColumnCollection.Count, outName, "");
+            oc.SetDataTypeProperties(t.Type, t.Length, t.Precision, t.Scale, t.CodePage);
+            lk.W.SetOutputColumnProperty(match.ID, oc.ID, "CopyFromReferenceColumn", refCol);
+        }
+        if (noMatch == "ignore") match.ErrorRowDisposition = DTSRowDisposition.RD_IgnoreFailure;
+        return lk;
+    }
+
+    static Dictionary<string, SsisType> RefColumns(Comp lk)
+    {
+        var xml = (string)lk.Meta.CustomPropertyCollection["ReferenceMetadataXml"].Value;
+        var d = new Dictionary<string, SsisType>(StringComparer.OrdinalIgnoreCase);
+        var doc = new XmlDocument(); doc.LoadXml(xml);
+        foreach (XmlElement e in doc.GetElementsByTagName("referenceColumn"))
+            d[e.GetAttribute("name")] = new SsisType
+            {
+                Type = (Wrap.DataType)Enum.Parse(typeof(Wrap.DataType), e.GetAttribute("dataType")),
+                Length = int.Parse(e.GetAttribute("length")), Precision = int.Parse(e.GetAttribute("precision")),
+                Scale = int.Parse(e.GetAttribute("scale")), CodePage = int.Parse(e.GetAttribute("codePage")),
+            };
+        return d;
+    }
+
+    /// <summary>Aggregate. Only the listed columns flow on (group-by columns plus aggregates).</summary>
+    public Comp Aggregate(string name, IDTSOutput100 from, params Agg[] aggs)
+    {
+        var ag = Add("Microsoft.Aggregate", name); Connect(from, ag);
+        var o = ag.Out();
+        // ProvideComponentProperties may create no output columns; we add one per Agg.
+        foreach (var a in aggs)
+        {
+            IDTSOutputColumn100 oc;
+            if (a.Input != null)
+            {
+                int before = o.OutputColumnCollection.Count;
+                var ic = ag.In.InputColumnCollection.Cast<IDTSInputColumn100>().FirstOrDefault(i => string.Equals(i.Name, a.Input, StringComparison.OrdinalIgnoreCase))
+                         ?? Use(ag, a.Input);
+                oc = o.OutputColumnCollection.Count > before ? o.OutputColumnCollection[o.OutputColumnCollection.Count - 1]
+                                                             : ag.W.InsertOutputColumnAt(o.ID, o.OutputColumnCollection.Count, a.Output, "");
+                oc.Name = a.Output;
+                ag.W.SetOutputColumnProperty(o.ID, oc.ID, "AggregationType", a.Kind);
+                ag.W.SetOutputColumnProperty(o.ID, oc.ID, "AggregationColumnId", ic.LineageID);
+            }
+            else
+            {
+                oc = ag.W.InsertOutputColumnAt(o.ID, o.OutputColumnCollection.Count, a.Output, "");
+                ag.W.SetOutputColumnProperty(o.ID, oc.ID, "AggregationType", a.Kind);
+            }
+            // counts are 64-bit unsigned; SSIS rejects other types for count aggregations
+            if (a.Kind == 1 || a.Kind == 2) oc.SetDataTypeProperties(Wrap.DataType.DT_UI8, 0, 0, 0, 0);
+            if (a.Kind == 3) oc.SetDataTypeProperties(Wrap.DataType.DT_UI4, 0, 0, 0, 0);
+            if (a.Kind == 5 && oc.DataType == Wrap.DataType.DT_CY)
+                Console.WriteLine("  WARN " + name + ": AVG over DT_CY is imprecise in SSIS (e.g. 548.1923 vs exact 548.2014). Prefer Sum + Count and divide in a Derived Column.");
+        }
+        return ag;
+    }
+
+    /// <summary>Sort. keys in order; prefix with "-" for descending. All columns pass through.</summary>
+    public Comp Sort(string name, IDTSOutput100 from, string[] keys, bool removeDuplicates = false)
+    {
+        var so = Add("Microsoft.Sort", name); Connect(from, so);
+        so.W.SetComponentProperty("EliminateDuplicates", removeDuplicates);
+        var cols = so.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>()
+                     .Select(v => new { v.Name, v.LineageID }).ToList();
+        foreach (var k in keys)
+            if (!cols.Any(v => string.Equals(v.Name, k.TrimStart('-'), StringComparison.OrdinalIgnoreCase)))
+                throw new Exception(name + ": no sort key column " + k + ". Upstream: " + Upstream(so));
+        foreach (var v in cols)
+        {
+            var ic = so.W.SetUsageType(so.In.ID, so.In.GetVirtualInput(), v.LineageID, DTSUsageType.UT_READONLY);
+            int pos = 0;
+            for (int k = 0; k < keys.Length; k++)
+                if (string.Equals(keys[k].TrimStart('-'), v.Name, StringComparison.OrdinalIgnoreCase)) pos = keys[k].StartsWith("-") ? -(k + 1) : k + 1;
+            so.W.SetInputColumnProperty(so.In.ID, ic.ID, "NewSortKeyPosition", pos);
+        }
+        return so;
+    }
+
+    /// <summary>Union All of two or more outputs. Columns are matched by name; the first input defines the output columns.
+    /// Prints a warning for each output column a later input does not provide (those rows get NULL there).</summary>
+    public Comp UnionAll(string name, params IDTSOutput100[] inputs)
+    {
+        if (inputs == null || inputs.Length < 2) throw new ArgumentException(name + ": Union All needs at least two outputs");
+        var u = Add("Microsoft.UnionAll", name);
+        foreach (var from in inputs)
+        {
+            // Union All keeps one free input and adds a new one each time that is attached; it maps columns by name itself
+            var free = u.Meta.InputCollection.Cast<IDTSInput100>().FirstOrDefault(i => !i.IsAttached) ?? u.Meta.InputCollection.New();
+            Connect(from, u, free);
+        }
+        int outCols = u.Out().OutputColumnCollection.Count;
+        foreach (IDTSInput100 i in u.Meta.InputCollection)
+            if (i.IsAttached && i.InputColumnCollection.Count < outCols)
+            {
+                var have = new HashSet<string>(i.InputColumnCollection.Cast<IDTSInputColumn100>().Select(c => c.Name), StringComparer.OrdinalIgnoreCase);
+                foreach (IDTSOutputColumn100 oc in u.Out().OutputColumnCollection)
+                    if (!have.Contains(oc.Name)) Console.WriteLine("  WARN " + name + ": " + i.Name + " has no column " + oc.Name + " (NULL for its rows; name it the same upstream)");
+            }
+        return u;
+    }
+
+    /// <summary>Declares an output as sorted by these columns (in order; "-" prefix = descending), e.g. a source whose SQL has
+    /// ORDER BY. Merge Join needs sorted inputs; the kit's Sort output is already marked.</summary>
+    public IDTSOutput100 MarkSorted(IDTSOutput100 output, params string[] keys)
+    {
+        output.IsSorted = true;
+        var cols = output.OutputColumnCollection.Cast<IDTSOutputColumn100>().ToList();
+        for (int k = 0; k < keys.Length; k++)
+        {
+            var c = cols.FirstOrDefault(x => string.Equals(x.Name, keys[k].TrimStart('-'), StringComparison.OrdinalIgnoreCase))
+                    ?? throw new Exception(Owner(output.ID) + ": no column " + keys[k] + " to mark as sorted. Columns: " + string.Join(", ", cols.Select(x => x.Name)));
+            c.SortKeyPosition = keys[k].StartsWith("-") ? -(k + 1) : k + 1;
+        }
+        return output;
+    }
+
+    /// <summary>Merge Join of two sorted outputs (sort with f.Sort, or ORDER BY in the SQL plus f.MarkSorted). The join keys are
+    /// the first `keyCount` sort keys of each side, in order, with identical types. joinType: "inner", "left" or "full".
+    /// leftColumns / rightColumns: "Col" or "OutName=Col"; null = every column of that side. Output names must be unique.</summary>
+    public Comp MergeJoin(string name, IDTSOutput100 left, IDTSOutput100 right, string joinType, int keyCount,
+                          string[] leftColumns = null, string[] rightColumns = null)
+    {
+        foreach (var side in new[] { left, right })
+        {
+            int keys = side.OutputColumnCollection.Cast<IDTSOutputColumn100>().Count(c => c.SortKeyPosition != 0);
+            if (!side.IsSorted || keys < keyCount)
+                throw new Exception(name + ": input from " + Owner(side.ID) + " must be sorted by at least " + keyCount +
+                                    " key column(s) - put f.Sort(...) before it, or ORDER BY in the source SQL plus f.MarkSorted(output, keys)");
+        }
+        var types = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { { "full", 0 }, { "left", 1 }, { "inner", 2 } };
+        if (!types.ContainsKey(joinType)) throw new ArgumentException(name + ": joinType must be inner, left or full");
+        var mj = Add("Microsoft.MergeJoin", name);
+        Connect(left, mj, mj.Meta.InputCollection[0]);
+        Connect(right, mj, mj.Meta.InputCollection[1]);
+        mj.W.SetComponentProperty("JoinType", types[joinType]);
+        mj.W.SetComponentProperty("NumKeyColumns", keyCount);
+        for (int k = 0; k < 2; k++)
+        {
+            var wanted = k == 0 ? leftColumns : rightColumns;
+            // read names and lineage IDs first: changing usage invalidates the COM collections (0xC0047041)
+            var virt = mj.Meta.InputCollection[k].GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>()
+                         .Select(v => new { v.Name, v.LineageID }).ToList();
+            var specs = wanted ?? virt.Select(v => v.Name).ToArray();
+            foreach (var spec in specs)
+            {
+                var parts = spec.Split('='); string outName = parts[0].Trim(), colName = parts.Length > 1 ? parts[1].Trim() : outName;
+                var v = virt.FirstOrDefault(x => string.Equals(x.Name, colName, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new Exception(name + ": " + (k == 0 ? "left" : "right") + " input has no column " + colName + ". Columns: " + string.Join(", ", virt.Select(x => x.Name)));
+                var inp = mj.Meta.InputCollection[k];
+                mj.W.SetUsageType(inp.ID, inp.GetVirtualInput(), v.LineageID, DTSUsageType.UT_READONLY);   // Merge Join may return null here
+                int icId = mj.Meta.InputCollection[k].InputColumnCollection.Cast<IDTSInputColumn100>().First(c => c.LineageID == v.LineageID).ID;
+                foreach (IDTSOutputColumn100 oc in mj.Out().OutputColumnCollection)
+                    if (oc.CustomPropertyCollection["InputColumnID"].Value is int id && id == icId) { oc.Name = outName; break; }
+            }
+        }
+        var dup = mj.Out().OutputColumnCollection.Cast<IDTSOutputColumn100>().GroupBy(c => c.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        if (dup != null) throw new Exception(name + ": both inputs produce a column named " + dup.Key + " - alias one, e.g. rightColumns: new[]{\"Right" + dup.Key + "=" + dup.Key + "\"}");
+        return mj;
+    }
+
+    /// <summary>OLE DB Command: runs `sql` once per row with "?" parameters bound in order to `paramColumns`,
+    /// e.g. OleDbCommand("Update", upd, dw, "UPDATE dim.X SET Name = ? WHERE Id = ?", "Name", "Id"). Row by row - fine for
+    /// small update sets (SCD changes), slow for bulk work.</summary>
+    public Comp OleDbCommand(string name, IDTSOutput100 from, ConnectionManager cm, string sql, params string[] paramColumns)
+    {
+        var c = Add("Microsoft.OLEDBCommand", name); SetConn(c, cm); Connect(from, c);
+        c.W.SetComponentProperty("SqlCommand", sql);
+        Reinit(c);   // SQL Server describes the parameters as external columns Param_0..n
+        var ext = c.In.ExternalMetadataColumnCollection.Cast<IDTSExternalMetadataColumn100>().Select(e => new { e.ID, e.Name, e.DataType }).ToList();
+        if (ext.Count != paramColumns.Length)
+            throw new Exception(name + ": the SQL has " + ext.Count + " parameter(s) but " + paramColumns.Length + " column(s) were given");
+        for (int i = 0; i < paramColumns.Length; i++)
+        {
+            var ic = Use(c, paramColumns[i]);
+            if (ic.DataType != ext[i].DataType)
+                Console.WriteLine("  WARN " + name + ": " + paramColumns[i] + " is " + ic.DataType + " but parameter " + (i + 1) + " expects " + ext[i].DataType);
+            c.W.MapInputColumn(c.In.ID, ic.ID, ext[i].ID);
+        }
+        return c;
+    }
+
+    /// <summary>Slowly Changing Dimension against an existing dimension table (columns matched by name).
+    /// keys = business key(s); changing = Type 1 (overwrite), historical = Type 2 (new version), fixed = must not change.
+    /// Outputs: c.Out("New Output"), c.Out("Changing Attribute Updates Output"), c.Out("Historical Attribute Inserts Output"),
+    /// c.Out("Unchanged Output"), c.Out("Fixed Attribute Output"). Type 1 recipe: New -> OleDbDest, Changing -> OleDbCommand UPDATE.
+    /// For Type 2 also pass currentRowWhere (e.g. "[IsCurrent] = 1") and expire/insert the historical rows yourself.</summary>
+    public Comp Scd(string name, IDTSOutput100 from, ConnectionManager cm, string dimTable, string[] keys,
+                    string[] changing = null, string[] historical = null, string[] fixedColumns = null, string currentRowWhere = null)
+    {
+        var s = Add("Microsoft.SCD", name); Connect(from, s); SetConn(s, cm);
+        s.W.SetComponentProperty("SqlCommand", "SELECT * FROM " + dimTable);
+        if (currentRowWhere != null) s.W.SetComponentProperty("CurrentRowWhere", currentRowWhere);
+        s.W.SetComponentProperty("FailOnFixedAttributeChange", false);
+        Reinit(s);
+        var ext = s.In.ExternalMetadataColumnCollection.Cast<IDTSExternalMetadataColumn100>().Select(e => new { e.ID, e.Name }).ToList();
+        var virt = s.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>().Select(v => new { v.Name, v.LineageID }).ToList();
+        // ColumnType: 1 key, 2 changing (Type 1), 3 historical (Type 2), 4 fixed
+        var roles = (keys ?? new string[0]).Select(c => (c, 1)).Concat((changing ?? new string[0]).Select(c => (c, 2)))
+                    .Concat((historical ?? new string[0]).Select(c => (c, 3))).Concat((fixedColumns ?? new string[0]).Select(c => (c, 4)));
+        foreach (var (col, kind) in roles)
+        {
+            var v = virt.FirstOrDefault(x => string.Equals(x.Name, col, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new Exception(name + ": no upstream column " + col + ". Upstream: " + string.Join(", ", virt.Select(x => x.Name)));
+            var e = ext.FirstOrDefault(x => string.Equals(x.Name, col, StringComparison.OrdinalIgnoreCase))
+                    ?? throw new Exception(name + ": " + dimTable + " has no column " + col + ". Dimension columns: " + string.Join(", ", ext.Select(x => x.Name)));
+            var inp = s.Meta.InputCollection[0];
+            s.W.SetUsageType(inp.ID, inp.GetVirtualInput(), v.LineageID, DTSUsageType.UT_READONLY);
+            int icId = s.Meta.InputCollection[0].InputColumnCollection.Cast<IDTSInputColumn100>().First(c => c.LineageID == v.LineageID).ID;
+            s.W.MapInputColumn(inp.ID, icId, e.ID);
+            s.W.SetInputColumnProperty(inp.ID, icId, "ColumnType", kind);
+        }
+        if (keys == null || keys.Length == 0) throw new ArgumentException(name + ": at least one business key column is required");
+        return s;
+    }
+
+    // ------------------------------------------------------------------ destinations
+    /// <summary>OLE DB Destination (fast load) mapped by column name (case-insensitive).
+    /// Prints a warning for every destination column left unmapped.</summary>
+    public Comp OleDbDest(string name, IDTSOutput100 from, ConnectionManager cm, string table, string fastLoadOptions = "TABLOCK,CHECK_CONSTRAINTS")
+    {
+        var d = Add("Microsoft.OLEDBDestination", name); SetConn(d, cm);
+        d.W.SetComponentProperty("AccessMode", 3);
+        d.W.SetComponentProperty("OpenRowset", table);
+        d.W.SetComponentProperty("FastLoadOptions", fastLoadOptions);
+        Reinit(d);
+        Connect(from, d);
+        MapByName(d);
+        return d;
+    }
+
+    void MapByName(Comp dest, bool flatFile = false)
+    {
+        var cols = dest.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>()
+                       .Select(v => new { v.Name, v.LineageID, v.DataType }).ToList();
+        var mapped = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var v in cols)
+        {
+            var ext = dest.In.ExternalMetadataColumnCollection.Cast<IDTSExternalMetadataColumn100>()
+                .FirstOrDefault(e => string.Equals(e.Name, v.Name, StringComparison.OrdinalIgnoreCase));
+            if (ext == null) continue;
+            var ic = dest.W.SetUsageType(dest.In.ID, dest.In.GetVirtualInput(), v.LineageID, DTSUsageType.UT_READONLY);
+            dest.W.MapInputColumn(dest.In.ID, ic.ID, ext.ID);
+            mapped.Add(ext.Name);
+            if (v.DataType != ext.DataType && !(flatFile && v.DataType == Wrap.DataType.DT_WSTR && ext.DataType == Wrap.DataType.DT_STR))
+                Console.WriteLine("  WARN " + dest.Meta.Name + ": " + v.Name + " is " + v.DataType + " but destination expects " + ext.DataType +
+                                  " - convert it upstream (Derived Column cast or Data Conversion) or it fails at run time");
+        }
+        foreach (IDTSExternalMetadataColumn100 e in dest.In.ExternalMetadataColumnCollection)
+            if (!mapped.Contains(e.Name)) Console.WriteLine("  WARN " + dest.Meta.Name + ": destination column " + e.Name + " is not mapped");
+    }
+
+    /// <summary>Flat File Destination plus its connection manager, with file columns taken from the
+    /// upstream columns (all of them, or only `columns` in that order). Comma-delimited, header row,
+    /// non-Unicode 1252, LocaleID 1033 (so decimals use '.'), no text qualifier, overwrite.
+    /// DT_WSTR columns are written as DT_STR(len,1252) - convert upstream if you need Unicode.</summary>
+    public Comp FlatFileDest(string name, IDTSOutput100 from, string connName, string initialPath, string[] columns = null,
+                             string delimiter = ",", bool header = true)
+    {
+        var d = Add("Microsoft.FlatFileDestination", name);
+        Connect(from, d);
+        var vin = d.In.GetVirtualInput();
+        var all = vin.VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>().ToList();
+        var chosen = columns == null ? all : columns.Select(c => all.FirstOrDefault(v => string.Equals(v.Name, c, StringComparison.OrdinalIgnoreCase))
+                                                                ?? throw new Exception(name + ": no upstream column " + c + ". Upstream: " + Upstream(d))).ToList();
+        var ff = Package.Connections.Add("FLATFILE");
+        ff.Name = connName;
+        ff.ConnectionString = initialPath;
+        ff.Properties["Format"].SetValue(ff, "Delimited");
+        ff.Properties["ColumnNamesInFirstDataRow"].SetValue(ff, header);
+        ff.Properties["Unicode"].SetValue(ff, false);
+        ff.Properties["CodePage"].SetValue(ff, 1252);
+        ff.Properties["LocaleID"].SetValue(ff, 1033);
+        ff.Properties["HeaderRowDelimiter"].SetValue(ff, "\r\n");
+        ff.Properties["RowDelimiter"].SetValue(ff, "\r\n");
+        ff.Properties["TextQualifier"].SetValue(ff, "<none>");
+        var ffi = (Wrap.IDTSConnectionManagerFlatFile100)ff.InnerObject;
+        for (int i = 0; i < chosen.Count; i++)
+        {
+            var v = chosen[i];
+            var c = ffi.Columns.Add();
+            c.ColumnType = "Delimited";
+            c.ColumnDelimiter = i == chosen.Count - 1 ? "\r\n" : delimiter;
+            c.TextQualified = false;
+            var dt = v.DataType == Wrap.DataType.DT_WSTR ? Wrap.DataType.DT_STR : v.DataType;
+            c.DataType = dt;
+            c.ColumnWidth = 0;
+            c.MaximumWidth = (dt == Wrap.DataType.DT_STR) ? v.Length : 0;
+            c.DataPrecision = v.Precision;
+            c.DataScale = v.Scale;
+            ((Wrap.IDTSName100)c).Name = v.Name;
+        }
+        d.Meta.RuntimeConnectionCollection[0].ConnectionManager = DtsConvert.GetExtendedInterface(ff);
+        d.Meta.RuntimeConnectionCollection[0].ConnectionManagerID = ff.ID;
+        d.W.SetComponentProperty("Overwrite", true);
+        Reinit(d);
+        MapByName(d, true);
+        return d;
+    }
+}
+
+/// <summary>Project-level entry point.</summary>
+public class SsisProject
+{
+    public Project P;
+    public SsisProject(string name)
+    {
+        P = Project.CreateProject();
+        P.Name = name;
+        P.ProtectionLevel = DTSProtectionLevel.DontSaveSensitive;
+    }
+
+    public Parameter Param(string name, TypeCode type, object value, bool required = false)
+    {
+        var p = P.Parameters.Add(name, type);
+        p.Value = value; p.Required = required; p.Sensitive = false;
+        return p;
+    }
+
+    /// <summary>Project connection manager (MSOLEDBSQL, Windows auth), saved as name.conmgr.</summary>
+    public ConnectionManager OleDb(string name, string server, string database)
+    {
+        var item = P.ConnectionManagerItems.Add("OLEDB", name + ".conmgr");
+        item.ConnectionManager.Name = name;
+        item.ConnectionManager.ConnectionString = "Data Source=" + server + ";Initial Catalog=" + database +
+            ";Provider=MSOLEDBSQL;Integrated Security=SSPI;Auto Translate=False;";
+        return item.ConnectionManager;
+    }
+
+    /// <summary>Adds a package (LocaleID 1033). Use the returned instance - it sees project connections and parameters.</summary>
+    public Package Package(string name)
+    {
+        var p = new Package { Name = name, LocaleID = 1033, ProtectionLevel = DTSProtectionLevel.DontSaveSensitive };
+        P.PackageItems.Add(p, name + ".dtsx");
+        return P.PackageItems[name + ".dtsx"].Package;
+    }
+
+    /// <summary>Validates every package (printing errors/warnings) and saves the .ispac.
+    /// Returns the number of validation errors; the .ispac is saved either way so you can inspect it.</summary>
+    public int Save(string ispacPath)
+    {
+        int errors = 0;
+        foreach (PackageItem pi in P.PackageItems)
+        {
+            var ev = new Ssis.Events();
+            var r = pi.Package.Validate(null, null, ev, null);
+            Console.WriteLine("VALIDATE " + pi.StreamName + ": " + r + (ev.Errors > 0 ? " (" + ev.Errors + " errors)" : ""));
+            errors += ev.Errors;
+        }
+        ispacPath = Path.GetFullPath(ispacPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(ispacPath));
+        // save to a temp file first so a failed save never leaves an empty/partial .ispac behind
+        string tmp = ispacPath + ".tmp";
+        try
+        {
+            if (File.Exists(tmp)) File.Delete(tmp);
+            P.SaveTo(tmp);
+            if (File.Exists(ispacPath)) File.Delete(ispacPath);
+            File.Move(tmp, ispacPath);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("SAVE FAILED " + ispacPath + ": " + ex.GetBaseException().Message +
+                " (is the .ispac open in another process, or the folder read-only?)");
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            return errors + 1;
+        }
+        Console.WriteLine("SAVED " + ispacPath + (errors > 0 ? "  (with " + errors + " validation errors - fix them first)" : ""));
+        return errors;
+    }
+}
+
+/// <summary>Control-flow helpers. Container = a Package or a Sequence/ForEach/ForLoop container.</summary>
+public static class Ssis
+{
+    /// <summary>SSIS object names may not contain . : / \ etc; replace them with spaces.</summary>
+    public static string SafeName(string name) { return Regex.Replace(name, @"[.\\/:\[\]""*?<>|]", " ").Trim(); }
+
+    public static Variable Var(this Package p, string name, object value) { return p.Variables.Add(name, false, "User", value); }
+
+    /// <summary>Expression variable. `initial` sets the data type and is the design-time value.</summary>
+    public static Variable ExprVar(this Package p, string name, object initial, string expr)
+    {
+        var v = p.Variables.Add(name, false, "User", initial);
+        v.Expression = expr; v.EvaluateAsExpression = true;
+        return v;
+    }
+
+    public static TaskHost SqlTask(this IDTSSequence parent, string name, ConnectionManager cm, string sql)
+    {
+        var th = (TaskHost)parent.Executables.Add("STOCK:SQLTask");
+        th.Name = SafeName(name);
+        th.Properties["Connection"].SetValue(th, cm.ID);
+        th.Properties["SqlStatementSource"].SetValue(th, sql);
+        return th;
+    }
+
+    /// <summary>File System Task that creates the folder held in a String variable (e.g. an expression variable
+    /// "User::ExportFolder" = @[$Project::ExportFolder]). Succeeds if the folder already exists.
+    /// Put it before any data flow that writes files there: Flat File destinations do not create folders.</summary>
+    public static TaskHost CreateFolder(this IDTSSequence parent, string name, string folderVariable)
+    {
+        var th = (TaskHost)parent.Executables.Add("STOCK:FileSystemTask");
+        th.Name = SafeName(name);
+        th.Properties["Operation"].SetValue(th, 5);              // DTSFileSystemOperation.CreateDirectory (verified)
+        th.Properties["IsSourcePathVariable"].SetValue(th, true);
+        th.Properties["Source"].SetValue(th, folderVariable);
+        th.Properties["OverwriteDestinationFile"].SetValue(th, true);   // do not fail when the folder exists
+        return th;
+    }
+
+    /// <summary>Property expression on any task/connection, e.g. .Expr("SqlStatementSource", "...").</summary>
+    public static T Expr<T>(this T obj, string property, string expression) where T : IDTSPropertiesProvider
+    {
+        obj.SetExpression(property, expression); return obj;
+    }
+
+    public static Flow DataFlow(this IDTSSequence parent, Package package, string name)
+    {
+        var th = (TaskHost)parent.Executables.Add("STOCK:PipelineTask");
+        th.Name = SafeName(name);
+        th.LocaleID = 1033;
+        return new Flow { Pipe = (MainPipe)th.InnerObject, Task = th, Package = package };
+    }
+    public static Flow DataFlow(this Package p, string name) { return DataFlow((IDTSSequence)p, p, name); }
+
+    public static Sequence Sequence(this IDTSSequence parent, string name)
+    {
+        var s = (Sequence)parent.Executables.Add("STOCK:SEQUENCE"); s.Name = SafeName(name); return s;
+    }
+
+    /// <summary>Foreach Loop over the files in a folder. folderExpr is an SSIS expression (e.g. "@[$Project::ImportFolder]"),
+    /// fileSpec a mask ("*.csv"), fileVariable a String variable that receives each full path ("User::CurrentFile" - create it
+    /// first with p.Var("CurrentFile", "")). Add tasks to the returned loop like to a package: loop.SqlTask(...), loop.DataFlow(p, ...).</summary>
+    public static ForEachLoop ForEachFile(this IDTSSequence parent, string name, string folderExpr, string fileSpec, string fileVariable, bool recurse = false)
+    {
+        var loop = (ForEachLoop)parent.Executables.Add("STOCK:FOREACHLOOP");
+        loop.Name = SafeName(name);
+        var info = new Application().ForEachEnumeratorInfos["Foreach File Enumerator"];
+        var en = info.CreateNew();
+        en.Properties["FileSpec"].SetValue(en, fileSpec);
+        en.Properties["FileNameRetrieval"].SetValue(en, 0);   // fully qualified path
+        en.Properties["Recurse"].SetValue(en, recurse);
+        en.SetExpression("Directory", folderExpr);
+        loop.ForEachEnumerator = en;
+        var map = loop.VariableMappings.Add();
+        map.VariableName = fileVariable;
+        map.ValueIndex = 0;
+        return loop;
+    }
+
+    /// <summary>Success constraints a -> b -> c ...</summary>
+    public static void Chain(this IDTSSequence parent, params Executable[] steps)
+    {
+        for (int i = 1; i < steps.Length; i++) parent.PrecedenceConstraints.Add(steps[i - 1], steps[i]).Value = DTSExecResult.Success;
+    }
+
+    // ------------------------------------------------------------------ SSIS expression snippets
+    /// <summary>"yyyyMM" of a date expression, e.g. YyyyMm("@[$Project::LoadDate]").</summary>
+    /// <summary>C# text -> SSIS string literal, escaped: Ssis.Str("Sales_") gives "Sales_" (with the quotes); backslashes and quotes are escaped for you.</summary>
+    public static string Str(string text)
+    {
+        return "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "\"";
+    }
+
+    /// <summary>Joins SSIS expression parts with " + ": Ssis.Cat(Ssis.Str("Sales_"), Ssis.YyyyMm(d), Ssis.Str(".csv")).</summary>
+    public static string Cat(params string[] exprParts) { return string.Join(" + ", exprParts); }
+
+    /// <summary>Folder expression + one backslash + file-name expression, e.g.
+    /// Ssis.PathJoin("@[$Project::ExportFolder]", Ssis.Cat(Ssis.Str("Sales_"), Ssis.YyyyMm(d), Ssis.Str(".csv"))). No hand-written backslashes needed.</summary>
+    public static string PathJoin(string folderExpr, string fileNameExpr) { return Cat(folderExpr, Str("\\"), fileNameExpr); }
+
+    public static string YyyyMm(string d) { return "(DT_WSTR,4)YEAR(" + d + ") + RIGHT(\"0\" + (DT_WSTR,2)MONTH(" + d + "), 2)"; }
+    /// <summary>"yyyy-MM-dd" of a date expression (safe to embed in SQL as a literal).</summary>
+    public static string IsoDate(string d)
+    {
+        return "(DT_WSTR,4)YEAR(" + d + ") + \"-\" + RIGHT(\"0\" + (DT_WSTR,2)MONTH(" + d + "), 2) + \"-\" + RIGHT(\"0\" + (DT_WSTR,2)DAY(" + d + "), 2)";
+    }
+
+    public class Events : DefaultEvents
+    {
+        public int Errors;
+        public override bool OnError(DtsObject source, int errorCode, string subComponent, string description, string helpFile, int helpContext, string idofInterfaceWithError)
+        { Errors++; Console.WriteLine("  ERROR " + subComponent + ": " + description.Trim()); return false; }
+        public override void OnWarning(DtsObject source, int warningCode, string subComponent, string description, string helpFile, int helpContext, string idofInterfaceWithError)
+        { Console.WriteLine("  WARN " + subComponent + ": " + description.Trim()); }
+    }
+}

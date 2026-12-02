@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MCP server for SSIS Agent Kit. .NET Framework 4.8 / x64 to match the SSIS 17 runtime it drives. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ssis-agent-kit-mcp</AssemblyName>
+    <RootNamespace>SsisKit.Mcp</RootNamespace>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="System.Data" />
+  </ItemGroup>
+
+  <!-- The kit itself is embedded: one source of truth with the skill. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\lib\SsisKit.cs" LogicalName="kit/SsisKit.cs" />
+    <EmbeddedResource Include="..\..\SKILL.md" LogicalName="kit/SKILL.md" />
+    <EmbeddedResource Include="..\..\examples\**\Build.cs" Exclude="..\..\examples\**\obj\**;..\..\examples\**\out\**" LogicalName="example/%(RecursiveDir)" />
+  </ItemGroup>
+
+</Project>

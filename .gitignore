@@ -1,0 +1,7 @@
+obj/
+out/
+*.ispac
+*.ispac.tmp
+__pycache__/
+bin/
+SQLDUMPER_ERRORLOG.log
