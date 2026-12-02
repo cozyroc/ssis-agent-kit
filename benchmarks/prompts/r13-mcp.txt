@@ -1,0 +1,19 @@
+Build a working SSIS project that meets the requirements in <bench>\task-r13\REQUIREMENTS.md. Read that file first.
+
+Your setup:
+- Working folder: <bench>\r13-<model>-mcp. It is empty.
+- Your warehouse database: SsisCmp_r13_<model>_mcp.
+- Acceptance work folder: <bench>\r13-<model>-mcp\accept
+
+Method: use the tools of the "ssis-agent-kit" MCP server (ssis_guide, sql_query, ssis_build, ssis_run, ssis_inspect, ssis_write_dtproj, ssis_review, ssis_doctor). Call ssis_guide first and follow it.
+
+Rules:
+- Work only inside your working folder. You may read anything in <bench>\task-r13, but do not modify it.
+- Do not read any other folders under <bench> or other repositories.
+- Do not use Visual Studio in any way.
+- Do not change the database schemas. SsisCmp_Source is read-only. Do not deploy to SSISDB. Do not install software.
+- If you believe the acceptance test itself is wrong, say why in your report. Do not edit it.
+
+Definition of done: the acceptance test command in the requirements passes (ALL PASSED) and a .dtproj exists. Keep going until it passes or you are truly blocked.
+
+Final report (concise): the acceptance result and the .ispac/.dtproj paths; how many acceptance runs and what failed on each; the main obstacles.

@@ -245,7 +245,8 @@ public class Flow
     /// ("CustomerID:i4", "Name:str(50)", "Amount:numeric(18,2)", "OrderDate:dbdate"; see SsisType). Delimited, header row,
     /// fields optionally quoted with textQualifier, LocaleID 1033 (numbers with '.', dates yyyy-MM-dd), empty fields -> NULL.
     /// codePage: 1252 (default), 65001 = UTF-8, 1200 = UTF-16 (only then may columns be wstr). In a non-Unicode file text
-    /// columns are str(n) - convert to wstr with f.Convert(...) when the destination is nvarchar.
+    /// columns are str(n); for an nvarchar destination read "NameRaw:str(n)" and derive Name as wstr(n) (names are yours:
+    /// the header row is skipped, not matched).
     /// pathExpression (e.g. "@[User::CurrentFile]" inside a Foreach loop) sets the file at run time; then the file need not
     /// exist at build time (validation of the connection and the data flow is delayed). Otherwise initialPath must exist.
     /// rowDelimiter: "\r\n" (Windows, default) or "\n" (Unix files) - a wrong one reads a header-only file and loads zero rows
@@ -276,8 +277,9 @@ public class Flow
             string colName = columns[i].Substring(0, colon).Trim();
             var t = SsisType.Parse(columns[i].Substring(colon + 1));
             if (t.Type == Wrap.DataType.DT_WSTR && !unicode)
-                throw new ArgumentException(name + ": " + colName + " is wstr but the file is not Unicode (codePage " + codePage + "). Read it as str(" + t.Length +
-                    ") and convert with f.Convert(..., new Col(\"" + colName + "W\", \"wstr(" + t.Length + ")\", \"" + colName + "\")) if the destination is nvarchar.");
+                throw new ArgumentException(name + ": " + colName + " is wstr but the file is not Unicode (codePage " + codePage + "). Read it under another name, \"" +
+                    colName + "Raw:str(" + t.Length + ")\" (file column names are yours; the header row is skipped), then f.Derived(..., new Col(\"" + colName +
+                    "\", \"wstr(" + t.Length + ")\", \"(DT_WSTR," + t.Length + ")" + colName + "Raw\")) so the destination maps " + colName + " by name.");
             bool text = t.Type == Wrap.DataType.DT_STR || t.Type == Wrap.DataType.DT_WSTR;
             var c = ffi.Columns.Add();
             c.ColumnType = "Delimited";

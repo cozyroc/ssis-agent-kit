@@ -24,6 +24,7 @@ Every pass was re-checked independently with the same acceptance test.
 | Path | Content |
 |---|---|
 | `task/REQUIREMENTS-r2.md`, `task/acceptance.py`, `task/setup.sql` | The task used in rounds 2-6, its acceptance test (33 checks) and the database fixture. `REQUIREMENTS-r1.md`: the earlier spec of round 1. |
+| `task-ingest/` | The Ingest task of round 13: `REQUIREMENTS.md`, `acceptance.py` (29 checks, runs `Main` twice), `setup.sql` (one warehouse). |
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
@@ -64,6 +65,7 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
 | r10 | 11-23 | MCP v1.1: background warm-up + one-call build, run and `.dtproj` | Sonnet, Astra, low |
 | r11 | 11-23 | EzAPI (Microsoft's SSIS wrapper library, built for SSIS 17) instead of the kit; both stopped at the 3-minute limit without a passing project | Sonnet, Astra, low |
 | r12 | 11-23 | Kit v3 through the new unattended `benchmarks/run.ps1`: skill and MCP arms all passed the acceptance test (run time 90-95 s per pair) | Sonnet, Astra, low |
+| r13 | 12-02 | New Ingest task (flat files, error rows, File System, ADO.NET, ODBC, For Loop, Execute Package): no kit 0/4, skill 3/4 (+1 retry), MCP 4/4 | Sol, Astra, Terra, Sonnet, low |
 
 Round 2 (no kit vs kit v1, minutes): Astra low 4.5 vs 1.7, Sol medium 5.3 vs 2.3, Sonnet high 13.9 vs 1.5, Opus 4.9 vs 1.9.
 Higher effort did not help without the kit: Sonnet took 13.9 min at high (r2) and 13.3 min at low (r6).
@@ -119,6 +121,35 @@ process (validation takes 25-70 ms, writing the `.ispac` 40 ms).
 
 Astra used the one-call loop and saved three round trips; Sonnet had not run packages separately in r5, so there was nothing
 to save. With the tools at a few seconds per run, the rest is model time.
+
+## Round 13: the Ingest task (2026-12-02)
+
+A second, harder task for the helpers added after kit v3 (`task-ingest/`): an `OrderIngest` project whose `Main` package loads
+every `*.csv` of a folder with a Flat File Source (quoted commas, accented names into `nvarchar`, file name as a column), sends
+bad rows to an error table with the raw line, moves each file to an archive folder, copies customers through ADO.NET and ODBC
+sources and destinations, and runs a child package three times from a For Loop (Execute Package with a parameter binding,
+Expression Task total). The acceptance test (29 checks) checks the components used, runs `Main` twice with its own files and
+checks tables and folders. Same runner and rules as r12 (`run.ps1 -TaskName Ingest`), 3-minute limit, low effort, the
+`examples/Ingest` answer key hidden.
+
+| Model (low) | No kit | Skill | MCP |
+|---|---|---|---|
+| Sol 6.2 | ❌ stopped at 3 min, nothing built | ✅ 95 s · 0.29M tok | ✅ 95 s · 0.27M |
+| Astra 6.2 | ❌ stopped at 3 min, nothing built | ❌ stopped at 3 min before its first build; ✅ retry 155 s · 0.22M | ✅ 115 s · 0.22M |
+| Terra 6.1 | ❌ gave up at 131 s: a project with none of the required components (18 failed checks) | ✅ 95 s · 0.27M | ✅ 100 s · 0.29M |
+| Sonnet 5.5 | ❌ stopped at 3 min, probes only | ✅ 85 s · 0.86M | ✅ 65 s · 0.39M |
+| **Total** | **0/4** | **3/4** (4/4 with the retry) | **4/4** |
+
+Times are the runner's wall clock to the agent's exit; tokens are input tokens (Claude: including cache reads).
+
+- **Without the kit no model got anywhere in 3 minutes**: three had no project yet (reference scripts,
+  probes, a 20-line generator), Terra stopped with a skeleton. On the easier CustomerSales task the no-kit runs that passed needed 5-15 minutes.
+- **With the kit** the passing runs took 65-155 s, close to the CustomerSales times (r4/r5: 0.8-1.9 min) for a bigger project. Astra's skill run spent its 3 minutes reading and writing
+  `Build.cs` (75 lines) and never built; the retry passed. Run-to-run variation, not a kit error (no failed build in either).
+- **MCP vs skill**: 4/4 vs 3/4, and Sonnet used less than half the tokens through the MCP (one `ssis_build` call builds, runs
+  and writes the `.dtproj`).
+- Kit fix found while writing the reference solution: the error for a `wstr` column in a non-Unicode file suggested a
+  converted column name that a destination does not map by name; it now shows reading `NameRaw:str(n)` and deriving `Name`.
 
 ## Caveats
 

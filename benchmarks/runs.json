@@ -321,5 +321,122 @@
   "effort": "low",
   "tag": "r10-astra-mcp",
   "note": "MCP with background warm-up and the one-call build + run + dtproj loop"
+ },
+ {
+  "round": "r13",
+  "arm": "none",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r13-sol-none",
+  "note": "Ingest task; runner: timeout 180 s; acceptance: no .ispac/.dtproj"
+ },
+ {
+  "round": "r13",
+  "arm": "none",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r13-astra-none",
+  "note": "Ingest task; runner: timeout 180 s; acceptance: no .ispac/.dtproj"
+ },
+ {
+  "round": "r13",
+  "arm": "none",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r13-terra-none",
+  "note": "Ingest task; runner: finished 131 s; acceptance: 18 FAILED"
+ },
+ {
+  "round": "r13",
+  "arm": "none",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r13-sonnet-none",
+  "note": ""
+ },
+ {
+  "round": "r13",
+  "arm": "skill",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r13-sol-skill",
+  "note": "Ingest task; runner: finished 95 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "skill",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r13-astra-skill",
+  "note": "Ingest task; runner: timeout 180 s; acceptance: no .ispac/.dtproj"
+ },
+ {
+  "round": "r13",
+  "arm": "skill",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r13-terra-skill",
+  "note": "Ingest task; runner: finished 95 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "skill",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r13-sonnet-skill",
+  "note": "Ingest task; runner: finished 85 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "mcp",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r13-sol-mcp",
+  "note": "Ingest task; runner: finished 95 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "mcp",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r13-astra-mcp",
+  "note": "Ingest task; runner: finished 115 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "mcp",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r13-terra-mcp",
+  "note": "Ingest task; runner: finished 100 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "mcp",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r13-sonnet-mcp",
+  "note": "Ingest task; runner: finished 65 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r13",
+  "arm": "skill",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r13-astra-skill-retry",
+  "note": "Ingest task; runner: finished 155 s; acceptance: ALL PASSED; retry of the timed-out skill run"
  }
 ]

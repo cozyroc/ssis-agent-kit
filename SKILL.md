@@ -242,7 +242,8 @@ p.Chain(mk, f.Task);
   source SELECT to silence it. "Folder already exists" from the File System Task is also harmless (SSIS 17 has no switch to silence it).
   `run.ps1` marks both `(harmless: ...)`.
 - **Flat File Source**: list every column of the file in order; `str` for a 1252 file (`wstr` needs `codePage: 1200`, a UTF-16 file -
-  the kit stops you otherwise). Values that do not convert (e.g. `abc` in a numeric column) fail the package unless you call
+  the kit stops you otherwise). Column names are yours (the header row is skipped, not matched): for an `nvarchar` destination read
+  `"NameRaw:str(60)"` and `f.Derived(..., new Col("Name", "wstr(60)", "(DT_WSTR,60)NameRaw"))`, so the destination maps `Name` by name. Values that do not convert (e.g. `abc` in a numeric column) fail the package unless you call
   `f.RedirectErrors(src)` and send the returned output to a table (`ErrorCode int, ErrorColumn int, RawRecord varchar(max)` - the
   parsed columns are not in it). Empty fields become NULL (`emptyAsNull`). **Unix (LF) files need `rowDelimiter: "\n"`**: with the
   default CRLF such a file loads zero rows and succeeds - check row counts after runs.
