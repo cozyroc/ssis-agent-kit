@@ -5,6 +5,42 @@ scripts that build, run, review and package the result, and the same workflow as
 MCP server. No Visual Studio and no hand-written `.dtsx` XML. Targets SSIS 17 / SQL Server 2025 by default, 2016-2022 with
 `-Target`.
 
+## What it can build
+
+Everything is regular SSIS built with Microsoft's managed object model, so packages open in the Visual Studio designer and run
+with `dtexec` or in SSISDB. The kit generates **project deployment model** projects (`.ispac`, plus a `.dtproj` on request) with:
+
+| Area | Supported with one helper call each |
+|---|---|
+| **Project** | Project parameters (typed, required or not); project-level OLE DB connection managers (MSOLEDBSQL, Windows auth); several packages per project; `DontSaveSensitive` protection; target SQL Server 2016, 2017, 2019, 2022 or 2025 |
+| **Package** | Variables; expression variables; property expressions on any task, container or connection (file names, connection strings, SQL text) |
+| **Control flow** | Execute SQL Task; File System Task (create folder); Data Flow Task; Sequence Container; Foreach Loop with the File Enumerator (folder, file mask, recursion, file-name variable); success precedence chains |
+| **Data flow sources** | OLE DB Source from SQL text, from a variable, or with `?` parameters mapped to variables |
+| **Transformations** | Derived Column; Data Conversion; Conditional Split; Lookup (full cache, join and return columns, redirect / ignore / fail on no match); Aggregate (group by, count, count all, count distinct, sum, avg, min, max with the output types SSIS requires); Sort (with duplicate removal); Multicast; Union All; Merge Join (inner, left, full; sorted-input flags set for you); Row Count; OLE DB Command (parameterized SQL per row); Slowly Changing Dimension (business key, Type 1 changing, Type 2 historical and fixed attributes) |
+| **Destinations** | OLE DB Destination (fast load, columns mapped by name, unmapped columns reported); Flat File Destination with its own connection manager (delimiter, header, column order, US locale for numbers) |
+| **Error handling** | Lookup no-match output (redirect, ignore or fail); data errors fail the component by default, so bad rows never vanish silently. Redirecting another component's error rows takes two lines of object-model code (set `ErrorRowDisposition`, wire `c.ErrorOut`) |
+| **Expressions** | Helpers that build SSIS expression strings (quoting, concatenation, paths, `yyyyMM` and ISO dates), so agents never hand-escape `\"` or `\\` |
+
+**Outside the helpers**, an agent can still use the full object model in the same `Build.cs`: `Flow.Add(classId, name)` adds
+any data-flow component, and `Executables.Add("STOCK:...")` any task. Those paths work but have no kit-specific guidance
+yet: Script Task / Script Component, Execute Package, Send Mail, FTP, For Loop, Excel / ADO.NET / ODBC / XML sources and
+destinations, Flat File Source, CDC, fuzzy and term components, and third-party components.
+
+## How it compares
+
+All results below are from the same task: a two-package `CustomerSales` project (expressions, Conditional Split, Lookup,
+Aggregate, Sort, flat-file export, project parameters and connections), judged by a 33-check acceptance test that runs the
+packages and checks every value against the source data. Details, logs and caveats are in [`benchmarks/`](benchmarks/README.md);
+each cell is one run, so differences of a few tenths of a minute are noise.
+
+| Approach | Result |
+|---|---|
+| **SSIS Agent Kit** (skill or MCP server) | **5 of 5 models passed on their first acceptance run, in 0.8–1.9 minutes** at low reasoning effort (Astra 6.2, Terra 6.1, Sol 6.2, Sonnet 5.5, Haiku 5.5; rounds 4 and 5). Also passed with free models through OpenCode (DeepSeek V4.1 Flash, Qwen4 Max). |
+| **No toolkit** (the agent writes the object-model code or `.dtsx` XML itself) | 3 of 5 models passed, after 2–6 acceptance runs and 5–15 minutes each; one gave up and one was stopped after 15 minutes with nothing built (round 6). Higher effort did not fix it: Sonnet took 13.9 minutes at high effort and 13.3 at low. |
+| **[EzAPI](https://github.com/koureasstavros/SQLServer2019EzApi)** (Microsoft's SSIS wrapper library, rebuilt for SSIS 17) | 0 of 2 passed within 3 minutes (Sonnet and Astra at low effort); one produced an empty `.ispac`. The same models finish in 0.8–1.5 minutes with the kit (round 11). EzAPI is a broad typed API for people who know SSIS; it has no build-and-run loop, no project file writer and no guidance on the traps agents hit (locale, Aggregate types, parameter mapping). |
+| **[SSIS Copilot Toolkit](https://samueltauil.github.io/github-copilot/devops/2026/08/29/ssis-packages-copilot-managed-object-model.html)** (fixed-pattern package generator) | Passed, but took **24.2 minutes and 234k tokens, against 16.3 minutes and 114k tokens for the same model with no toolkit** (Opus 5.5, round 1, which also allowed Visual Studio checks). With the kit the same model took 1.9 minutes (round 2). Its four package patterns do not cover custom expressions, Conditional Split, Aggregate, Sort, flat-file output, project parameters or project connections, so the agent first wrote ~540 lines extending the generator. It does produce its own patterns (staging, Type 1/Type 2 dimensions, facts) quickly. |
+| **Read-only SSIS MCP servers** (e.g. gossisMCP, pydtsx-parser) | Analyze and document existing packages; they cannot create or change packages, so they complement the kit rather than replace it. |
+
 ## Requirements
 
 - Windows with SSIS (SQL Server Integration Services 2016-2025, with its assemblies in the GAC and `dtexec`) and .NET Framework 4.8.
