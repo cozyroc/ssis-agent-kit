@@ -33,13 +33,13 @@ Aggregate, Sort, flat-file export, project parameters and connections), judged b
 packages and checks every value against the source data. Details, logs and caveats are in [`benchmarks/`](benchmarks/README.md);
 each cell is one run, so differences of a few tenths of a minute are noise.
 
-| Approach | Result |
-|---|---|
-| **SSIS Agent Kit** (skill or MCP server) | **5 of 5 models passed on their first acceptance run, in 0.8–1.9 minutes** at low reasoning effort (Astra 6.2, Terra 6.1, Sol 6.2, Sonnet 5.5, Haiku 5.5; rounds 4 and 5). Also passed with free models through OpenCode (DeepSeek V4.1 Flash, Qwen4 Max). |
-| **No toolkit** (the agent writes the object-model code or `.dtsx` XML itself) | 3 of 5 models passed, after 2–6 acceptance runs and 5–15 minutes each; one gave up and one was stopped after 15 minutes with nothing built (round 6). Higher effort did not fix it: Sonnet took 13.9 minutes at high effort and 13.3 at low. |
-| **[EzAPI](https://github.com/koureasstavros/SQLServer2019EzApi)** (Microsoft's SSIS wrapper library, rebuilt for SSIS 17) | 0 of 2 passed within 3 minutes (Sonnet and Astra at low effort); one produced an empty `.ispac`. The same models finish in 0.8–1.5 minutes with the kit (round 11). EzAPI is a broad typed API for people who know SSIS; it has no build-and-run loop, no project file writer and no guidance on the traps agents hit (locale, Aggregate types, parameter mapping). |
-| **[SSIS Copilot Toolkit](https://samueltauil.github.io/github-copilot/devops/2026/08/29/ssis-packages-copilot-managed-object-model.html)** (fixed-pattern package generator) | Passed, but took **24.2 minutes and 234k tokens, against 16.3 minutes and 114k tokens for the same model with no toolkit** (Opus 5.5, round 1, which also allowed Visual Studio checks). With the kit the same model took 1.9 minutes (round 2). Its four package patterns do not cover custom expressions, Conditional Split, Aggregate, Sort, flat-file output, project parameters or project connections, so the agent first wrote ~540 lines extending the generator. It does produce its own patterns (staging, Type 1/Type 2 dimensions, facts) quickly. |
-| **Read-only SSIS MCP servers** (e.g. gossisMCP, pydtsx-parser) | Analyze and document existing packages; they cannot create or change packages, so they complement the kit rather than replace it. |
+With the kit, **5 of 5 models passed on their first acceptance run, in 0.8–1.9 minutes** at low reasoning effort (Astra 6.2,
+Terra 6.1, Sol 6.2, Sonnet 5.5, Haiku 5.5; rounds 4 and 5). The alternatives on the same task:
+
+| Approach | Result | Verdict |
+|---|---|---|
+| **[SSIS Copilot Toolkit](https://samueltauil.github.io/github-copilot/devops/2026/08/29/ssis-packages-copilot-managed-object-model.html)** (fixed-pattern package generator) | Passed, but took **24.2 minutes and 234k tokens, against 16.3 minutes and 114k tokens for the same model with no toolkit** (Opus 5.5, round 1, which also allowed Visual Studio checks). With the kit the same model took 1.9 minutes (round 2). Its four package patterns do not cover custom expressions, Conditional Split, Aggregate, Sort, flat-file output, project parameters or project connections, so the agent first wrote ~540 lines extending the generator. It does produce its own patterns (staging, Type 1/Type 2 dimensions, facts) quickly. | **Slower than no toolkit at all** for anything outside its four patterns: about 1.5× the time and 2× the tokens, and about 12× slower than the kit. Fine for the plain staging and dimension loads it was built for. |
+| **No toolkit** (the agent writes the object-model code or `.dtsx` XML itself) | 3 of 5 models passed, after 2–6 acceptance runs and 5–15 minutes each; one gave up and one was stopped after 15 minutes with nothing built (round 6). Higher effort did not fix it: Sonnet took 13.9 minutes at high effort and 13.3 at low. | **Unreliable and slow:** 2 of 5 models never produced a working project, and the rest needed several failed runs and 3.5–16× the kit's time for the same model. |
 
 ## Requirements
 
