@@ -1,7 +1,7 @@
 // Example + regression test for file ingestion, more connection types and package orchestration:
 // Flat File Source in a Foreach loop with bad rows redirected to an error table, File System Task copy + delete (archive),
 // ADO.NET and ODBC sources and destinations, For Loop + Expression Task, Execute Package with a parameter binding.
-// Needs SsisCmp_Source, a warehouse database and the 64-bit "ODBC Driver 18 for SQL Server"; creates dbo.Kit* tables.
+// Needs SsisCmp_Source, a warehouse database and a 64-bit "ODBC Driver NN for SQL Server"; creates dbo.Kit* tables.
 // Run: build.ps1 -Source Build.cs <outDir> <warehouseDb>, then run "Master" with ImportFolder = a folder of *.csv files
 // (header Id,Name,Amount,OrderDate) and ArchiveFolder = where processed files go.
 using System;
@@ -18,13 +18,14 @@ static class Build
         proj.Param("ArchiveFolder", TypeCode.String, Path.Combine(outDir, "archive"));
         var dw = proj.OleDb("Warehouse", "localhost", wh);
         var srcAdo = proj.AdoNet("SourceAdo", "localhost", "SsisCmp_Source");
-        var srcOdbc = proj.Odbc("SourceOdbc", "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=SsisCmp_Source;Trusted_Connection=Yes;TrustServerCertificate=Yes;");
+        var srcOdbc = proj.Odbc("SourceOdbc", "localhost", "SsisCmp_Source");   // newest SQL Server ODBC driver
         var dwAdo = proj.AdoNet("WarehouseAdo", "localhost", wh);
-        var dwOdbc = proj.Odbc("WarehouseOdbc", "Driver={ODBC Driver 18 for SQL Server};Server=localhost;Database=" + wh + ";Trusted_Connection=Yes;TrustServerCertificate=Yes;");
+        var dwOdbc = proj.Odbc("WarehouseOdbc", "localhost", wh);
 
         // destination tables must exist while the generator runs (it reads their metadata)
         const string ddl =
-            "IF OBJECT_ID('dbo.KitFlat') IS NULL CREATE TABLE dbo.KitFlat (Id int, Name varchar(50), Amount numeric(18,2), OrderDate date);" +
+            "IF OBJECT_ID('dbo.KitFlat') IS NULL CREATE TABLE dbo.KitFlat (Id int, Name varchar(50), Amount numeric(18,2), OrderDate date, SourceFile varchar(260));" +
+            "IF COL_LENGTH('dbo.KitFlat', 'SourceFile') IS NULL ALTER TABLE dbo.KitFlat ADD SourceFile varchar(260);" +
             "IF OBJECT_ID('dbo.KitFlatErrors') IS NULL CREATE TABLE dbo.KitFlatErrors (ErrorCode int, ErrorColumn int, RawRecord varchar(max));" +
             "IF COL_LENGTH('dbo.KitFlatErrors', 'RawRecord') IS NULL ALTER TABLE dbo.KitFlatErrors ADD RawRecord varchar(max);" +
             "IF OBJECT_ID('dbo.KitAdo') IS NULL CREATE TABLE dbo.KitAdo (CustomerID int, TerritoryID int NULL);" +
@@ -48,13 +49,15 @@ static class Build
         var prep = p.SqlTask("SQL Prepare tables", dw, ddl +
             "TRUNCATE TABLE dbo.KitFlat; TRUNCATE TABLE dbo.KitFlatErrors; TRUNCATE TABLE dbo.KitAdo; TRUNCATE TABLE dbo.KitOdbc; TRUNCATE TABLE dbo.KitRuns;");
 
-        // every *.csv in ImportFolder: load it (bad rows to an error table), then archive it (copy + delete)
+        // every *.csv in ImportFolder: load it with its file name (bad rows to an error table), then archive it (copy + delete)
         var loop = p.ForEachFile("FEL Import files", "@[$Project::ImportFolder]", "*.csv", "User::CurrentFile");
         var f = loop.DataFlow(p, "DFT Load file");
         var file = f.FlatFileSource("FFS Orders", "OrdersFile", Path.Combine(outDir, "import", "sample.csv"),
             new[] { "Id:i4", "Name:str(50)", "Amount:numeric(18,2)", "OrderDate:dbdate" }, pathExpression: "@[User::CurrentFile]");
         var bad = f.RedirectErrors(file);
-        f.OleDbDest("DST KitFlat", file.Out(), dw, "[dbo].[KitFlat]");
+        var named = f.Derived("DER Source file", file.Out(),   // file name only, e.g. good.csv
+            new Col("SourceFile", "str(260)", "(DT_STR,260,1252)" + Ssis.FileName("@[User::CurrentFile]")));
+        f.OleDbDest("DST KitFlat", named.Out(), dw, "[dbo].[KitFlat]");
         f.OleDbDest("DST KitFlatErrors", bad, dw, "[dbo].[KitFlatErrors]");
         var copy = loop.FileTask("FST Copy to archive", FileOp.CopyFile, "User::CurrentFile", "User::ArchiveFolder");
         var del = loop.FileTask("FST Delete original", FileOp.DeleteFile, "User::CurrentFile");

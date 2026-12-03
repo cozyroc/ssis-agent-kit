@@ -1,6 +1,6 @@
 """Shared acceptance test for the OrderIngest SSIS project. Do not modify.
 Usage: acceptance.py --ispac X --dtproj Y --warehouse DB --work-folder DIR"""
-import argparse, os, re, shutil, subprocess, sys, zipfile
+import argparse, os, re, shutil, subprocess, sys, tempfile, zipfile
 
 DTEXEC = r"C:\Program Files\Microsoft SQL Server\170\DTS\Binn\DTExec.exe"
 ap = argparse.ArgumentParser()
@@ -14,10 +14,17 @@ def check(name, ok, detail=""):
     if not ok: fails.append(name)
 
 def sql(q):
-    r = subprocess.run(["sqlcmd", "-S", "localhost", "-E", "-b", "-d", a.warehouse, "-h", "-1", "-W", "-s", "|", "-f", "65001",
-                        "-Q", "SET NOCOUNT ON; " + q], capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if r.returncode: raise RuntimeError(r.stdout + r.stderr)
-    return [l for l in r.stdout.splitlines() if l.strip()]
+    # -u -o: UTF-16 output file; sqlcmd's console output code page is unreliable (garbles accents on some calls)
+    fd, out = tempfile.mkstemp(suffix=".txt"); os.close(fd)
+    try:
+        r = subprocess.run(["sqlcmd", "-S", "localhost", "-E", "-b", "-d", a.warehouse, "-h", "-1", "-W", "-s", "|", "-u", "-o", out,
+                            "-Q", "SET NOCOUNT ON; " + q], capture_output=True, stdin=subprocess.DEVNULL)
+        raw = open(out, "rb").read()
+    finally:
+        os.remove(out)
+    text = raw.decode("utf-16") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else raw.decode("utf-8", "replace")
+    if r.returncode: raise RuntimeError(text + r.stdout.decode("utf-8", "replace") + r.stderr.decode("utf-8", "replace"))
+    return [l for l in text.splitlines() if l.strip()]
 
 def dtexec(pkg, *pars):
     args = [DTEXEC, "/Project", a.ispac, "/Package", pkg]

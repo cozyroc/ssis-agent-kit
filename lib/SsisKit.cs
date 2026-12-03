@@ -855,6 +855,34 @@ public class SsisProject
         return item.ConnectionManager;
     }
 
+    /// <summary>Project ODBC connection manager for SQL Server (Windows auth), saved as name.conmgr. Uses the newest installed
+    /// 64-bit "ODBC Driver NN for SQL Server" (18 if none is found) with TrustServerCertificate=Yes.</summary>
+    public ConnectionManager Odbc(string name, string server, string database)
+    {
+        return Odbc(name, "Driver={" + SqlOdbcDriver() + "};Server=" + server + ";Database=" + database +
+            ";Trusted_Connection=Yes;TrustServerCertificate=Yes;");
+    }
+
+    static string sqlOdbcDriver;
+    static string SqlOdbcDriver()
+    {
+        if (sqlOdbcDriver != null) return sqlOdbcDriver;
+        int best = 0;
+        try
+        {
+            using (var hk = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+            using (var k = hk.OpenSubKey(@"SOFTWARE\ODBC\ODBCINST.INI\ODBC Drivers"))
+                if (k != null)
+                    foreach (var n in k.GetValueNames())
+                    {
+                        var m = System.Text.RegularExpressions.Regex.Match(n, @"^ODBC Driver (\d+) for SQL Server$");
+                        if (m.Success && int.Parse(m.Groups[1].Value) > best) best = int.Parse(m.Groups[1].Value);
+                    }
+        }
+        catch { }
+        return sqlOdbcDriver = "ODBC Driver " + (best > 0 ? best : 18) + " for SQL Server";
+    }
+
     /// <summary>Adds a package (LocaleID 1033). Use the returned instance - it sees project connections and parameters.</summary>
     public Package Package(string name)
     {
@@ -1103,7 +1131,6 @@ public static class Ssis
     }
 
     // ------------------------------------------------------------------ SSIS expression snippets
-    /// <summary>"yyyyMM" of a date expression, e.g. YyyyMm("@[$Project::LoadDate]").</summary>
     /// <summary>C# text -> SSIS string literal, escaped: Ssis.Str("Sales_") gives "Sales_" (with the quotes); backslashes and quotes are escaped for you.</summary>
     public static string Str(string text)
     {
@@ -1117,6 +1144,15 @@ public static class Ssis
     /// Ssis.PathJoin("@[$Project::ExportFolder]", Ssis.Cat(Ssis.Str("Sales_"), Ssis.YyyyMm(d), Ssis.Str(".csv"))). No hand-written backslashes needed.</summary>
     public static string PathJoin(string folderExpr, string fileNameExpr) { return Cat(folderExpr, Str("\\"), fileNameExpr); }
 
+    /// <summary>File name (with extension) of a full-path expression, e.g. Ssis.FileName("@[User::File]") gives "orders.csv"
+    /// for C:\in\orders.csv. A path without a backslash is returned as is.</summary>
+    public static string FileName(string pathExpr)
+    {
+        string p = "(" + pathExpr + ")", bs = Str("\\");
+        return "(FINDSTRING(" + p + ", " + bs + ", 1) == 0 ? " + p + " : RIGHT(" + p + ", FINDSTRING(REVERSE(" + p + "), " + bs + ", 1) - 1))";
+    }
+
+    /// <summary>"yyyyMM" of a date expression, e.g. YyyyMm("@[$Project::LoadDate]").</summary>
     public static string YyyyMm(string d) { return "(DT_WSTR,4)YEAR(" + d + ") + RIGHT(\"0\" + (DT_WSTR,2)MONTH(" + d + "), 2)"; }
     /// <summary>"yyyy-MM-dd" of a date expression (safe to embed in SQL as a literal).</summary>
     public static string IsoDate(string d)

@@ -14,5 +14,5 @@
 - [OrderIngest.dtproj](<bench>/r13-terra61low-skill/OrderIngest/OrderIngest.dtproj)
 - [Build.cs](<bench>/r13-terra61low-skill/Build.cs)
 
-The main implementation challenges were redirecting malformed CSV rows while preserving their raw records, handling quoted and accented names, and passing the loop value to the child package. The acceptance test verified each. The kitâ€™s review reported zero warnings.
+The main implementation challenges were redirecting malformed CSV rows while preserving their raw records, handling quoted and accented names, and passing the loop value to the child package. The acceptance test verified each. The kit’s review reported zero warnings.
 

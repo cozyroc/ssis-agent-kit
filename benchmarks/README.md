@@ -137,7 +137,7 @@ checks tables and folders. Same runner and rules as r12 (`run.ps1 -TaskName Inge
 | Sol 6.2 | ❌ stopped at 3 min, nothing built | ✅ 95 s · 0.29M tok | ✅ 95 s · 0.27M |
 | Astra 6.2 | ❌ stopped at 3 min, nothing built | ❌ stopped at 3 min before its first build; ✅ retry 155 s · 0.22M | ✅ 115 s · 0.22M |
 | Terra 6.1 | ❌ gave up at 131 s: a project with none of the required components (18 failed checks) | ✅ 95 s · 0.27M | ✅ 100 s · 0.29M |
-| Sonnet 5.5 | ❌ stopped at 3 min, probes only | ✅ 85 s · 0.86M | ✅ 65 s · 0.39M |
+| Sonnet 5.5 | ❌ stopped at 3 min, probes only | ✅ 85 s · 0.86M (see the note on the acceptance test) | ✅ 65 s · 0.39M |
 | **Total** | **0/4** | **3/4** (4/4 with the retry) | **4/4** |
 
 Times are the runner's wall clock to the agent's exit; tokens are input tokens (Claude: including cache reads).
@@ -150,6 +150,18 @@ Times are the runner's wall clock to the agent's exit; tokens are input tokens (
   and writes the `.dtproj`).
 - Kit fix found while writing the reference solution: the error for a `wstr` column in a non-Unicode file suggested a
   converted column name that a destination does not map by name; it now shows reading `NameRaw:str(n)` and deriving `Name`.
+- **Acceptance test bug (fixed after the round)**: the test read results through `sqlcmd -f 65001`, which garbles accents on
+  some calls. Sonnet's skill run built a correct project, but its own test run hit a bad call and failed the accents check, so it
+  reported "not passed"; the runner's re-check got a good call and passed it. Both acceptance tests now read results
+  as UTF-16 (`sqlcmd -u -o`). Earlier rounds compared no accented text, so their results stand.
+
+### Changes from this round's analysis
+
+Every kit run that built passed on its first build, so the changes target boilerplate. All 8 kit runs hand-wrote the
+file-name-from-path expression (in two forms) and the full ODBC Driver 18 connection string: the kit now has
+`Ssis.FileName(pathExpr)` and `proj.Odbc(name, server, database)` (newest installed SQL Server ODBC driver). SKILL.md says
+`build.ps1` finds the compiler itself (one run read the script and passed `-Csc` needlessly) and warns that `sqlcmd` can
+garble accents.
 
 ## Caveats
 

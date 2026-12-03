@@ -8,7 +8,7 @@
 
 ## Agent's final report (unverified)
 
-**Acceptance: ALL PASSED** on the first run. No acceptance checks failed. The project was built without a blocking obstacle, and the kitâ€™s review reported zero warnings.
+**Acceptance: ALL PASSED** on the first run. No acceptance checks failed. The project was built without a blocking obstacle, and the kit’s review reported zero warnings.
 
 - [OrderIngest.ispac](<bench>/r13-terra61low-mcp/OrderIngest.ispac)
 - [OrderIngest.dtproj](<bench>/r13-terra61low-mcp/project/OrderIngest.dtproj)

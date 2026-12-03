@@ -35,13 +35,13 @@ keep going until every package has run successfully. If command output is cut of
    (runs every package in project order with those parameters, stops at the first failure, then writes the `.dtproj`).
    Compile errors on kit calls print a `HINT:` line saying where the method is defined and what to call it on.
    Older SQL Server: `-Target 2019` (or 2016/2017/2022) builds with that SSIS version; `run.ps1` then picks the matching dtexec.
-   The compiler is the Roslyn `csc.exe` inside the VS folder (just a compiler binary - this is not "using Visual Studio"),
-   else the .NET SDK's `csc.dll`; `-Csc <path>` picks another. Parallel builds in different folders are safe.
+   `build.ps1` finds the compiler itself (the Roslyn `csc.exe` inside the VS folder - just a compiler binary, this is not
+   "using Visual Studio" - else the .NET SDK's `csc.dll`); no `-Csc` needed. Parallel builds in different folders are safe.
    Exit 0 + a `SAVED` line = all packages validated and the `.ispac` is written. Read every `WARN` line - unmapped or
    mismatched destination columns appear there. `VALIDATE x: Failure (n errors)` lists the errors just above it.
 4. **Run each package for real** (validation does not catch parameter-mapping, truncation or data errors):
    `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/run.ps1 -Ispac X.ispac -Package Name -Param "LoadDate=2026-10-15,ExportFolder=C:\out"`
-   Then check the data with sqlcmd / the output files.
+   Then check the data with sqlcmd / the output files (accented text: see the sqlcmd gotcha).
 5. **Review** what you built: `python -I <kit>/scripts/inspect.py X.ispac [PackageName]` (tasks, expressions, components, paths), and
    `python -I <kit>/scripts/review.py X.ispac [requirements.md]` - read-only check for what validation misses (rows dropped by unconnected
    outputs, unmapped destination columns, flat files without locale 1033, tasks starting in parallel) plus a checklist of the spec's lines.
@@ -89,7 +89,8 @@ var ff = lf.FlatFileSource("FFS", "Orders File", @"C:\in\sample.csv", new[]{"Id:
                            pathExpression: "@[User::File]");               // CSV (header, '"' qualifier, 1252, CRLF) from the loop's file
 var bad = lf.RedirectErrors(ff);                                            // bad lines -> bad (ErrorCode, ErrorColumn, RawRecord); good -> ff.Out()
 loop.Chain(lf.Task, loop.FileTask("FST Archive", FileOp.MoveFile, "User::File", "User::ArchiveFolder"));  // Copy/Move/Delete/Rename file, folders
-var ado = proj.AdoNet("Src", "localhost", "Db"); var odbc = proj.Odbc("Dw", "Driver={ODBC Driver 18 for SQL Server};Server=...;Trusted_Connection=Yes;");
+var fn = new Col("SourceFile", "wstr(260)", "(DT_WSTR,260)" + Ssis.FileName("@[User::File]"));  // file name of the loop's path, for lf.Derived
+var ado = proj.AdoNet("Src", "localhost", "Db"); var odbc = proj.Odbc("Dw", "localhost", "Db");  // ODBC: newest SQL Server driver
 f.OdbcDest("DST", f.AdoNetSource("SRC", ado, "SELECT ...").Out(), odbc, "dbo.X");   // also f.OdbcSource, f.AdoNetDest(..., "\"dbo\".\"X\"")
 var fl = p.ForLoop("FLC", "@[User::i] = 0", "@[User::i] < 3", "@[User::i] = @[User::i] + 1");  // add tasks inside: fl.SqlTask(...)
 fl.ExpressionTask("EXP Sum", "@[User::Total] = @[User::Total] + @[User::i]");
@@ -100,7 +101,8 @@ return proj.Save(@"C:\out\Name.ispac") == 0 ? 0 : 2;                        // v
 Types: `wstr(n) str(n[,codepage]) i1 i2 i4 i8 ui1..ui8 r4 r8 cy bool guid numeric(p,s) decimal(s) date dbdate dbtime dbtimestamp dbtimestamp2(s) bytes(n) text ntext`.
 Expression helpers (return SSIS expression text): `Ssis.Str("Sales_")` -> escaped string literal `"Sales_"`;
 `Ssis.Cat(a, b, c)` -> `a + b + c`; `Ssis.PathJoin(folderExpr, fileExpr)` -> folder + one backslash + file;
-`Ssis.IsoDate("@[$Project::LoadDate]")` -> `yyyy-MM-dd`; `Ssis.YyyyMm(...)` -> `yyyyMM`.
+`Ssis.IsoDate("@[$Project::LoadDate]")` -> `yyyy-MM-dd`; `Ssis.YyyyMm(...)` -> `yyyyMM`;
+`Ssis.FileName("@[User::File]")` -> the file name of a full path (`orders.csv` from `C:\in\orders.csv`).
 **Use `Ssis.Str`/`Ssis.PathJoin` instead of writing `\"` and `\\\\` by hand** - hand escaping was the most common build break.
 
 ## API reference (complete - you should not need to open SsisKit.cs)
@@ -111,7 +113,8 @@ SsisProject(string name)
 Parameter         Param(string name, TypeCode type, object value, bool required = false)   // TypeCode.String/Int32/DateTime/Boolean...
 ConnectionManager OleDb(string name, string server, string database)                        // project-level .conmgr
 ConnectionManager AdoNet(string name, string server, string database)                       // ADO.NET SqlClient, Windows auth
-ConnectionManager Odbc(string name, string connectionString)                                // e.g. "Driver={ODBC Driver 18 for SQL Server};Server=..;Database=..;Trusted_Connection=Yes;TrustServerCertificate=Yes;"
+ConnectionManager Odbc(string name, string server, string database)                         // SQL Server, Windows auth, newest "ODBC Driver NN for SQL Server"
+ConnectionManager Odbc(string name, string connectionString)                                // any ODBC string, e.g. "DSN=MyDsn;"
 Package           Package(string name)                                                      // adds Name.dtsx, LocaleID 1033
 int               Save(string ispacPath)                    // validate all + save; returns validation error count (+1 if the save failed)
 
@@ -136,7 +139,7 @@ ForEachLoop parent.ForEachFile(string name, string folderExpr, string fileSpec, 
                                                                              // each full path -> fileVariable (create it: p.Var("File", ""))
 void      parent.Chain(params Executable[] steps)                            // success constraints step1 -> step2 -> ...
 T         obj.Expr(string property, string expression)                       // property expression on a task/connection/package
-string    Ssis.Str(text)  Ssis.Cat(params parts)  Ssis.PathJoin(folderExpr, fileExpr)  Ssis.YyyyMm(dateExpr)  Ssis.IsoDate(dateExpr)  Ssis.SafeName(name)
+string    Ssis.Str(text)  Ssis.Cat(params parts)  Ssis.PathJoin(folderExpr, fileExpr)  Ssis.FileName(pathExpr)  Ssis.YyyyMm(dateExpr)  Ssis.IsoDate(dateExpr)  Ssis.SafeName(name)
           // all return SSIS expression fragments (unquoted), to be joined with Ssis.Cat or " + "; only Ssis.Str produces a quoted literal
 
 // Flow (data flow); every method returns a Comp. Pass outputs as c.Out(), c.Out("Name"), lk.Match, lk.NoMatch, f.NewOutput(mc)
@@ -210,6 +213,9 @@ p.Chain(mk, f.Task);
 - `dtexec /Par` works **only with /ISServer**. For a file `.ispac` use `/Set "\Package.Variables[$Project::LoadDate];2026-10-15"` exactly
   (`.Value` or `.Properties[Value]` fail). `run.ps1 -Param` does this for you.
 - dtexec: `C:\Program Files\Microsoft SQL Server\170\DTS\Binn\DTExec.exe` (64-bit, SSIS 17). Exit codes: 0 ok, 1 failure, 4 package not found, 5 load failed, 6 bad command line.
+- **sqlcmd can print non-ASCII text in the wrong code page, even with `-f 65001`**, on some calls only (`José` comes out garbled).
+  Before blaming the package, check the stored characters: `SELECT UNICODE(SUBSTRING(Name, 4, 1))` (233 = é) or
+  `CONVERT(varchar(max), CAST(Name AS varbinary(max)), 2)`.
 - In Git Bash, prefix dtexec calls with `MSYS_NO_PATHCONV=1` or `/Project` is rewritten to a path. Prefer running the PowerShell scripts.
 
 **Building**
