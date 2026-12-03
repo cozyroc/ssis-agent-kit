@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Builds the release zip: the skill (SKILL.md, lib, scripts, examples), the prebuilt MCP server in mcp\bin, licenses and
+  Builds the release zip: the skill (SKILL.md, ref, lib, scripts, examples), the prebuilt MCP server in mcp\bin, licenses and
   third-party notices, plus a .sha256 file and the web installer, in -OutDir. Used by .github/workflows/release.yml.
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1 -Version 1.0.0
@@ -25,7 +25,7 @@ New-Item -ItemType Directory $stage | Out-Null
 try {
   # 1. the kit: tracked files only
   Push-Location $repo
-  try { $files = @(& git ls-files -- SKILL.md README.md LICENSE licenses lib scripts examples) } finally { Pop-Location }
+  try { $files = @(& git ls-files -- SKILL.md ref README.md LICENSE licenses lib scripts examples) } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) { throw 'git ls-files failed - run from a git checkout' }
   foreach ($f in $files) {
     $to = Join-Path $stage $f

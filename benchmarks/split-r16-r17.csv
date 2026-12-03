@@ -1,0 +1,61 @@
+round,skill,task,rep,model,effort,tag,passed,seconds,tin,steps,buildfail
+r16c1,31.8 KB SKILL.md,CustomerSales,1,Astra 6.2,low,r16c1-astra62low-skill,yes,127,319298,8,0
+r16c1,31.8 KB SKILL.md,CustomerSales,1,Terra 6.1,low,r16c1-terra61low-skill,yes,117,300810,8,0
+r16c1,31.8 KB SKILL.md,CustomerSales,1,Sol 6.2,low,r16c1-sol62low-skill,yes,121,325097,8,0
+r16c1,31.8 KB SKILL.md,CustomerSales,1,Sonnet 5.5,low,r16c1-sonnet55low-skill,yes,101,348597,7,0
+r16c1,31.8 KB SKILL.md,CustomerSales,1,Haiku 5.5,low,r16c1-haiku55low-skill,yes,131,760318,13,1
+r16c2,31.8 KB SKILL.md,CustomerSales,2,Astra 6.2,low,r16c2-astra62low-skill,yes,156,228514,6,0
+r16c2,31.8 KB SKILL.md,CustomerSales,2,Terra 6.1,low,r16c2-terra61low-skill,yes,100,254214,7,0
+r16c2,31.8 KB SKILL.md,CustomerSales,2,Sol 6.2,low,r16c2-sol62low-skill,yes,105,381900,10,0
+r16c2,31.8 KB SKILL.md,CustomerSales,2,Sonnet 5.5,low,r16c2-sonnet55low-skill,yes,65,409692,7,0
+r16c2,31.8 KB SKILL.md,CustomerSales,2,Haiku 5.5,low,r16c2-haiku55low-skill,yes,120,536476,9,0
+r16c3,31.8 KB SKILL.md,CustomerSales,3,Astra 6.2,low,r16c3-astra62low-skill,yes,111,203441,5,0
+r16c3,31.8 KB SKILL.md,CustomerSales,3,Terra 6.1,low,r16c3-terra61low-skill,yes,96,229731,6,0
+r16c3,31.8 KB SKILL.md,CustomerSales,3,Sol 6.2,low,r16c3-sol62low-skill,yes,101,252975,6,0
+r16c3,31.8 KB SKILL.md,CustomerSales,3,Sonnet 5.5,low,r16c3-sonnet55low-skill,yes,65,284315,7,0
+r16c3,31.8 KB SKILL.md,CustomerSales,3,Haiku 5.5,low,r16c3-haiku55low-skill,yes,121,491239,8,0
+r16i1,31.8 KB SKILL.md,Ingest,1,Astra 6.2,low,r16i1-astra62low-skill,yes,126,367252,10,0
+r16i1,31.8 KB SKILL.md,Ingest,1,Terra 6.1,low,r16i1-terra61low-skill,yes,141,499130,14,1
+r16i1,31.8 KB SKILL.md,Ingest,1,Sol 6.2,low,r16i1-sol62low-skill,yes,126,510382,12,0
+r16i1,31.8 KB SKILL.md,Ingest,1,Sonnet 5.5,low,r16i1-sonnet55low-skill,yes,70,336762,8,1
+r16i1,31.8 KB SKILL.md,Ingest,1,Haiku 5.5,low,r16i1-haiku55low-skill,yes,141,739482,12,0
+r16i2,31.8 KB SKILL.md,Ingest,2,Astra 6.2,low,r16i2-astra62low-skill,yes,110,271381,7,0
+r16i2,31.8 KB SKILL.md,Ingest,2,Terra 6.1,low,r16i2-terra61low-skill,yes,95,271703,7,0
+r16i2,31.8 KB SKILL.md,Ingest,2,Sol 6.2,low,r16i2-sol62low-skill,yes,85,274979,7,0
+r16i2,31.8 KB SKILL.md,Ingest,2,Sonnet 5.5,low,r16i2-sonnet55low-skill,yes,50,279214,5,0
+r16i2,31.8 KB SKILL.md,Ingest,2,Haiku 5.5,low,r16i2-haiku55low-skill,yes,140,770272,13,1
+r16i3,31.8 KB SKILL.md,Ingest,3,Astra 6.2,low,r16i3-astra62low-skill,yes,126,303739,8,0
+r16i3,31.8 KB SKILL.md,Ingest,3,Terra 6.1,low,r16i3-terra61low-skill,yes,116,369984,10,1
+r16i3,31.8 KB SKILL.md,Ingest,3,Sol 6.2,low,r16i3-sol62low-skill,yes,111,407569,10,0
+r16i3,31.8 KB SKILL.md,Ingest,3,Sonnet 5.5,low,r16i3-sonnet55low-skill,yes,91,341438,6,0
+r16i3,31.8 KB SKILL.md,Ingest,3,Haiku 5.5,low,r16i3-haiku55low-skill,yes,105,590478,11,0
+r17c1,9.6 KB core + ref modules,CustomerSales,1,Astra 6.2,low,r17c1-astra62low-skill,yes,121,171702,5,0
+r17c1,9.6 KB core + ref modules,CustomerSales,1,Terra 6.1,low,r17c1-terra61low-skill,yes,111,294584,9,0
+r17c1,9.6 KB core + ref modules,CustomerSales,1,Sol 6.2,low,r17c1-sol62low-skill,yes,100,160796,4,0
+r17c1,9.6 KB core + ref modules,CustomerSales,1,Sonnet 5.5,low,r17c1-sonnet55low-skill,yes,75,310129,7,0
+r17c1,9.6 KB core + ref modules,CustomerSales,1,Haiku 5.5,low,r17c1-haiku55low-skill,yes,110,437312,10,0
+r17c2,9.6 KB core + ref modules,CustomerSales,2,Astra 6.2,low,r17c2-astra62low-skill,yes,111,171859,5,0
+r17c2,9.6 KB core + ref modules,CustomerSales,2,Terra 6.1,low,r17c2-terra61low-skill,yes,101,208173,6,0
+r17c2,9.6 KB core + ref modules,CustomerSales,2,Sol 6.2,low,r17c2-sol62low-skill,yes,96,246584,7,0
+r17c2,9.6 KB core + ref modules,CustomerSales,2,Sonnet 5.5,low,r17c2-sonnet55low-skill,yes,60,367248,8,0
+r17c2,9.6 KB core + ref modules,CustomerSales,2,Haiku 5.5,low,r17c2-haiku55low-skill,yes,115,608205,14,1
+r17c3,9.6 KB core + ref modules,CustomerSales,3,Astra 6.2,low,r17c3-astra62low-skill,yes,106,204231,6,0
+r17c3,9.6 KB core + ref modules,CustomerSales,3,Terra 6.1,low,r17c3-terra61low-skill,yes,95,197838,6,0
+r17c3,9.6 KB core + ref modules,CustomerSales,3,Sol 6.2,low,r17c3-sol62low-skill,yes,95,186633,5,0
+r17c3,9.6 KB core + ref modules,CustomerSales,3,Sonnet 5.5,low,r17c3-sonnet55low-skill,yes,80,310425,7,0
+r17c3,9.6 KB core + ref modules,CustomerSales,3,Haiku 5.5,low,r17c3-haiku55low-skill,yes,120,671930,12,1
+r17i1,9.6 KB core + ref modules,Ingest,1,Astra 6.2,low,r17i1-astra62low-skill,yes,126,187384,5,0
+r17i1,9.6 KB core + ref modules,Ingest,1,Terra 6.1,low,r17i1-terra61low-skill,yes,101,275112,8,0
+r17i1,9.6 KB core + ref modules,Ingest,1,Sol 6.2,low,r17i1-sol62low-skill,yes,105,253403,7,0
+r17i1,9.6 KB core + ref modules,Ingest,1,Sonnet 5.5,low,r17i1-sonnet55low-skill,yes,60,252658,5,0
+r17i1,9.6 KB core + ref modules,Ingest,1,Haiku 5.5,low,r17i1-haiku55low-skill,yes,120,425856,12,0
+r17i2,9.6 KB core + ref modules,Ingest,2,Astra 6.2,low,r17i2-astra62low-skill,yes,151,177792,5,0
+r17i2,9.6 KB core + ref modules,Ingest,2,Terra 6.1,low,r17i2-terra61low-skill,yes,111,274486,8,0
+r17i2,9.6 KB core + ref modules,Ingest,2,Sol 6.2,low,r17i2-sol62low-skill,yes,101,320348,9,0
+r17i2,9.6 KB core + ref modules,Ingest,2,Sonnet 5.5,low,r17i2-sonnet55low-skill,yes,81,310731,9,0
+r17i2,9.6 KB core + ref modules,Ingest,2,Haiku 5.5,low,r17i2-haiku55low-skill,yes,115,602638,15,1
+r17i3,9.6 KB core + ref modules,Ingest,3,Astra 6.2,low,r17i3-astra62low-skill,yes,95,142034,5,0
+r17i3,9.6 KB core + ref modules,Ingest,3,Terra 6.1,low,r17i3-terra61low-skill,yes,90,221554,7,0
+r17i3,9.6 KB core + ref modules,Ingest,3,Sol 6.2,low,r17i3-sol62low-skill,yes,90,160242,4,0
+r17i3,9.6 KB core + ref modules,Ingest,3,Sonnet 5.5,low,r17i3-sonnet55low-skill,yes,55,363644,7,0
+r17i3,9.6 KB core + ref modules,Ingest,3,Haiku 5.5,low,r17i3-haiku55low-skill,yes,100,525975,15,1

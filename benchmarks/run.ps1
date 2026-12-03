@@ -73,7 +73,7 @@ if ($Step -in 'all', 'setup') {
   if ($Arms -contains 'skill') {
     if (Test-Path $kitSnap) { Remove-Item $kitSnap -Recurse -Force }
     New-Item -ItemType Directory $kitSnap | Out-Null
-    foreach ($x in 'SKILL.md', 'README.md', 'lib', 'scripts') { Copy-Item (Join-Path $repo $x) $kitSnap -Recurse }
+    foreach ($x in 'SKILL.md', 'README.md', 'lib', 'scripts', 'ref') { if (Test-Path (Join-Path $repo $x)) { Copy-Item (Join-Path $repo $x) $kitSnap -Recurse } }
     New-Item -ItemType Directory (Join-Path $kitSnap 'examples') | Out-Null
     Get-ChildItem (Join-Path $repo 'examples') -Directory | Where-Object Name -ne $answerKey | ForEach-Object { Copy-Item $_.FullName (Join-Path $kitSnap 'examples') -Recurse }
     $sk = Join-Path $kitSnap 'SKILL.md'
@@ -136,8 +136,10 @@ Final report (concise): the acceptance result and the .ispac/.dtproj paths; how 
 
 # ------------------------------------------------------------------ run
 $parked = @()
-function Park { foreach ($h in "$HOME\.claude", "$HOME\.codex") { $l = "$h\skills\ssis-authoring"; if (Test-Path $l) { $to = "$h\skills-parked-bench"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item $l "$to\ssis-authoring"; $script:parked += $h } } }
-function Unpark { foreach ($h in $script:parked) { Move-Item "$h\skills-parked-bench\ssis-authoring" "$h\skills\ssis-authoring"; Remove-Item "$h\skills-parked-bench" -ErrorAction SilentlyContinue }; $script:parked = @() }
+# installed copies of the skill (current and former name) are moved aside so the agents use only the snapshot
+function Park { foreach ($h in "$HOME\.claude", "$HOME\.codex") { foreach ($s in 'ssis-agent-kit', 'ssis-authoring') {
+  $l = "$h\skills\$s"; if (Test-Path $l) { $to = "$h\skills-parked-bench"; New-Item -ItemType Directory -Force $to | Out-Null; Move-Item $l "$to\$s"; $script:parked += "$h|$s" } } } }
+function Unpark { foreach ($p in $script:parked) { $h, $s = $p.Split('|'); Move-Item "$h\skills-parked-bench\$s" "$h\skills\$s"; Remove-Item "$h\skills-parked-bench" -ErrorAction SilentlyContinue }; $script:parked = @() }
 
 if ($Step -in 'all', 'run') {
   $results = @{}; $launched = @()

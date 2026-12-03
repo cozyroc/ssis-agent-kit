@@ -76,7 +76,7 @@ The kit does not depend on a particular agent. Pick what your agent supports:
 
 - **MCP server** (any MCP client that starts local stdio servers): register `ssis-agent-kit-mcp.exe`; see `mcp/README.md`.
   The agent calls `ssis_guide` first and follows it.
-- **Skill** (agents that load `SKILL.md` skills): put this folder, or a link to it, in the agent's skills folder as `ssis-authoring`.
+- **Skill** (agents that load `SKILL.md` skills): put this folder, or a link to it, in the agent's skills folder as `ssis-agent-kit`.
 - **Any other agent that can run shell commands:** tell it to read `SKILL.md` in this folder before SSIS work, for example in
   your `AGENTS.md` or project instructions.
 
@@ -86,7 +86,8 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 
 | Path | What it is |
 |---|---|
-| `SKILL.md` | The skill: workflow, API cheat sheet, environment facts, and every gotcha seen in practice. Agents read this first. |
+| `SKILL.md` | The skill's core (~10 KB): workflow, API of the common components, the rules that break builds and runs, and which `ref/` module to read for what. Agents read this first. |
+| `ref/*.md` | Skill modules an agent reads only when its task needs them: data-flow details and recipes, file sources and error rows, control flow (loops, File System, Execute Package), ADO.NET/ODBC, advanced transforms, troubleshooting. Keeps the always-read part small. |
 | `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Slowly Changing Dimension, Data Conversion, Flat File source and destination). |
 | `scripts/build.ps1` | Compiles your `Build.cs` with the kit (Roslyn, x64, SSIS assemblies of `-Target`), runs it, validates every package and saves the `.ispac`; with `-Run * -Param ... -Dtproj` it also runs every package and writes the project in the same call. Compile errors on kit calls get a `HINT:` line. |
 | `scripts/run.ps1` | Runs or validates a package from an `.ispac` with the matching dtexec, setting project parameters (`/Set` syntax), and prints only errors (known-harmless warnings are marked). |

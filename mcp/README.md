@@ -1,6 +1,6 @@
 # SSIS Agent Kit MCP server
 
-The same kit as the skill, served as MCP tools over stdio. C#, .NET Framework 4.8, x64 (the SSIS 17 runtime is .NET Framework),
+The same kit as the skill, served as MCP tools over stdio. C#, .NET Framework 4.8, x64 (the SSIS runtime is .NET Framework),
 built on the official [`ModelContextProtocol`](https://www.nuget.org/packages/ModelContextProtocol) C# SDK.
 
 | Tool | Replaces | What it does |
@@ -14,7 +14,7 @@ built on the official [`ModelContextProtocol`](https://www.nuget.org/packages/Mo
 | `ssis_doctor` | `doctor.ps1` | Installed SSIS versions (build targets + dtexec), OLE DB driver, SQL Server and its memory limit |
 | `ssis_write_dtproj` | `dtproj.py` | `.dtproj` / `.database` / `.sln` from an `.ispac`, with a consistency check |
 
-`SsisKit.cs`, `SKILL.md` and `examples/*/Build.cs` are embedded at build time, so the skill and the server never drift apart.
+`SsisKit.cs`, `SKILL.md`, `ref/*.md` and `examples/*/Build.cs` are embedded at build time, so the skill and the server never drift apart.
 The server itself does not load SSIS: generators run as child processes (no stdin inherited), so a crash cannot take the server down.
 At start-up it warms the compiler and SSIS in the background, so the agent's first `ssis_build` takes seconds instead of ~18 s.
 Measurements and the design choices behind them: `benchmarks/README.md` (MCP v1.1).

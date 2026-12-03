@@ -32,6 +32,7 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\lib\SsisKit.cs" LogicalName="kit/SsisKit.cs" />
     <EmbeddedResource Include="..\..\SKILL.md" LogicalName="kit/SKILL.md" />
+    <EmbeddedResource Include="..\..\ref\*.md" LogicalName="kit/ref/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\examples\**\Build.cs" Exclude="..\..\examples\**\obj\**;..\..\examples\**\out\**" LogicalName="example/%(RecursiveDir)" />
   </ItemGroup>
 

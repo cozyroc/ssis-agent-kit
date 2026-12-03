@@ -66,13 +66,13 @@ namespace SsisKit.Mcp
         }
 
         [McpServerTool(Name = "ssis_guide", ReadOnly = true, Idempotent = true)]
-        [Description("Read this first. How to build SSIS 17 projects in C# with the SsisKit helpers (compiled by ssis_build): " +
+        [Description("Read this first. How to build SSIS projects (SQL Server 2016-2025) in C# with the kit's helpers (compiled by ssis_build): " +
                      "workflow, cheat sheet, complete API reference, recipes, and the gotchas seen in practice. " +
-                     "section: 'all' (default, everything you need, ~18 KB), 'workflow', 'api', 'recipes', 'gotchas', or an example name for a full Build.cs.")]
+                     "section: 'all' (default, everything you need, ~27 KB), 'workflow', 'api', 'recipes', 'gotchas', or an example name for a full Build.cs.")]
         public static string Guide([Description("all | workflow | api | recipes | gotchas | <example name>")] string section = "all")
         {
-            if (section != null && section.Equals("gotchas", StringComparison.OrdinalIgnoreCase)) section = "Facts and gotchas";
-            if (section != null && section.Equals("api", StringComparison.OrdinalIgnoreCase)) section = "API reference";
+            if (section != null && section.Equals("gotchas", StringComparison.OrdinalIgnoreCase)) section = "Rules that break";
+            if (section != null && section.Equals("api", StringComparison.OrdinalIgnoreCase)) section = "API";
             return Kit.Guide(section);
         }
 
@@ -82,7 +82,7 @@ namespace SsisKit.Mcp
         static readonly Regex BuildFailed = new Regex(@"BUILD FAILED|GENERATOR EXIT CODE|GENERATOR TIMED OUT|SAVE FAILED");
 
         [McpServerTool(Name = "ssis_build")]
-        [Description("Compile your Build.cs (a C# console program: static int Main(string[] args)) together with SsisKit (x64, .NET Framework, SSIS 17) " +
+        [Description("Compile your Build.cs (a C# console program: static int Main(string[] args)) together with the kit's helpers (x64, .NET Framework; SSIS 17 / SQL Server 2025 by default, target 2016-2022 for older versions) " +
                      "and run it. Your program builds the project, validates every package and saves the .ispac (proj.Save). " +
                      "Returns compile errors as 'Build.cs(line,col): error ...', or the program output: VALIDATE / WARN / SAVED lines. " +
                      "Success = 'EXIT 0' and a SAVED line. The compiled generator goes to obj\\ next to Build.cs; it runs in Build.cs's folder. " +

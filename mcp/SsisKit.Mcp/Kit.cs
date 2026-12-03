@@ -33,7 +33,8 @@ namespace SsisKit.Mcp
                 .ToDictionary(x => x.name, x => Resource(x.n), StringComparer.OrdinalIgnoreCase);
 
         public const string Instructions =
-@"ssis-agent-kit: build SSIS 17 projects (SQL Server 2025) in C# with the SsisKit helpers - no Visual Studio, no hand-written .dtsx XML.
+@"ssis-agent-kit: build SSIS projects in C# with the kit's helpers - SQL Server 2025 (SSIS 17) by default, 2016-2022 with ssis_build target;
+no Visual Studio, no hand-written .dtsx XML.
 Workflow: 1) ssis_guide (once; API, recipes, gotchas)  2) sql_query to read the schemas you touch
 3) write one Build.cs (C# console program, static int Main) in your working folder - start from an example in ssis_guide
 4) ssis_build until it exits 0 with a SAVED line  5) ssis_run every package with real parameter values and check the data with sql_query
@@ -42,7 +43,7 @@ Workflow: 1) ssis_guide (once; API, recipes, gotchas)  2) sql_query to read the 
         static readonly string Workflow =
 @"# SSIS authoring with the ssis-agent-kit MCP tools
 
-You build SSIS projects **in C#** with the managed object model, using the SsisKit helpers, which `ssis_build` compiles
+You build SSIS projects **in C#** with the managed object model, using the kit's helpers, which `ssis_build` compiles
 together with your `Build.cs`. One `Build.cs` per project is the source of truth; regenerate instead of editing `.dtsx` XML.
 **Do not open or run Visual Studio / devenv.** The tools cover validation, running and project files.
 A typical two-package project takes one `Build.cs` of ~100 lines and a few build/run cycles of seconds each;
@@ -54,7 +55,7 @@ keep going until every package has run successfully.
    Destination types decide your Derived Column types (nvarchar -> `wstr(n)`, varchar -> `str(n)`, date -> `dbdate`, money -> `cy`, bigint -> `i8`).
 2. **Write `Build.cs`** in your working folder: a console program (`static int Main(string[] args)`) that builds the project and
    ends with `return proj.Save(path) == 0 ? 0 : 2;`. Examples (full source via `ssis_guide` with section = the example name): {EXAMPLES}.
-3. **Build + validate**: `ssis_build` with the path of your `Build.cs` (and args for your program). It compiles with SsisKit,
+3. **Build + validate**: `ssis_build` with the path of your `Build.cs` (and args for your program). It compiles with the kit's helpers,
    runs your program, which validates every package and saves the `.ispac`. Success = exit 0 + a `SAVED` line.
    Compile errors come back as `Build.cs(line,col): error ...`. Read every `WARN` line - unmapped or mismatched destination columns
    appear there. `VALIDATE x: Failure (n errors)` lists the errors just above it.
@@ -85,10 +86,13 @@ Tool arguments (exact names):
 
         static List<KeyValuePair<string, string>> Sections()
         {
-            var md = Resource("kit/SKILL.md") ?? "";
+            // SKILL.md (core) first, then the ref/ modules the skill points to; each "## " heading is a section
+            var docs = new[] { "kit/SKILL.md" }.Concat(Assembly.GetExecutingAssembly().GetManifestResourceNames()
+                .Where(n => n.StartsWith("kit/ref/") && n.EndsWith(".md")).OrderBy(n => n, StringComparer.Ordinal));
             var list = new List<KeyValuePair<string, string>>();
-            foreach (Match m in Regex.Matches(md, @"^## (.+?)\r?\n(.*?)(?=^## |\z)", RegexOptions.Multiline | RegexOptions.Singleline))
-                list.Add(new KeyValuePair<string, string>(m.Groups[1].Value.Trim(), Adapt(m.Value)));
+            foreach (var doc in docs)
+                foreach (Match m in Regex.Matches(Resource(doc) ?? "", @"^## (.+?)\r?\n(.*?)(?=^## |\z)", RegexOptions.Multiline | RegexOptions.Singleline))
+                    list.Add(new KeyValuePair<string, string>(m.Groups[1].Value.Trim(), Adapt(m.Value)));
             return list;
         }
 
@@ -96,7 +100,7 @@ Tool arguments (exact names):
         static string Adapt(string text)
         {
             var lines = text.Replace("\r\n", "\n").Split('\n')
-                .Where(l => !Regex.IsMatch(l, @"csc\.exe|csc\.dll|Git Bash|MSYS_NO_PATHCONV|build\.ps1` uses"));
+                .Where(l => !Regex.IsMatch(l, @"csc\.exe|csc\.dll|Git Bash|MSYS_NO_PATHCONV|build\.ps1` uses|yield_time_ms|returning early and polling"));
             var s = string.Join("\n", lines);
             s = s.Replace("`run.ps1 -Param` does this for you", "`ssis_run` does this for you")
                  .Replace("`run.ps1` marks both", "`ssis_run` marks both")
@@ -106,7 +110,15 @@ Tool arguments (exact names):
                  .Replace("`dtproj.py` printed", "`ssis_write_dtproj` printed")
                  .Replace("`inspect.py path.dtsx`", "`ssis_inspect` (path.dtsx)")
                  .Replace("run with dtexec `/F`", "run with dtexec `/F`")
-                 .Replace("`build`-style validate", "validate");
+                 .Replace("`build`-style validate", "validate")
+                 .Replace("`powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/doctor.ps1` checks", "`ssis_doctor` checks")
+                 .Replace("`build.ps1 -Target 2019` (or 2016/2017/2022)", "`ssis_build` with `target` \"2019\" (or 2016/2017/2022)")
+                 .Replace("`run.ps1` then picks", "`ssis_run` then picks")
+                 .Replace("`doctor.ps1` lists them", "`ssis_doctor` lists them")
+                 .Replace("`-Dtproj` writes", "`ssis_write_dtproj` writes")
+                 .Replace("(`run.ps1` picks", "(`ssis_run` picks");
+            // the skill's pointers to its ref/ modules: in the guide those are the "Module: ..." sections
+            s = Regex.Replace(s, @"`?(<kit>/)?ref/[a-z-]+\.md`?", "the matching \"Module\" section");
             return s;
         }
 

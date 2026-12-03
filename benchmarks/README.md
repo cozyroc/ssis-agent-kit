@@ -31,6 +31,7 @@ first printed ALL PASSED. Every pass was re-checked independently with the same 
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
+| `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
 | `reports/` | One file per run: settings, the prompt, and the agent's final report in its own words (unverified claims). `review-r5-mcp-sol-high.md`: the code review of the MCP server. |
 | `runs/<run>/` | Source files the agent wrote (Build.cs, scripts), without build output. |
 | `tools/metrics.py` | Recomputes `results.csv` from Codex rollouts and Claude Code transcripts (the logs are not in the repo). Times in `results.csv` are in minutes. |
@@ -62,7 +63,9 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
 - **Skill vs MCP:** same pass rate and, with the current kit (r15), about the same cost: the MCP took 2% more time and 3% fewer
   tokens. With the first MCP version (r4 vs r5) it took 12% more time and 22% more tokens; the one-call build, run and `.dtproj`
   (r10) closed the gap. Since r4 the skill arm got slower (410 -> 465 s) and costlier (1.47M -> 1.88M tokens, mostly Haiku
-  and Astra); in the meantime SKILL.md grew from 24 KB to 31 KB with the newer components, and every skill run reads all of it. The MCP removes shell quoting and script-location problems and works in clients without skills.
+  and Astra); in the meantime SKILL.md grew from 24 KB to 31 KB with the newer components, and every skill run read all of it.
+  Splitting it into a 9.6 KB core and `ref/` modules then cut the skill arm's tokens by 15-29% (rounds 16-17, below).
+  The MCP removes shell quoting and script-location problems and works in clients without skills.
 - **Kit v1 -> v2 (r3 -> r4):** time -36%, tokens -53%, steps -43%, no more reads of `SsisKit.cs`, no build failures.
 
 ## MCP v1.1 (r10)
@@ -139,6 +142,34 @@ so reading the requirements set `first_pass_min` to 6-17 s in every r13 row, and
 counted as a build failure. The parser now only counts the output of commands that run `acceptance.py` and ignores the
 build script's own source; the r13 rows of `results.csv` are recomputed (first passes 55-130 s). Older rounds'
 requirements do not contain the phrase.
+
+## Rounds 16-17: splitting the skill (2026-12-03)
+
+Each agent turn re-sends the whole context, so every byte of SKILL.md is paid once per turn (Claude about 14K tokens per
+turn for the 31.8 KB file, Codex about 8K). Round 16 measured the 31.8 KB SKILL.md; then the skill was split into a 9.6 KB core
+(workflow, the common components' API, the rules that break builds and runs, and a list of modules) and six `ref/` modules
+that an agent reads only when its task needs them, in the same turn as the schemas: `dataflow`, `file-sources`, `control-flow`,
+`connections`, `transforms`, `troubleshooting` (2-6 KB each). Round 17 measured the split. Both rounds also had the two
+changes made just before: give the build command 15-30 s instead of polling it, and do not read `README.md` or the library source.
+Skill arm only, both tasks, 5 models at low effort, 3 runs per cell (60 runs, `split-r16-r17.csv`); the five models of a
+round ran in parallel. Medians per model; totals over all 15 runs of a task.
+
+| Model (low) | CustomerSales r16 | CustomerSales r17 | Ingest r16 | Ingest r17 |
+|---|---|---|---|---|
+| Astra 6.2 | 127 s · 0.23M · 6 steps | 111 s · 0.17M · 5 | 126 s · 0.30M · 8 | 126 s · 0.18M · 5 |
+| Terra 6.1 | 100 s · 0.25M · 7 | 101 s · 0.21M · 6 | 116 s · 0.37M · 10 | 101 s · 0.27M · 8 |
+| Sol 6.2 | 105 s · 0.33M · 8 | 96 s · 0.19M · 5 | 111 s · 0.41M · 10 | 101 s · 0.25M · 7 |
+| Sonnet 5.5 | 65 s · 0.35M · 7 | 75 s · 0.31M · 7 | 70 s · 0.34M · 6 | 60 s · 0.31M · 7 |
+| Haiku 5.5 | 121 s · 0.54M · 9 | 115 s · 0.61M · 12 | 140 s · 0.74M · 12 | 115 s · 0.53M · 15 |
+| **Total (15 runs)** | **15/15** · 1637 s · 5.33M | **15/15** · 1496 s · 4.55M | **15/15** · 1633 s · 6.33M | **15/15** · 1501 s · 4.49M |
+
+- **Tokens -15% (CustomerSales) and -29% (Ingest), time -9% and -8%, no failures.** The GPT models gained most (Sol
+  0.33M -> 0.19M and 0.41M -> 0.25M) and also needed fewer steps; Sonnet changed little; Haiku took more steps.
+- **The agents read what they needed.** Every CustomerSales run read only `dataflow` (Terra, Haiku and some Sol runs also
+  `troubleshooting`, which they did not need); Ingest runs read `file-sources`, `control-flow` and `connections`, most also
+  `dataflow`, some everything.
+- Ingest gained more than CustomerSales although it reads more modules, mostly through fewer steps (the GPT models'
+  medians went from 8-10 to 5-8).
 
 ## Caveats
 

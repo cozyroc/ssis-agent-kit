@@ -22,7 +22,8 @@ $fromSource = -not (Test-Path $prebuilt)
 $exe = if ($fromSource) { Join-Path $repo 'mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.exe' } else { $prebuilt }
 $server = 'ssis-agent-kit'          # MCP server name in client configs
 $legacy = @('ssis-kit')             # former names, removed on install and uninstall
-$name = 'ssis-authoring'            # skill name
+$name = 'ssis-agent-kit'            # skill name
+$legacySkills = @('ssis-authoring') # former skill names: their links to a copy of this kit are removed on install and uninstall
 function Say($what, $text) { Write-Host ("{0,-10} {1}" -f $what, $text) }
 # Config files are UTF-8 (often without a BOM). PowerShell 5.1's Get-Content/Set-Content would misread and re-encode them,
 # so read and write the bytes explicitly and keep whether the file had a BOM.
@@ -35,6 +36,13 @@ function Backup($file) { $b = "$file.bak-ssisagentkit"; if (-not (Test-Path $b))
 if (-not $NoSkill) {
   foreach ($home_ in @("$HOME\.claude", "$HOME\.codex")) {
     if (-not (Test-Path $home_)) { continue }
+    foreach ($old in $legacySkills) {   # a junction under a former name that points at a copy of this kit (any SKILL.md name)
+      $ol = Join-Path $home_ "skills\$old"; $oi = Get-Item $ol -ErrorAction SilentlyContinue
+      if ($oi -and $oi.LinkType -eq 'Junction') {
+        $ot = ([string]$oi.Target) -replace '\\$', ''
+        if (-not (Test-Path $ot) -or (Test-Path (Join-Path $ot 'lib\SsisKit.cs'))) { cmd /c rmdir "$ol" | Out-Null; Say 'skill' "removed the former link $ol" }
+      }
+    }
     $link = Join-Path $home_ "skills\$name"
     $item = Get-Item $link -ErrorAction SilentlyContinue
     if ($Uninstall) {
