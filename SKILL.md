@@ -113,7 +113,8 @@ SsisProject(string name)
 Parameter         Param(string name, TypeCode type, object value, bool required = false)   // TypeCode.String/Int32/DateTime/Boolean...
 ConnectionManager OleDb(string name, string server, string database)                        // project-level .conmgr
 ConnectionManager AdoNet(string name, string server, string database)                       // ADO.NET SqlClient, Windows auth
-ConnectionManager Odbc(string name, string server, string database)                         // SQL Server, Windows auth, newest "ODBC Driver NN for SQL Server"
+ConnectionManager Odbc(string name, string server, string database, bool trustServerCertificate = true)
+                                                                                            // SQL Server, Windows auth, Encrypt=Yes, newest installed "ODBC Driver NN for SQL Server"
 ConnectionManager Odbc(string name, string connectionString)                                // any ODBC string, e.g. "DSN=MyDsn;"
 Package           Package(string name)                                                      // adds Name.dtsx, LocaleID 1033
 int               Save(string ispacPath)                    // validate all + save; returns validation error count (+1 if the save failed)
@@ -256,7 +257,8 @@ p.Chain(mk, f.Task);
 - **Paths known only at run time** (a loop's file variable is empty when the package is validated) need `DelayValidation`:
   `FileTask` and `FlatFileSource(pathExpression: ...)` set it; set `task.DelayValidation = true` yourself on other tasks that read such a variable.
 - **ADO.NET / ODBC**: the kit finds the built-in components by creation name (third-party ones with the same display name are skipped).
-  ODBC needs the 64-bit driver on the machine that runs the package (dtexec is 64-bit). ADO.NET destination table names are quoted `"dbo"."X"`.
+  ODBC needs the 64-bit driver on the machine that runs the package (dtexec is 64-bit); `Odbc(name, server, database)` saves
+  the driver name found on the build machine and uses `TrustServerCertificate=Yes` (pass `false` for a server with a trusted certificate). ADO.NET destination table names are quoted `"dbo"."X"`.
   ODBC Source gives varchar as code page 1252 `str`: characters outside it change silently - use `unicode: true` for other languages.
 - **Execute Package** uses a project reference: the child must be in the same project. Bind each child parameter
   (`p.PackageParam`) to a parent variable or parameter; values flow parent -> child only. SSIS ignores bindings to parameters the

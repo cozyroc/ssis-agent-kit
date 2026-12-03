@@ -129,7 +129,8 @@ After the low-effort benchmark round (2026-11-21):
 - **More built-in components (2026-12-02):** Flat File Source, error-row redirect, File System copy/move/rename/delete, Execute Package
   (project reference with parameter bindings), Expression Task, For Loop, ADO.NET and ODBC connections, sources and destinations.
 - **After benchmark round 13 (2026-12-03):** `Ssis.FileName(pathExpr)` (the file name of a loop's full path) and
-  `proj.Odbc(name, server, database)` (picks the newest installed SQL Server ODBC driver), which every kit run had written by hand;
+  `proj.Odbc(name, server, database)` (newest installed SQL Server ODBC driver, `Encrypt=Yes`, a clear error when none is
+  installed), which every kit run had written by hand;
   SKILL.md warns that `sqlcmd` can garble accented text and no longer suggests that `-Csc` is needed.
 - **SKILL.md has a complete API reference.** Every model had been opening the 34 KB `SsisKit.cs` to find signatures. SKILL.md also has an opening that says what the kit contains and to keep going, compact `sqlcmd -W` schema output, the using directives for SSIS types, and flat-file facts (`DT_UI8` goes straight in; `DT_CY` drops trailing zeros).
 

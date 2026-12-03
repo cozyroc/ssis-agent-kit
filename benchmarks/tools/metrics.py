@@ -28,12 +28,15 @@ def scan(kind, path):
         if "SsisKit.cs" in text and re.search(r"Read|Get-Content|cat |sed |rg |grep |Select-String", text): m["libread"] += 1
     def out(text, when):
         src = "check(" in text or "def check" in text          # the agent printed acceptance.py source, not its output
-        if not src and ("ALL PASSED" in text or re.search(r"\d+ FAILED", text)):
+        # an acceptance run = output of a command that runs acceptance.py (not a read of REQUIREMENTS.md, which quotes "ALL PASSED")
+        ran = re.search(r"acceptance\.py", last["t"]) and not re.search(r"Get-Content|cat |\"file_path\"|sed -n|Select-String|rg ", last["t"])
+        if ran and not src and ("ALL PASSED" in text or re.search(r"\d+ FAILED", text)):
             m["acc"] += 1
             if "ALL PASSED" in text: m["first"] = m["first"] or when
             else: m["accfail"] += 1
         # a build failure = failure text in the output of a build command (not of a command that printed docs or scripts)
-        if BAD.search(text) and re.search(r"build\.ps1|Build\.exe|csc|ssis_build", last["t"]) \
+        # the build script's own source contains "BUILD FAILED": an agent that printed it did not fail a build
+        if BAD.search(text) and re.search(r"build\.ps1|Build\.exe|csc|ssis_build", last["t"]) and "Write-Host 'BUILD FAILED" not in text \
                 and not re.search(r"Get-Content|cat |Read |sed -n|SKILL\.md", last["t"][:160]): m["buildfail"] += 1
     for r in rows:
         if kind == "codex":
@@ -82,11 +85,13 @@ def scan_opencode(db, sid):
             m["steps"] += 1
             if MCP.search(cmd): m["mcp"] += 1          # OpenCode routes MCP calls through its 'execute' tool
             if "SsisKit.cs" in cmd and re.match(r"(read|grep|shell|bash)\b", cmd): m["libread"] += 1
-            if "def check" not in out and ("ALL PASSED" in out or re.search(r"\d+ FAILED", out)):
+            ran = "acceptance.py" in cmd and not cmd.startswith("read ")
+            if ran and "def check" not in out and ("ALL PASSED" in out or re.search(r"\d+ FAILED", out)):
                 m["acc"] += 1
                 if "ALL PASSED" in out: m["first"] = m["first"] or tm.get("completed")
                 else: m["accfail"] += 1
-            if BAD.search(out) and re.search(r"build\.ps1|Build\.exe|csc|ssis_build", cmd) and not cmd.startswith("read "): m["buildfail"] += 1
+            if BAD.search(out) and re.search(r"build\.ps1|Build\.exe|csc|ssis_build", cmd) and not cmd.startswith("read ") \
+                    and "Write-Host 'BUILD FAILED" not in out: m["buildfail"] += 1
     m["minutes"] = round((end - start) / 60000, 2)
     m["first_pass_min"] = round((m["first"] - start) / 60000, 2) if m["first"] else ""
     m["started"] = datetime.fromtimestamp(start / 1000).astimezone().isoformat(timespec="seconds")

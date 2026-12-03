@@ -855,12 +855,20 @@ public class SsisProject
         return item.ConnectionManager;
     }
 
-    /// <summary>Project ODBC connection manager for SQL Server (Windows auth), saved as name.conmgr. Uses the newest installed
-    /// 64-bit "ODBC Driver NN for SQL Server" (18 if none is found) with TrustServerCertificate=Yes.</summary>
-    public ConnectionManager Odbc(string name, string server, string database)
+    /// <summary>Project ODBC connection manager for SQL Server (Windows auth), saved as name.conmgr. Uses the newest
+    /// "ODBC Driver NN for SQL Server" installed in 64-bit on the build machine (the name is saved in the package, so the
+    /// machine that runs it needs the same driver). Always encrypted (Encrypt=Yes); trustServerCertificate: true skips the
+    /// certificate check (fine for localhost's self-signed certificate) - pass false for a server with a trusted certificate.
+    /// Throws if no such driver is installed, or if server/database contain ; { or } (SSIS's ODBC connection manager
+    /// rejects them even escaped in braces - use a DSN for such names).</summary>
+    public ConnectionManager Odbc(string name, string server, string database, bool trustServerCertificate = true)
     {
+        foreach (var v in new[] { server, database })
+            if (string.IsNullOrEmpty(v) || v.IndexOfAny(new[] { ';', '{', '}' }) >= 0)
+                throw new ArgumentException("Odbc: server/database \"" + v + "\" is empty or contains ; { or }, which an SSIS ODBC " +
+                    "connection string cannot hold. Create a DSN for it and use proj.Odbc(name, \"DSN=...;\").");
         return Odbc(name, "Driver={" + SqlOdbcDriver() + "};Server=" + server + ";Database=" + database +
-            ";Trusted_Connection=Yes;TrustServerCertificate=Yes;");
+            ";Trusted_Connection=Yes;Encrypt=Yes;TrustServerCertificate=" + (trustServerCertificate ? "Yes" : "No") + ";");
     }
 
     static string sqlOdbcDriver;
@@ -880,7 +888,10 @@ public class SsisProject
                     }
         }
         catch { }
-        return sqlOdbcDriver = "ODBC Driver " + (best > 0 ? best : 18) + " for SQL Server";
+        if (best == 0)
+            throw new InvalidOperationException("No 64-bit \"ODBC Driver NN for SQL Server\" is installed (dtexec is 64-bit). " +
+                "Install ODBC Driver 18 for SQL Server, or pass a full ODBC connection string: proj.Odbc(name, \"DSN=...;\").");
+        return sqlOdbcDriver = "ODBC Driver " + best + " for SQL Server";
     }
 
     /// <summary>Adds a package (LocaleID 1033). Use the returned instance - it sees project connections and parameters.</summary>
@@ -1145,11 +1156,13 @@ public static class Ssis
     public static string PathJoin(string folderExpr, string fileNameExpr) { return Cat(folderExpr, Str("\\"), fileNameExpr); }
 
     /// <summary>File name (with extension) of a full-path expression, e.g. Ssis.FileName("@[User::File]") gives "orders.csv"
-    /// for C:\in\orders.csv. A path without a backslash is returned as is.</summary>
+    /// for C:\in\orders.csv, \\srv\share\orders.csv or C:/in/orders.csv. A bare name is returned as is; "" and a path ending
+    /// in a separator give "". No conditional: SSIS evaluates both branches of ? : and RIGHT with a negative length fails.</summary>
     public static string FileName(string pathExpr)
     {
-        string p = "(" + pathExpr + ")", bs = Str("\\");
-        return "(FINDSTRING(" + p + ", " + bs + ", 1) == 0 ? " + p + " : RIGHT(" + p + ", FINDSTRING(REVERSE(" + p + "), " + bs + ", 1) - 1))";
+        string bs = Str("\\"), q = "REPLACE(" + pathExpr + ", " + Str("/") + ", " + bs + ")";
+        // a separator in front guarantees a match, so the length is 0..LEN
+        return "RIGHT(" + q + ", FINDSTRING(REVERSE(" + bs + " + " + q + "), " + bs + ", 1) - 1)";
     }
 
     /// <summary>"yyyyMM" of a date expression, e.g. YyyyMm("@[$Project::LoadDate]").</summary>

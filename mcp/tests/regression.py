@@ -177,6 +177,23 @@ t, e = call("ssis_build", source_path=write("binding", r'''static class B { stat
   return proj.Save(a[0]) == 0 ? 0 : 2; } }'''), args=[os.path.join(W, "binding", "Bind.ispac")])
 check("Execute Package: unknown child parameter and missing child are errors",
       e and "has no parameter Bacth" in t and "package Nope.dtsx is not in the project" in t, t)
+t, e = call("ssis_build", source_path=write("filename", r'''using System; static class B { static int Main(string[] a) {
+  var proj = new SsisProject("FileNames"); var p = proj.Package("P");
+  var ins = new[] { @"C:\in\orders.csv", @"\\srv\share\b.csv", "C:/in/slash.csv", "bare.csv", @"C:\in\", "", @"C:/x\mixed/m.csv" };
+  for (int i = 0; i < ins.Length; i++) { p.Var("In" + i, ins[i]); p.ExprVar("Out" + i, "", Ssis.FileName("@[User::In" + i + "]")); }
+  for (int i = 0; i < ins.Length; i++) Console.WriteLine("NAME " + i + "=[" + p.Variables["User::Out" + i].Value + "]");
+  p.Var("Empty", ""); p.Var("R", "");   // an empty variable at validation time must not fail
+  p.ExpressionTask("EXP Name", "@[User::R] = " + Ssis.FileName("@[User::Empty]"));
+  Console.WriteLine("ODBC " + proj.Odbc("O", "localhost", "Finance 2026").ConnectionString);
+  try { proj.Odbc("Bad", "localhost", "Finance;2026"); } catch (ArgumentException x) { Console.WriteLine("REFUSED " + x.Message); }
+  return proj.Save(a[0]) == 0 ? 0 : 2; } }'''), args=[os.path.join(W, "filename", "F.ispac")])
+names = re.findall(r"NAME \d+=\[(.*?)\]", t)
+check("Ssis.FileName: Windows, UNC, forward slashes, bare, trailing separator, empty, mixed; empty variable validates",
+      not e and names == ["orders.csv", "b.csv", "slash.csv", "bare.csv", "", "", "m.csv"] and "VALIDATE P.dtsx: Success" in t, t)
+check("Odbc(server, database): newest driver, encrypted, ; refused with advice",
+      (lambda o: all(x in o for x in ["Driver={ODBC Driver ", "Server=localhost;", "Database=Finance 2026;", "Trusted_Connection=Yes;",
+                                      "Encrypt=Yes;", "TrustServerCertificate=Yes;"]))((re.search(r"^ODBC (.*)$", t, re.M) or [None, ""])[1])
+      and "REFUSED" in t and "DSN" in t, t)
 bad = write("dropped", r'''using System; using System.IO;
 static class B { static int Main(string[] a) {
   var proj = new SsisProject("Dropped"); var src = proj.OleDb("Source", "localhost", "SsisCmp_Source");

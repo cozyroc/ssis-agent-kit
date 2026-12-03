@@ -144,10 +144,13 @@ Times are the runner's wall clock to the agent's exit; tokens are input tokens (
 
 - **Without the kit no model got anywhere in 3 minutes**: three had no project yet (reference scripts,
   probes, a 20-line generator), Terra stopped with a skeleton. On the easier CustomerSales task the no-kit runs that passed needed 5-15 minutes.
-- **With the kit** the passing runs took 65-155 s, close to the CustomerSales times (r4/r5: 0.8-1.9 min) for a bigger project. Astra's skill run spent its 3 minutes reading and writing
-  `Build.cs` (75 lines) and never built; the retry passed. Run-to-run variation, not a kit error (no failed build in either).
-- **MCP vs skill**: 4/4 vs 3/4, and Sonnet used less than half the tokens through the MCP (one `ssis_build` call builds, runs
-  and writes the `.dtproj`).
+- **With the kit** the passing runs took 65-155 s, close to the CustomerSales times (r4/r5: 0.8-1.9 min) for a bigger project.
+  Astra's skill run read SKILL.md, copied the CustomerSales example unchanged (the 75-line `Build.cs` left behind) and read the
+  schemas; its log ends about 28 s in, and the runner stopped it at 180 s without an Ingest build. The log does not show what it
+  did in between. The retry passed; no failed build in either.
+- **MCP vs skill**: 4/4 vs 3/4. Sonnet used less than half the tokens through the MCP (one `ssis_build` call built the
+  project and wrote the `.dtproj`; the acceptance test ran the packages), but part of the gap is its skill run's turns spent
+  on the `sqlcmd` accents problem below, so this one pair does not measure the MCP's effect.
 - Kit fix found while writing the reference solution: the error for a `wstr` column in a non-Unicode file suggested a
   converted column name that a destination does not map by name; it now shows reading `NameRaw:str(n)` and deriving `Name`.
 - **Acceptance test bug (fixed after the round)**: the test read results through `sqlcmd -f 65001`, which garbles accents on
@@ -162,6 +165,15 @@ file-name-from-path expression (in two forms) and the full ODBC Driver 18 connec
 `Ssis.FileName(pathExpr)` and `proj.Odbc(name, server, database)` (newest installed SQL Server ODBC driver). SKILL.md says
 `build.ps1` finds the compiler itself (one run read the script and passed `-Csc` needlessly) and warns that `sqlcmd` can
 garble accents.
+
+An independent review (Sol 6.2, high) then found that the first `Ssis.FileName` returned "" for a bare name or forward
+slashes and failed validation on an empty variable (SSIS evaluates both branches of `? :`), and that `Odbc` fell back to
+Driver 18 when none was installed and did not set `Encrypt`. Both are fixed and covered by the regression test. It also
+found that `tools/metrics.py` counted any "ALL PASSED" text as an acceptance pass: the Ingest REQUIREMENTS.md quotes it,
+so reading the requirements set `first_pass_min` to 0.1-0.3 min in every r13 row, and a run that printed `build.ps1` was
+counted as a build failure. The parser now only counts the output of commands that run `acceptance.py` and ignores the
+build script's own source; the r13 rows of `results.csv` are recomputed (first passes 0.9-2.2 min). Older rounds'
+requirements do not contain the phrase.
 
 ## Caveats
 
