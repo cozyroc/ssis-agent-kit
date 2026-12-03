@@ -3,8 +3,8 @@
   Runs (or validates) one package from an .ispac with dtexec, setting project parameters,
   and prints only the useful part of the output.
 .EXAMPLE
-  run.ps1 -Ispac .\out\CustomerSales.ispac -Package Stg_Customer -Param LoadDate=2026-10-15,ExportFolder=C:\x\out
-  run.ps1 -Ispac .\out\CustomerSales.ispac -Package Stg_Customer -Validate
+  run.ps1 -Ispac .\out\ShopSales.ispac -Package Load_Products -Param RunDate=2025-03-15,OutputFolder=C:\x\out
+  run.ps1 -Ispac .\out\ShopSales.ispac -Package Load_Products -Validate
   The dtexec version follows the SSIS version that built the .ispac (2019 -> 150\DTS\Binn); -Target overrides it.
 .NOTES
   dtexec /Par only works with /ISServer. For a file .ispac, project parameters are set with
@@ -69,18 +69,25 @@ try {
 if ($Full) { $out; exit $code }
 
 # condense: one line per error/warning, with the component and description
-$cur = $null
+$cur = $null; $desc = $null
 if ($code -ne 0 -and -not ($out -match '^\s+Description: ')) { $out }   # failure without error lines (e.g. command line): show the raw output
-foreach ($line in $out) {
-  if ($line -match '^(Error|Warning): ') { $cur = $Matches[1].ToUpper() }
-  elseif ($cur -and $line -match '^\s+Code: (0x[0-9A-F]+)') { $codeHex = $Matches[1] }
-  elseif ($cur -and $line -match '^\s+Source: (.*)$') { $src = $Matches[1].Trim() }
-  elseif ($cur -and $line -match '^\s+Description: (.*)$') {
+function Emit {
+  if ($script:cur -and $null -ne $script:desc) {
     # two warnings show up in almost every run and need no action - say so, so nobody chases them
-    $note = @{ '0xC002915A' = ' (harmless: the folder already exists)'; '0x80047076' = ' (harmless: a column is read but not used; drop it from the SELECT to silence it)' }[$codeHex]
-    Write-Host "$cur [$src] $codeHex $($Matches[1].Trim())$note"; $cur = $null }
-  elseif ($line -match '^DTExec: (.*)$') { Write-Host $Matches[1] }
+    $note = @{ '0xC002915A' = ' (harmless: the folder already exists)'; '0x80047076' = ' (harmless: a column is read but not used; drop it from the SELECT to silence it)' }[$script:codeHex]
+    Write-Host "$($script:cur) [$($script:src)] $($script:codeHex) $($script:desc.Trim())$note" }
+  $script:cur = $null; $script:desc = $null
 }
+foreach ($line in $out) {
+  if ($line -match '^(Error|Warning): ') { Emit; $cur = $Matches[1].ToUpper() }
+  elseif ($line -match '^End (Error|Warning)') { Emit }
+  elseif ($cur -and $null -eq $desc -and $line -match '^\s+Code: (0x[0-9A-F]+)') { $codeHex = $Matches[1] }
+  elseif ($cur -and $null -eq $desc -and $line -match '^\s+Source: (.*)$') { $src = $Matches[1].Trim() }
+  elseif ($cur -and $line -match '^\s+Description: (.*)$') { $desc = $Matches[1].Trim() }
+  elseif ($cur -and $null -ne $desc -and $line.Trim()) { $desc += ' ' + $line.Trim() }   # multi-line descriptions (SQL errors) stay whole
+  elseif ($line -match '^DTExec: (.*)$') { Emit; Write-Host $Matches[1] }
+}
+Emit
 $names = @{0 = 'SUCCESS'; 1 = 'FAILURE'; 3 = 'CANCELLED'; 4 = 'PACKAGE NOT FOUND'; 5 = 'LOAD FAILED'; 6 = 'COMMAND LINE ERROR' }
 if (-not $names.ContainsKey($code)) {
   # dtexec itself crashes (access violation) when the package name is not in the project - say which names exist

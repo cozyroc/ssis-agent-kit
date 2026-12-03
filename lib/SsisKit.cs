@@ -208,7 +208,7 @@ public class Flow
         s.W.SetComponentProperty("AccessMode", 3); s.W.SetComponentProperty("SqlCommandVariable", variable);
         Reinit(s); return s;
     }
-    /// <summary>OLE DB Source with a "?" parameterised query; params map in order, e.g. "$Project::LoadDate".</summary>
+    /// <summary>OLE DB Source with a "?" parameterised query; params map in order, e.g. "$Project::RunDate".</summary>
     public Comp SourceWithParams(string name, ConnectionManager cm, string sql, params string[] variables)
     {
         var s = Add("Microsoft.OLEDBSource", name); SetConn(s, cm);
@@ -375,7 +375,7 @@ public class Flow
         return cs;
     }
 
-    /// <summary>Row Count into an Int32/Int64 variable, e.g. "User::RowsLoaded".</summary>
+    /// <summary>Row Count into an Int32/Int64 variable, e.g. "User::RowsOut".</summary>
     public Comp RowCount(string name, IDTSOutput100 from, string variable)
     {
         var rc = Add("Microsoft.RowCount", name); Connect(from, rc);
@@ -703,9 +703,9 @@ public class Flow
     /// <summary>Sends rows that fail in component c (conversion errors, truncation, constraint violations at a destination)
     /// to its error output instead of failing the data flow, and returns that output - always wire it, e.g. to an error table:
     /// f.OleDbDest("DST Errors", f.RedirectErrors(der), dw, "[dbo].[LoadErrors]"). Its columns: ErrorCode, ErrorColumn, plus the
-    /// input columns for transforms and destinations; for a Flat File Source the raw line instead, renamed RawRecord (text, so a
+    /// input columns for transforms and destinations; for a Flat File Source the raw line instead, named rawLineColumn (text, so a
     /// varchar(max) column). Call it right after creating c. Lookup no-matches are separate: use lk.NoMatch.</summary>
-    public IDTSOutput100 RedirectErrors(Comp c)
+    public IDTSOutput100 RedirectErrors(Comp c, string rawLineColumn = "RawRecord")
     {
         var r = DTSRowDisposition.RD_RedirectRow; var unused = DTSRowDisposition.RD_NotUsed;
         foreach (IDTSInput100 i in c.Meta.InputCollection)
@@ -732,7 +732,7 @@ public class Flow
         var err = c.ErrorOut;
         if (err != null)
             foreach (IDTSOutputColumn100 col in err.OutputColumnCollection)
-                if (col.Name.EndsWith(" Error Output Column")) col.Name = "RawRecord";   // Flat File Source: the line that failed
+                if (col.Name.EndsWith(" Error Output Column")) col.Name = rawLineColumn;   // Flat File Source: the line that failed
         return err;
     }
 
@@ -964,7 +964,7 @@ public static class Ssis
     }
 
     /// <summary>File System Task that creates the folder held in a String variable (e.g. an expression variable
-    /// "User::ExportFolder" = @[$Project::ExportFolder]). Succeeds if the folder already exists.
+    /// "User::OutputFolder" = @[$Project::OutputFolder]). Succeeds if the folder already exists.
     /// Put it before any data flow that writes files there: Flat File destinations do not create folders.</summary>
     public static TaskHost CreateFolder(this IDTSSequence parent, string name, string folderVariable)
     {
@@ -1115,7 +1115,7 @@ public static class Ssis
         var s = (Sequence)parent.Executables.Add("STOCK:SEQUENCE"); s.Name = SafeName(name); return s;
     }
 
-    /// <summary>Foreach Loop over the files in a folder. folderExpr is an SSIS expression (e.g. "@[$Project::ImportFolder]"),
+    /// <summary>Foreach Loop over the files in a folder. folderExpr is an SSIS expression (e.g. "@[$Project::InboxFolder]"),
     /// fileSpec a mask ("*.csv"), fileVariable a String variable that receives each full path ("User::CurrentFile" - create it
     /// first with p.Var("CurrentFile", "")). Add tasks to the returned loop like to a package: loop.SqlTask(...), loop.DataFlow(p, ...).</summary>
     public static ForEachLoop ForEachFile(this IDTSSequence parent, string name, string folderExpr, string fileSpec, string fileVariable, bool recurse = false)
@@ -1141,18 +1141,144 @@ public static class Ssis
         for (int i = 1; i < steps.Length; i++) parent.PrecedenceConstraints.Add(steps[i - 1], steps[i]).Value = DTSExecResult.Success;
     }
 
+    /// <summary>Conditional constraint: run `to` after `from` succeeds AND the expression is true, e.g. "@[User::Rows] > 0".
+    /// afterSuccess: false = the expression alone decides (from may have failed). Several constraints into one task must all
+    /// hold (LogicalAnd); set .LogicalAnd = false on them for "any of".</summary>
+    public static PrecedenceConstraint When(this IDTSSequence parent, Executable from, Executable to, string expression, bool afterSuccess = true)
+    {
+        if (string.IsNullOrWhiteSpace(expression)) throw new ArgumentException("When: give an SSIS boolean expression, e.g. \"@[User::Rows] > 0\"");
+        var pc = parent.PrecedenceConstraints.Add(from, to);
+        pc.Value = DTSExecResult.Success;
+        pc.EvalOp = afterSuccess ? DTSPrecedenceEvalOp.ExpressionAndConstraint : DTSPrecedenceEvalOp.Expression;
+        pc.Expression = expression;
+        return pc;
+    }
+
+    /// <summary>Failure constraint: run `to` only when `from` fails (e.g. log the failure). The package still ends with
+    /// failure, because the error counts against its MaximumErrorCount (default 1); to let a handled failure end in
+    /// success, raise p.MaximumErrorCount above the number of errors the failure raises.</summary>
+    public static PrecedenceConstraint OnFailure(this IDTSSequence parent, Executable from, Executable to)
+    {
+        var pc = parent.PrecedenceConstraints.Add(from, to); pc.Value = DTSExecResult.Failure; return pc;
+    }
+
+    /// <summary>Completion constraint: run `to` after `from` whether it succeeded or failed (e.g. clean-up).</summary>
+    public static PrecedenceConstraint OnCompletion(this IDTSSequence parent, Executable from, Executable to)
+    {
+        var pc = parent.PrecedenceConstraints.Add(from, to); pc.Value = DTSExecResult.Completion; return pc;
+    }
+
+    // ------------------------------------------------------------------ Execute SQL Task bindings
+    // The Execute SQL Task's binding collections are interfaces of an assembly build scripts do not reference: reached by reflection.
+    static object SqlTaskObject(TaskHost th, string what)
+    {
+        var o = th.InnerObject;
+        if (o == null || o.GetType().GetProperty("ResultSetBindings") == null)
+            throw new ArgumentException(th.Name + ": " + what + " works on an Execute SQL Task (from SqlTask(...))");
+        return o;
+    }
+    static object AddBinding(object task, string collection, string itemInterface, out Type item)
+    {
+        var list = task.GetType().GetProperty(collection).GetValue(task, null);
+        var ilist = Array.Find(list.GetType().GetInterfaces(), i => i.Name == itemInterface + "s");   // IDTSResultBindings, IDTSParameterBindings
+        var b = ilist.GetMethod("Add").Invoke(list, null);
+        item = Array.Find(b.GetType().GetInterfaces(), i => i.Name == itemInterface);
+        return b;
+    }
+    static void SetResultType(object task, string value)
+    {
+        var p = task.GetType().GetProperty("ResultSetType");
+        p.SetValue(task, Enum.Parse(p.PropertyType, value), null);   // None = 1, SingleRow = 2, Rowset = 3, XML = 4
+    }
+    static Variable FindVariable(TaskHost th, string name)
+    {
+        DtsContainer c = th;
+        while (c != null)
+        {
+            Variables vs = c is Package pk ? pk.Variables : c is TaskHost t ? t.Variables : c is Sequence s ? s.Variables
+                         : c is ForLoop fl ? fl.Variables : c is ForEachLoop fe ? fe.Variables : null;
+            if (vs != null && vs.Contains(name)) return vs[name];
+            c = c.Parent;
+        }
+        throw new ArgumentException(th.Name + ": variable " + name + " not found - create it first (p.Var(\"" + name.Replace("User::", "") + "\", ...))");
+    }
+
+    /// <summary>Single-row result set: the columns of the query's first row go into these variables, in column order
+    /// ("SELECT LastID, LastRun FROM ..." with "User::LastID", "User::LastRun"). The query must return exactly one row,
+    /// and each variable's type must fit its column (int -> Int32 variable, bigint -> Int64, nvarchar -> String, datetime -> DateTime).</summary>
+    public static TaskHost ResultTo(this TaskHost sqlTask, params string[] variables)
+    {
+        if (variables == null || variables.Length == 0) throw new ArgumentException(sqlTask.Name + ": ResultTo needs at least one variable");
+        var task = SqlTaskObject(sqlTask, "ResultTo");
+        SetResultType(task, "ResultSetType_SingleRow");
+        for (int i = 0; i < variables.Length; i++)
+        {
+            FindVariable(sqlTask, variables[i]);
+            var b = AddBinding(task, "ResultSetBindings", "IDTSResultBinding", out var it);
+            it.GetProperty("ResultName").SetValue(b, i.ToString(), null);
+            it.GetProperty("DtsVariableName").SetValue(b, variables[i], null);
+        }
+        return sqlTask;
+    }
+
+    /// <summary>Full result set into an Object variable (create it with p.Var("Rows", new object())), e.g. for a Foreach ADO loop.</summary>
+    public static TaskHost ResultSetTo(this TaskHost sqlTask, string objectVariable)
+    {
+        var task = SqlTaskObject(sqlTask, "ResultSetTo");
+        if (FindVariable(sqlTask, objectVariable).DataType != TypeCode.Object)
+            throw new ArgumentException(sqlTask.Name + ": " + objectVariable + " must be an Object variable: p.Var(\"Name\", new object())");
+        SetResultType(task, "ResultSetType_Rowset");
+        var b = AddBinding(task, "ResultSetBindings", "IDTSResultBinding", out var it);
+        it.GetProperty("ResultName").SetValue(b, "0", null);
+        it.GetProperty("DtsVariableName").SetValue(b, objectVariable, null);
+        return sqlTask;
+    }
+
+    /// <summary>Input parameters for the "?" markers of an Execute SQL Task on an OLE DB connection, in order:
+    /// SqlTask(..., "UPDATE etl.Watermark SET LastID = ? WHERE Name = ?").SqlParams("User::NewID", "$Project::Feed").
+    /// The OLE DB type comes from each variable's type (Int32, Int64, String, DateTime, Boolean, Double, Decimal).</summary>
+    public static TaskHost SqlParams(this TaskHost sqlTask, params string[] variables)
+    {
+        var task = SqlTaskObject(sqlTask, "SqlParams");
+        for (int i = 0; i < variables.Length; i++)
+        {
+            var v = FindVariable(sqlTask, variables[i]);
+            int oleType;
+            switch (v.DataType)
+            {
+                case TypeCode.Int16: oleType = 2; break;
+                case TypeCode.Int32: oleType = 3; break;
+                case TypeCode.Int64: oleType = 20; break;
+                case TypeCode.Boolean: oleType = 11; break;
+                case TypeCode.Double: case TypeCode.Single: oleType = 5; break;
+                case TypeCode.Decimal: oleType = 131; break;
+                case TypeCode.DateTime: oleType = 7; break;     // DATE, as the designer binds DateTime variables (DBTIMESTAMP 135 fails: "Invalid time format")
+                case TypeCode.String: oleType = 130; break;     // NVARCHAR
+                default: throw new ArgumentException(sqlTask.Name + ": " + variables[i] + " has type " + v.DataType + ", not supported as an Execute SQL parameter");
+            }
+            var b = AddBinding(task, "ParameterBindings", "IDTSParameterBinding", out var it);
+            it.GetProperty("ParameterName").SetValue(b, i.ToString(), null);
+            it.GetProperty("DtsVariableName").SetValue(b, variables[i], null);
+            var dir = it.GetProperty("ParameterDirection");
+            dir.SetValue(b, Enum.Parse(dir.PropertyType, "Input"), null);
+            it.GetProperty("DataType").SetValue(b, oleType, null);
+            it.GetProperty("ParameterSize").SetValue(b, -1, null);
+        }
+        return sqlTask;
+    }
+
     // ------------------------------------------------------------------ SSIS expression snippets
-    /// <summary>C# text -> SSIS string literal, escaped: Ssis.Str("Sales_") gives "Sales_" (with the quotes); backslashes and quotes are escaped for you.</summary>
+    /// <summary>C# text -> SSIS string literal, escaped: Ssis.Str("Report_") gives "Report_" (with the quotes); backslashes and quotes are escaped for you.</summary>
     public static string Str(string text)
     {
         return "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "\"";
     }
 
-    /// <summary>Joins SSIS expression parts with " + ": Ssis.Cat(Ssis.Str("Sales_"), Ssis.YyyyMm(d), Ssis.Str(".csv")).</summary>
+    /// <summary>Joins SSIS expression parts with " + ": Ssis.Cat(Ssis.Str("Report_"), Ssis.YyyyMm(d), Ssis.Str(".csv")).</summary>
     public static string Cat(params string[] exprParts) { return string.Join(" + ", exprParts); }
 
     /// <summary>Folder expression + one backslash + file-name expression, e.g.
-    /// Ssis.PathJoin("@[$Project::ExportFolder]", Ssis.Cat(Ssis.Str("Sales_"), Ssis.YyyyMm(d), Ssis.Str(".csv"))). No hand-written backslashes needed.</summary>
+    /// Ssis.PathJoin("@[$Project::OutputFolder]", Ssis.Cat(Ssis.Str("Report_"), Ssis.YyyyMm(d), Ssis.Str(".csv"))). No hand-written backslashes needed.</summary>
     public static string PathJoin(string folderExpr, string fileNameExpr) { return Cat(folderExpr, Str("\\"), fileNameExpr); }
 
     /// <summary>File name (with extension) of a full-path expression, e.g. Ssis.FileName("@[User::File]") gives "orders.csv"
@@ -1165,7 +1291,7 @@ public static class Ssis
         return "RIGHT(" + q + ", FINDSTRING(REVERSE(" + bs + " + " + q + "), " + bs + ", 1) - 1)";
     }
 
-    /// <summary>"yyyyMM" of a date expression, e.g. YyyyMm("@[$Project::LoadDate]").</summary>
+    /// <summary>"yyyyMM" of a date expression, e.g. YyyyMm("@[$Project::RunDate]").</summary>
     public static string YyyyMm(string d) { return "(DT_WSTR,4)YEAR(" + d + ") + RIGHT(\"0\" + (DT_WSTR,2)MONTH(" + d + "), 2)"; }
     /// <summary>"yyyy-MM-dd" of a date expression (safe to embed in SQL as a literal).</summary>
     public static string IsoDate(string d)

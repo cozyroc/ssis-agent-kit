@@ -3,7 +3,7 @@
 ```csharp
 var ua = f.UnionAll("UA", a.Out(), b.Out());                                // columns matched by name
 var mj = f.MergeJoin("MJ", left, right, "inner", 1, new[]{"Id","Amount"}, new[]{"Name"});  // sorted inputs (f.Sort or f.MarkSorted)
-var scd = f.Scd("SCD", s.Out(), dw, "dim.Customer", keys: new[]{"CustomerID"}, changing: new[]{"City"});  // + New/Changing outputs
+var scd = f.Scd("SCD", s.Out(), dw, "dw.DimProduct", keys: new[]{"ProductID"}, changing: new[]{"ListPrice"});  // + New/Changing outputs
 ```
 
 ```csharp

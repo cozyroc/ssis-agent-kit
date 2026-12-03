@@ -6,7 +6,7 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1 -Source .\Build.cs C:\work\out MyWarehouse
   Everything that is not a named parameter is passed to your program as arguments.
 .EXAMPLE
-  build.ps1 -Source .\Build.cs -Run * -Param "LoadDate=2026-10-15,ExportFolder=C:\work\out" -Dtproj .\proj C:\work\out MyWarehouse
+  build.ps1 -Source .\Build.cs -Run * -Param "RunDate=2025-03-15,OutputFolder=C:\work\out" -Dtproj .\proj C:\work\out MyWarehouse
   One call: build + validate + save, then run every package in project order (stops at the first failure), then write the .dtproj.
 .EXAMPLE
   build.ps1 -Source .\Build.cs -Target 2019 C:\work\out MyWarehouse

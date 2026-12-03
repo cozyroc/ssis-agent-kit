@@ -87,8 +87,8 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 | Path | What it is |
 |---|---|
 | `SKILL.md` | The skill's core (~10 KB): workflow, API of the common components, the rules that break builds and runs, and which `ref/` module to read for what. Agents read this first. |
-| `ref/*.md` | Skill modules an agent reads only when its task needs them: data-flow details and recipes, file sources and error rows, control flow (loops, File System, Execute Package), ADO.NET/ODBC, advanced transforms, troubleshooting. Keeps the always-read part small. |
-| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Slowly Changing Dimension, Data Conversion, Flat File source and destination). |
+| `ref/*.md` | Skill modules an agent reads only when its task needs them: data-flow details and recipes, file sources and error rows, control flow (loops, File System, Execute Package), incremental loads (Execute SQL results and parameters, conditional and failure paths), ADO.NET/ODBC, advanced transforms, troubleshooting. Keeps the always-read part small. |
+| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL (with result and parameter bindings), conditional/failure/completion precedence, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Slowly Changing Dimension, Data Conversion, Flat File source and destination). |
 | `scripts/build.ps1` | Compiles your `Build.cs` with the kit (Roslyn, x64, SSIS assemblies of `-Target`), runs it, validates every package and saves the `.ispac`; with `-Run * -Param ... -Dtproj` it also runs every package and writes the project in the same call. Compile errors on kit calls get a `HINT:` line. |
 | `scripts/run.ps1` | Runs or validates a package from an `.ispac` with the matching dtexec, setting project parameters (`/Set` syntax), and prints only errors (known-harmless warnings are marked). |
 | `scripts/inspect.py` | Readable outline of an `.ispac`/`.dtsx`: parameters, connections, variables, tasks, expressions, components, paths. |
@@ -98,12 +98,13 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 | `scripts/install.ps1` | Registers (or with `-Uninstall` removes) the skill and the MCP server for the agents it recognises and prints the settings for others; in a source checkout it builds the server first. |
 | `scripts/web-install.ps1` | The one-line installer: downloads a release, checks its SHA-256, unpacks it per version and runs `install.ps1`. |
 | `scripts/package.ps1` | Builds the release zip (skill + prebuilt server + notices), its `.sha256`, and smoke-tests the server. |
-| `examples/CustomerSales` | Two-package reference project; passes the CustomerSales acceptance test (33/33). |
-| `examples/Smoke` | Covers the remaining helpers; verified against SQL. |
-| `examples/Extras` | Union All, Merge Join, Type 1 SCD with an OLE DB Command, Foreach file loop; verified against SQL by `mcp/tests/regression.py`. |
-| `examples/Ingest` | Flat File Source in a file loop with bad rows to an error table, File System archive (copy + delete), ADO.NET and ODBC sources and destinations, For Loop + Expression Task, Execute Package with a parameter binding; verified by `mcp/tests/regression.py`. |
+| `examples/setup.sql` | Creates the demo databases the examples run on: a small retail chain (`SsisKitDemo_Src`: stores, products, 6000 sales) and an empty `SsisKitDemo_DW`. |
+| `examples/Starter` | The example to copy first: two packages with project parameters, Execute SQL with a property expression, Derived Column, Conditional Split, Row Count, Lookup with a no-match branch, Aggregate, Sort and a dated CSV export. |
+| `examples/Extras` | Sequence, `?` source parameters, Multicast, Aggregate statistics, Data Conversion, Union All, Merge Join, Type 1 SCD with an OLE DB Command, Foreach file loop. |
+| `examples/Files` | Flat File Source in a file loop with bad lines to an error table, File System move (copy + delete), ADO.NET and ODBC, For Loop + Expression Task, Execute Package with a parameter binding. |
+| `examples/Incremental` | Watermark read with an Execute SQL single-row result, `?` parameters bound to variables, staging + MERGE, advancing the watermark, conditional and failure paths. |
 | `mcp/` | The same kit as an MCP server (C#, .NET Framework 4.8, official ModelContextProtocol SDK): `ssis_guide`, `ssis_build`, `ssis_run`, `ssis_inspect`, `ssis_review`, `ssis_write_dtproj`, `ssis_doctor`, `sql_query`. See `mcp/README.md`. |
-| `benchmarks/` | Agent benchmark results, the task, and `run.ps1`, which runs a round unattended (launchers for the `claude` and `codex` CLIs). |
+| `benchmarks/` | Agent benchmark results, the tasks, their reference solutions (`benchmarks/solutions`, never shown to agents), and `run.ps1`, which runs a round unattended (launchers for the `claude` and `codex` CLIs). |
 
 ## Design choices
 

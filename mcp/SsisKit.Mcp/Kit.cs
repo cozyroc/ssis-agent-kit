@@ -59,7 +59,7 @@ keep going until every package has run successfully.
    runs your program, which validates every package and saves the `.ispac`. Success = exit 0 + a `SAVED` line.
    Compile errors come back as `Build.cs(line,col): error ...`. Read every `WARN` line - unmapped or mismatched destination columns
    appear there. `VALIDATE x: Failure (n errors)` lists the errors just above it.
-4. **Run each package for real** with `ssis_run` (ispac, package, parameters as an object, e.g. {""LoadDate"":""2026-10-15""}).
+4. **Run each package for real** with `ssis_run` (ispac, package, parameters as an object, e.g. {""RunDate"":""2025-03-15""}).
    Validation does not catch parameter-mapping, truncation or data errors. Then check the data with `sql_query` / the output files.
 5. **Review** what you built: `ssis_inspect` (tasks, expressions, components, paths) and `ssis_review` (read-only: rows dropped by
    unconnected outputs, unmapped destination columns, flat files without locale 1033, tasks starting in parallel, plus a checklist
@@ -77,7 +77,7 @@ New machine, or failures with no visible cause: `ssis_doctor`.
 Tool arguments (exact names):
 - `ssis_build(source_path, args?, run_packages?, parameters?, dtproj_folder?, target?, timeout_seconds?)`
 - `ssis_review(path, spec_path?)`, `ssis_doctor(server?)`
-- `ssis_run(ispac, package, parameters?, validate_only?, full_output?, timeout_seconds?)` - `parameters` is an object, e.g. {""LoadDate"": ""2026-10-15""}
+- `ssis_run(ispac, package, parameters?, validate_only?, full_output?, timeout_seconds?)` - `parameters` is an object, e.g. {""RunDate"": ""2025-03-15""}
 - `ssis_inspect(path, package?)`
 - `ssis_write_dtproj(ispac, folder, target?)`
 - `sql_query(database, sql, server?, max_rows?)`
@@ -119,6 +119,7 @@ Tool arguments (exact names):
                  .Replace("(`run.ps1` picks", "(`ssis_run` picks");
             // the skill's pointers to its ref/ modules: in the guide those are the "Module: ..." sections
             s = Regex.Replace(s, @"`?(<kit>/)?ref/[a-z-]+\.md`?", "the matching \"Module\" section");
+            s = Regex.Replace(s, @"`<kit>/examples/(\w+)/Build\.cs`", "the `$1` example (ssis_guide section \"$1\")");
             return s;
         }
 

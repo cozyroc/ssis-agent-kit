@@ -48,4 +48,4 @@ Give the server a generous tool timeout (600 s or more): `ssis_build` with `run_
 Clients keep the server running while their sessions live, which locks the exe: stop `ssis-agent-kit-mcp` processes before rebuilding
 (`Get-Process ssis-agent-kit-mcp | Stop-Process`), or register a copied build instead of the `bin` folder.
 
-`--hide-example <Name>` (repeatable) hides an embedded example; benchmarks use it to hide the CustomerSales answer key.
+`--hide-example <Name>` (repeatable) hides an embedded example; kept for testing; the shipped examples are not benchmark answers.

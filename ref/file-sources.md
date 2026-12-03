@@ -1,11 +1,11 @@
 ## Module: reading flat files, bad rows to an error table
 
 ```csharp
-var ff = lf.FlatFileSource("FFS", "Orders File", @"C:\in\sample.csv", new[]{"Id:i4", "NameRaw:str(50)", "Amount:numeric(18,2)"},
+var ff = lf.FlatFileSource("FFS", "Count File", @"C:\in\sample.csv", new[]{"Code:str(8)", "CityRaw:str(40)", "Counted:i4"},
                            pathExpression: "@[User::File]");               // CSV (header, '"' qualifier, 1252, CRLF) from the loop's file
 var bad = lf.RedirectErrors(ff);                                            // bad lines -> bad (ErrorCode, ErrorColumn, RawRecord); good -> ff.Out()
-var d = lf.Derived("DER", ff.Out(), new Col("Name", "wstr(50)", "(DT_WSTR,50)NameRaw"));   // nvarchar destination: convert from str
-lf.OleDbDest("DST Errors", bad, dw, "[dbo].[OrderErrors]");
+var d = lf.Derived("DER", ff.Out(), new Col("City", "wstr(40)", "(DT_WSTR,40)CityRaw"));   // nvarchar destination: convert from str
+lf.OleDbDest("DST Errors", bad, dw, "[etl].[CountError]");
 ```
 
 ```csharp
@@ -18,8 +18,8 @@ IDTSOutput100 RedirectErrors(Comp c)          // on a Flat File Source: ErrorCod
 ```
 
 - List every column of the file in order; `str` for a 1252 file (`wstr` needs `codePage: 1200`, a UTF-16 file - the kit stops you
-  otherwise). Column names are yours (the header row is skipped, not matched): for an `nvarchar` destination read `"NameRaw:str(60)"`
-  and derive `new Col("Name", "wstr(60)", "(DT_WSTR,60)NameRaw")`, so the destination maps `Name` by name.
+  otherwise). Column names are yours (the header row is skipped, not matched): for an `nvarchar` destination read `"CityRaw:str(40)"`
+  and derive `new Col("City", "wstr(40)", "(DT_WSTR,40)CityRaw")`, so the destination maps `City` by name.
 - Values that do not convert (e.g. `abc` in a numeric column) fail the package unless you call `f.RedirectErrors(src)` and send the
   returned output to a table (`ErrorCode int, ErrorColumn int, RawRecord varchar(max)` - the parsed columns are not in it).
 - Empty fields become NULL (`emptyAsNull`). **Unix (LF) files need `rowDelimiter: "\n"`**: with the default CRLF such a file loads

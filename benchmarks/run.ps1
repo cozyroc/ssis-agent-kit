@@ -7,8 +7,9 @@
   powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks\run.ps1 -Round r12 -Bench C:\bench `
     -Arms skill,mcp -Models codex:gpt-6.2-astra:low,claude:claude-sonnet-5-5:low
 .NOTES
-  -TaskName: CustomerSales (task\, rounds 1-12) or Ingest (task-ingest\: flat files, error rows, File System, ADO.NET, ODBC,
-  For Loop, Expression Task, Execute Package). The example that solves the task is the answer key, hidden from agents.
+  -TaskName: CustomerSales (task\, rounds 1-12), Ingest (task-ingest\: flat files, error rows, File System, ADO.NET, ODBC,
+  For Loop, Expression Task, Execute Package) or Delta (task-delta\: watermark incremental load, Execute SQL result set,
+  MERGE, expression and failure precedence constraints; no example solves it). The example that solves the task is the answer key, hidden from agents.
   Arms: skill (prompt points to a kit snapshot without the answer key), mcp (the kit's MCP server only, answer key
   hidden), none (no kit, MCP off). Installed skill links are moved aside for every arm (they point at the full repo).
   Claude runs get only the MCP servers their arm allows (--strict-mcp-config); Codex runs get per-run -c overrides.
@@ -24,7 +25,7 @@ param(
   [int]$TimeLimit = 180,                                # seconds; a run still going is stopped and counted as a dead end
   [string]$Server = 'localhost',
   [ValidateSet('all', 'setup', 'run', 'verify')][string]$Step = 'all',
-  [ValidateSet('CustomerSales', 'Ingest')][string]$TaskName = 'CustomerSales'
+  [ValidateSet('CustomerSales', 'Ingest', 'Delta')][string]$TaskName = 'CustomerSales'
 )
 $ErrorActionPreference = 'Stop'
 # powershell -File passes 'a,b' as one string: split comma lists
@@ -38,9 +39,8 @@ $mcpExe = Join-Path $repo 'mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.
 New-Item -ItemType Directory -Force $Bench | Out-Null
 $Bench = (Resolve-Path $Bench).Path
 $task = Join-Path $Bench "task-$Round"
-$taskSrc = Join-Path $repo $(if ($TaskName -eq 'Ingest') { 'benchmarks\task-ingest' } else { 'benchmarks\task' })
-$reqName = if ($TaskName -eq 'Ingest') { 'REQUIREMENTS.md' } else { 'REQUIREMENTS-r2.md' }
-$answerKey = if ($TaskName -eq 'Ingest') { 'Ingest' } else { 'CustomerSales' }
+$taskSrc = Join-Path $repo $(switch ($TaskName) { 'Ingest' { 'benchmarks\task-ingest' } 'Delta' { 'benchmarks\task-delta' } default { 'benchmarks\task' } })
+$reqName = if ($TaskName -eq 'CustomerSales') { 'REQUIREMENTS-r2.md' } else { 'REQUIREMENTS.md' }
 $kitSnap = Join-Path $Bench "kit-$Round"
 
 function Sql([string]$db, [string]$query) {
@@ -75,12 +75,8 @@ if ($Step -in 'all', 'setup') {
     New-Item -ItemType Directory $kitSnap | Out-Null
     foreach ($x in 'SKILL.md', 'README.md', 'lib', 'scripts', 'ref') { if (Test-Path (Join-Path $repo $x)) { Copy-Item (Join-Path $repo $x) $kitSnap -Recurse } }
     New-Item -ItemType Directory (Join-Path $kitSnap 'examples') | Out-Null
-    Get-ChildItem (Join-Path $repo 'examples') -Directory | Where-Object Name -ne $answerKey | ForEach-Object { Copy-Item $_.FullName (Join-Path $kitSnap 'examples') -Recurse }
-    $sk = Join-Path $kitSnap 'SKILL.md'
-    $skt = Get-Content $sk -Raw
-    if ($TaskName -eq 'Ingest') { $skt = $skt -replace '(?m)^ *`<kit>/examples/Ingest/Build\.cs`[^\n]*\n[^\n]*\n', '' }
-    else { $skt = $skt -replace 'Copy `<kit>/examples/CustomerSales/Build.cs`', 'Start from `<kit>/examples/Smoke/Build.cs`' }
-    $skt | Set-Content $sk -Encoding utf8 -NoNewline
+    # the examples work on their own demo data; benchmark solutions live in benchmarks/solutions and are never copied
+    Get-ChildItem (Join-Path $repo 'examples') | ForEach-Object { Copy-Item $_.FullName (Join-Path $kitSnap 'examples') -Recurse }
   }
   # source database (shared, read only) once; one empty warehouse per run
   $setup = Get-Content (Join-Path $repo 'benchmarks\task\setup.sql') -Raw
@@ -89,9 +85,9 @@ if ($Step -in 'all', 'setup') {
   $cn.Open(); try { $c = $cn.CreateCommand(); $c.CommandText = "SELECT state_desc FROM sys.databases WHERE name = N'SsisCmp_Source'"; $state = $c.ExecuteScalar() } finally { $cn.Close() }
   if ($null -eq $state) { Write-Host 'creating SsisCmp_Source'; Sql 'master' $setup.Substring(0, $cut) }
   elseif ($state -ne 'ONLINE') { throw "SsisCmp_Source exists but is $state - bring it online (ALTER DATABASE SsisCmp_Source SET ONLINE); setup will not recreate it" }
-  $wh = if ($TaskName -eq 'Ingest') { Get-Content (Join-Path $taskSrc 'setup.sql') -Raw } else { $setup.Substring($cut) }
+  $wh = if ($TaskName -ne 'CustomerSales') { Get-Content (Join-Path $taskSrc 'setup.sql') -Raw } else { $setup.Substring($cut) }
   foreach ($r in $runs) {
-    $one = if ($TaskName -eq 'Ingest') { $wh.Replace('SsisCmp_WH_Ingest', $r.Db) }
+    $one = if ($TaskName -eq 'Ingest') { $wh.Replace('SsisCmp_WH_Ingest', $r.Db) } elseif ($TaskName -eq 'Delta') { $wh.Replace('SsisCmp_WH_Delta', $r.Db) }
            else { [regex]::Replace($wh, "\(N'SsisCmp_WH_Toolkit'\), \(N'SsisCmp_WH_Plain'\)", "(N'$($r.Db)')") }
     Sql 'master' $one
     $dir = Join-Path $Bench $r.Tag
@@ -110,7 +106,7 @@ function Prompt($r) {
     'none'  { 'Method: no third-party SSIS toolkit, template or generator. Choose any approach you like with what is installed on this machine (for example hand-written .dtsx XML, or the SSIS managed object model, Microsoft.SqlServer.ManagedDTS v17 in the GAC, from PowerShell or C#).' }
   }
   $read = if ($r.Arm -eq 'skill') { "$task and $kitSnap" } else { $task }
-  $folderLine = if ($TaskName -eq 'Ingest') { "- Acceptance work folder: $dir\accept" } else { "- Export folder: $dir\out" }
+  $folderLine = switch ($TaskName) { 'Ingest' { "- Acceptance work folder: $dir\accept" } 'Delta' { '' } default { "- Export folder: $dir\out" } }
 @"
 Build a working SSIS project that meets the requirements in $task\$reqName. Read that file first.
 
@@ -150,7 +146,7 @@ if ($Step -in 'all', 'run') {
     foreach ($arm in $Arms) {
       # MCP servers this arm may see (Claude: only these; Codex: ssis-agent-kit switched per run)
       $mcpCfg = Join-Path $Bench "$Round-$arm-mcp.json"
-      $servers = if ($arm -eq 'mcp') { @{ 'ssis-agent-kit' = @{ type = 'stdio'; command = $mcpExe; args = @('--hide-example', $answerKey) } } } else { @{} }
+      $servers = if ($arm -eq 'mcp') { @{ 'ssis-agent-kit' = @{ type = 'stdio'; command = $mcpExe; args = @() } } } else { @{} }
       @{ mcpServers = $servers } | ConvertTo-Json -Depth 5 | Set-Content $mcpCfg -Encoding utf8
       $procs = @()
       foreach ($r in $runs | Where-Object Arm -eq $arm) {
@@ -165,7 +161,7 @@ if ($Step -in 'all', 'run') {
         } elseif ($r.Provider -eq 'codex') {
           $argv = @('exec', '-m', $r.Model, '-c', "model_reasoning_effort='$($r.Effort)'", '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check', '-C', $dir,
                     '-o', (Join-Path $Bench "$($r.Tag).last.txt"))
-          if ($arm -eq 'mcp') { $argv += @('-c', "mcp_servers.ssis-agent-kit.args=['--hide-example','$answerKey']", '-c', 'mcp_servers.ssis-agent-kit.enabled=true') }
+          if ($arm -eq 'mcp') { $argv += @('-c', 'mcp_servers.ssis-agent-kit.args=[]', '-c', 'mcp_servers.ssis-agent-kit.enabled=true') }
           else { $argv += @('-c', 'mcp_servers.ssis-agent-kit.enabled=false') }
           $argv += '-'   # prompt from stdin
           $p = Start-Process -FilePath (Get-Command codex.cmd).Source -ArgumentList (Q $argv) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
@@ -205,9 +201,10 @@ if ($Step -in 'all', 'verify') {
   if (Test-Path $sf) { (Get-Content $sf -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $status[$_.Name] = $_.Value } }
   $rows = foreach ($r in $runs) {
     $dir = Join-Path $Bench $r.Tag
-    $ispac = Get-ChildItem $dir -Recurse -Filter *.ispac -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(obj|bin|verify-out)\\' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $all = Get-ChildItem $dir -Recurse -Filter *.ispac -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(obj|verify-out)\\' } | Sort-Object LastWriteTime -Descending
+    $ispac = @($all | Where-Object { $_.FullName -notmatch '\\bin\\' }) + @($all) | Select-Object -First 1   # bin\ only when there is nothing else
     $dtproj = Get-ChildItem $dir -Recurse -Filter *.dtproj -ErrorAction SilentlyContinue | Select-Object -First 1
-    $acc = if ($ispac -and $dtproj) { (& python -I -X utf8 (Join-Path $task 'acceptance.py') --ispac $ispac.FullName --dtproj $dtproj.FullName --warehouse $r.Db $(if ($TaskName -eq 'Ingest') { '--work-folder' } else { '--export-folder' }) (Join-Path $dir 'verify-out') 2>&1 | Select-Object -Last 1) } else { 'no .ispac/.dtproj' }
+    $acc = if ($ispac -and $dtproj) { (& python -I -X utf8 (Join-Path $task 'acceptance.py') --ispac $ispac.FullName --dtproj $dtproj.FullName --warehouse $r.Db $(if ($TaskName -ne 'CustomerSales') { '--work-folder' } else { '--export-folder' }) (Join-Path $dir 'verify-out') 2>&1 | Select-Object -Last 1) } else { 'no .ispac/.dtproj' }
     $st = $status[$r.Tag]
     [pscustomobject]@{ round = $Round; arm = $r.Arm; provider = $r.Provider; model = $r.Model; effort = $r.Effort; tag = $r.Tag
                        status = $(if ($st) { $st.status } else { '?' }); seconds = $(if ($st) { $st.seconds } else { '' }); acceptance = "$acc".Trim() }

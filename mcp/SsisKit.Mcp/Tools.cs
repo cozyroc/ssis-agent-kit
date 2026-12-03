@@ -92,7 +92,7 @@ namespace SsisKit.Mcp
             [Description("Absolute path of your Build.cs")] string source_path,
             [Description("Command-line arguments passed to your program's Main")] string[] args = null,
             [Description("After a successful build, run these packages in order (names with or without .dtsx); [\"*\"] = every package in project order")] string[] run_packages = null,
-            [Description("Project parameter values for those runs, e.g. {\"LoadDate\": \"2026-10-15\", \"ExportFolder\": \"C:\\\\out\"}")] Dictionary<string, string> parameters = null,
+            [Description("Project parameter values for those runs, e.g. {\"RunDate\": \"2025-03-15\", \"OutputFolder\": \"C:\\\\out\"}")] Dictionary<string, string> parameters = null,
             [Description("After a successful build, also write the Visual Studio project into this folder")] string dtproj_folder = null,
             [Description("SQL Server version to build for: 2025 (default), 2022, 2019, 2017 or 2016 - needs that SSIS version installed (ssis_doctor)")] string target = "2025",
             [Description("Kill the generator (and its child processes) after this many seconds")] int timeout_seconds = 300)
@@ -146,7 +146,7 @@ namespace SsisKit.Mcp
         public static CallToolResult Run(
             [Description("Absolute path of the .ispac")] string ispac,
             [Description("Package name, with or without .dtsx")] string package,
-            [Description("Project parameter values by name, e.g. {\"LoadDate\": \"2026-10-15\", \"ExportFolder\": \"C:\\\\out\"}")] Dictionary<string, string> parameters = null,
+            [Description("Project parameter values by name, e.g. {\"RunDate\": \"2025-03-15\", \"OutputFolder\": \"C:\\\\out\"}")] Dictionary<string, string> parameters = null,
             [Description("Only validate, do not execute")] bool validate_only = false,
             [Description("Return dtexec's full output instead of the condensed error lines")] bool full_output = false,
             int timeout_seconds = 600)
@@ -193,19 +193,28 @@ namespace SsisKit.Mcp
             var sb = new StringBuilder();
             string cur = null, code = "", src = "";
             int details = 0;
+            string desc = null;
+            void Emit()
+            {
+                if (cur != null && desc != null)
+                {
+                    Harmless.TryGetValue(code, out var note);   // warnings seen in almost every run that need no action
+                    sb.AppendLine(cur + " [" + src + "] " + code + " " + desc.Trim() + note); details++;
+                }
+                cur = null; desc = null;
+            }
             foreach (var line in r.Output.Split('\n').Select(l => l.TrimEnd('\r')))
             {
                 Match m;
-                if ((m = Regex.Match(line, "^(Error|Warning): ")).Success) cur = m.Groups[1].Value.ToUpperInvariant();
-                else if (cur != null && (m = Regex.Match(line, @"^\s+Code: (0x[0-9A-F]+)")).Success) code = m.Groups[1].Value;
-                else if (cur != null && (m = Regex.Match(line, @"^\s+Source: (.*)$")).Success) src = m.Groups[1].Value.Trim();
-                else if (cur != null && (m = Regex.Match(line, @"^\s+Description: (.*)$")).Success)
-                {
-                    Harmless.TryGetValue(code, out var note);   // warnings seen in almost every run that need no action
-                    sb.AppendLine(cur + " [" + src + "] " + code + " " + m.Groups[1].Value.Trim() + note); cur = null; details++;
-                }
-                else if ((m = Regex.Match(line, "^DTExec: (.*)$")).Success) sb.AppendLine(m.Groups[1].Value);
+                if ((m = Regex.Match(line, "^(Error|Warning): ")).Success) { Emit(); cur = m.Groups[1].Value.ToUpperInvariant(); }
+                else if (Regex.IsMatch(line, "^End (Error|Warning)")) Emit();
+                else if (cur != null && desc == null && (m = Regex.Match(line, @"^\s+Code: (0x[0-9A-F]+)")).Success) code = m.Groups[1].Value;
+                else if (cur != null && desc == null && (m = Regex.Match(line, @"^\s+Source: (.*)$")).Success) src = m.Groups[1].Value.Trim();
+                else if (cur != null && (m = Regex.Match(line, @"^\s+Description: (.*)$")).Success) desc = m.Groups[1].Value.Trim();
+                else if (cur != null && desc != null && line.Trim().Length > 0) desc += " " + line.Trim();   // multi-line SQL errors stay whole
+                else if ((m = Regex.Match(line, "^DTExec: (.*)$")).Success) { Emit(); sb.AppendLine(m.Groups[1].Value); }
             }
+            Emit();
             // a failure without error lines (e.g. a command-line error): the explanation is only in the raw output
             if (failed && details == 0) sb.AppendLine("--- dtexec output ---").Append(Builder.Trim(r.Output, 8000));
             return Builder.Trim(sb.ToString(), 20000) + tail;

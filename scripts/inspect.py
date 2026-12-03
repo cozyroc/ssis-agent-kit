@@ -32,7 +32,13 @@ def package(name, xml):
         for pe in ex.findall(D + "PropertyExpression"): print(f"    EXPR {a(pe,'Name')} = {pe.text}")
         sql = ex.find("./" + D + "ObjectData/{www.microsoft.com/sqlserver/dts/tasks/sqltask}SqlTaskData")
         if sql is not None:
-            print("    SQL " + re.sub(r"\s+", " ", sql.get("{www.microsoft.com/sqlserver/dts/tasks/sqltask}SqlStatementSource", ""))[:160])
+            Q = "{www.microsoft.com/sqlserver/dts/tasks/sqltask}"
+            print("    SQL " + re.sub(r"\s+", " ", sql.get(Q + "SqlStatementSource", ""))[:160])
+            if sql.get(Q + "ResultType", "ResultSetType_None") != "ResultSetType_None":
+                print("    RESULT " + sql.get(Q + "ResultType").replace("ResultSetType_", "") + ": " +
+                      ", ".join(f"{b.get(Q + 'ResultName')} -> {b.get(Q + 'DtsVariableName')}" for b in sql.findall(Q + "ResultBinding")))
+            for b in sql.findall(Q + "ParameterBinding"):
+                print(f"    PARAM ? #{b.get(Q + 'ParameterName')} <- {b.get(Q + 'DtsVariableName')} ({b.get(Q + 'ParameterDirection', 'Input')}, type {b.get(Q + 'DataType')})")
         pipe = ex.find("./" + D + "ObjectData/pipeline")
         if pipe is None: continue
         for c in pipe.iter("component"):
@@ -61,7 +67,10 @@ def package(name, xml):
             s = p.get("startId").split("\\")[-1]; e = p.get("endId").split("\\")[-1]
             print(f"    PATH {s.replace('.Outputs[', ' -> [')}  =>  {e.split('.Inputs')[0]}")
     for pc in root.iter(D + "PrecedenceConstraint"):
-        print(f"  FLOW {a(pc,'From')} -> {a(pc,'To')}" + (f"  WHEN {a(pc,'Expression')}" if a(pc, "Expression") else ""))
+        on = {"1": "ON FAILURE", "2": "ON COMPLETION"}.get(a(pc, "Value"), "")   # no Value = success
+        ev = a(pc, "EvalOp")   # 1 expression only, 2 expression OR constraint, 3 expression AND constraint
+        when = f"WHEN {a(pc,'Expression')}" + {"1": " (expression only)", "2": " (or the outcome)"}.get(ev, "") if a(pc, "Expression") else ""
+        print(f"  FLOW {a(pc,'From')} -> {a(pc,'To')}  " + "  ".join(x for x in (on, when, "" if a(pc, "LogicalAnd") != "False" else "(any of)") if x))
 
 path = sys.argv[1]; only = sys.argv[2] if len(sys.argv) > 2 else None
 if path.lower().endswith(".dtsx"):

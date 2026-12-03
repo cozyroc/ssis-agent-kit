@@ -7,13 +7,13 @@
   No `-Csc` needed; parallel builds in different folders are safe.
 - dtexec: `C:\Program Files\Microsoft SQL Server\<NNN>\DTS\Binn\DTExec.exe`, 64-bit; NNN = 170 for SQL Server 2025, 160 for 2022,
   150 for 2019, 140 for 2017, 130 for 2016 (`run.ps1` picks the one matching the `.ispac`). Exit codes: 0 ok, 1 failure, 4 package not found, 5 load failed, 6 bad command line.
-  `dtexec /Par` works **only with /ISServer**. For a file `.ispac` use `/Set "\Package.Variables[$Project::LoadDate];2026-10-15"` exactly
+  `dtexec /Par` works **only with /ISServer**. For a file `.ispac` use `/Set "\Package.Variables[$Project::RunDate];2025-03-15"` exactly
   (`.Value` or `.Properties[Value]` fail). `run.ps1 -Param` does this for you.
 - In Git Bash, prefix dtexec calls with `MSYS_NO_PATHCONV=1` or `/Project` is rewritten to a path. Prefer running the PowerShell scripts.
-- **sqlcmd can print non-ASCII text in the wrong code page, even with `-f 65001`**, on some calls only (`José` comes out garbled).
-  Before blaming the package, check the stored characters: `SELECT UNICODE(SUBSTRING(Name, 4, 1))` (233 = é) or
+- **sqlcmd can print non-ASCII text in the wrong code page, even with `-f 65001`**, on some calls only (`Malmö` comes out garbled).
+  Before blaming the package, check the stored characters: `SELECT UNICODE(SUBSTRING(City, 5, 1))` (246 = ö) or
   `CONVERT(varchar(max), CAST(Name AS varbinary(max)), 2)`.
-- Object names may not contain `. \ / : [ ] " * ? < > |` (`stg.Customer` is invalid as a task name); the kit replaces them with spaces.
+- Object names may not contain `. \ / : [ ] " * ? < > |` (`dw.Product` is invalid as a task name); the kit replaces them with spaces.
 
 **Older SQL Server**: `build.ps1 -Target 2019` (or 2016/2017/2022) builds with that version's SSIS assemblies (they must be installed -
 `doctor.ps1` lists them); `run.ps1` then picks the matching dtexec and `-Dtproj` writes the matching `TargetServerVersion`.

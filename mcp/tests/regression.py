@@ -3,7 +3,7 @@
 
 Usage: python -I -X utf8 mcp/tests/regression.py [warehouse_db]
 Needs: a Release build of the server, SSIS 17 + dtexec, and a localhost SQL Server with SsisCmp_Source and a warehouse
-database from benchmarks/task/setup.sql (default SsisCmp_WH_Kit). Writes only to a temp folder. Prints ALL OK.
+database from benchmarks/task/setup.sql (default SsisCmp_WH_Kit), plus the demo data of examples/setup.sql. Writes only to a temp folder. Prints ALL OK.
 """
 import json, os, re, shutil, subprocess, sys, tempfile, threading, time, zipfile
 
@@ -109,9 +109,9 @@ check("traversal refused", e and "outside" in t and not os.path.exists(os.path.j
 r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "scripts", "dtproj.py"), evil, os.path.join(W, "space", "evilpy")], capture_output=True, text=True)
 check("dtproj.py traversal refused", r.returncode != 0 and "outside" in (r.stdout + r.stderr) and not os.path.exists(os.path.join(W, "space", "escaped.dtsx")), r.stdout + r.stderr)
 
-# 8 dtexec value containing ';' (ExportFolder is a project parameter of the CustomerSales example)
+# 8 dtexec value containing ';' (ExportFolder is a project parameter of the CustomerSales benchmark solution)
 cs = os.path.join(W, "cs"); os.makedirs(cs)
-shutil.copy(os.path.join(KIT, "examples", "CustomerSales", "Build.cs"), cs)
+shutil.copy(os.path.join(KIT, "benchmarks", "solutions", "CustomerSales", "Build.cs"), cs)
 t, e = call("ssis_build", source_path=os.path.join(cs, "Build.cs"), args=[os.path.join(cs, "out"), WH])
 check("CustomerSales build", "SAVED" in t and not e, t)
 csi = os.path.join(cs, "out", "CustomerSales.ispac")
@@ -135,42 +135,76 @@ check("one call stops at the first failed run", e and "(stopped" in t and "Stg_C
 t, e = call("ssis_build", source_path=write("hint", 'static class B { static int Main() { var proj = new SsisProject("X"); proj.Var("N", 0); return 0; } }'))
 check("compile hint names the right receiver", e and "HINT: Var is called on Package" in t, t)
 
-ex = os.path.join(W, "extras"); os.makedirs(os.path.join(ex, "import"))
-for n in ("one.txt", "two.txt", "it's three.txt", "skip.csv"): open(os.path.join(ex, "import", n), "w").write("x")
-shutil.copy(os.path.join(KIT, "examples", "Extras", "Build.cs"), ex)
 def sql_scalar(q):
     t, _ = call("sql_query", database=WH, sql=q)
     return t.splitlines()[1] if len(t.splitlines()) > 1 else t
-t, e = call("sql_query", database=WH, sql="SELECT 1")   # sql_query rolls back, so clear the dimension through a package run below instead
-t, e = call("ssis_build", source_path=os.path.join(ex, "Build.cs"), args=[os.path.join(ex, "out"), WH], run_packages=["*"],
-            parameters={"ImportFolder": os.path.join(ex, "import")})
-check("Extras build + run (Union All, Merge Join, SCD, OLE DB Command, Foreach)", not e and "GUARD OK" in t and "RESULT SUCCESS" in t, t)
-counts = sql_scalar("SELECT CAST((SELECT COUNT(*) FROM dbo.KitUnion) AS varchar) + ',' + CAST((SELECT COUNT(*) FROM dbo.KitJoin j JOIN SsisCmp_Source.Person.Person p "
-                    "ON p.BusinessEntityID = j.PersonID AND p.LastName = j.LastName) AS varchar) + ',' + CAST((SELECT COUNT(*) FROM dbo.KitDimTerritory) AS varchar) + ',' + "
-                    "CAST((SELECT COUNT(*) FROM dbo.KitFiles) AS varchar) AS c")
-check(f"Extras data: union 300, join 300 correct, dimension 300, 3 files ({counts})", counts.strip() == "300,300,300,3", counts)
+# the examples run on the demo shop data (examples/setup.sql: SsisKitDemo_Src); their own tables go into the warehouse WH
+def sqlcmd(q):
+    return subprocess.run(["sqlcmd", "-S", "localhost", "-E", "-b", "-d", WH, "-Q", q], capture_output=True, text=True)
 
-t, e = call("ssis_review", path=os.path.join(ex, "out", "KitExtras.ispac"))
+st = os.path.join(W, "starter"); os.makedirs(st); shutil.copy(os.path.join(KIT, "examples", "Starter", "Build.cs"), st)
+sqlcmd("IF OBJECT_ID('etl.JobLog') IS NOT NULL DELETE etl.JobLog")
+t, e = call("ssis_build", source_path=os.path.join(st, "Build.cs"), args=[os.path.join(st, "out"), WH], run_packages=["*"],
+            parameters={"RunDate": "2025-03-15", "OutputFolder": os.path.join(st, "files")})
+check("Starter build + run both packages", not e and t.count("RESULT SUCCESS") == 2, t)
+log = sql_scalar("SELECT STRING_AGG(CONCAT(Job, ':', RowsOut, '/', RowsSkipped), ' ') WITHIN GROUP (ORDER BY JobLogID) AS c FROM etl.JobLog")
+csv = os.path.join(st, "files", "RegionSales_202503.csv")
+lines = open(csv, encoding="utf-8").read().splitlines() if os.path.exists(csv) else []
+check(f"Starter data: 112 products loaded, 8 skipped; 14 region x category rows, header ({log}; {lines[:2]})",
+      log.strip() == "Load_Products:112/8 Export_RegionSales:14/68" and len(lines) == 15 and lines[0] == "Region,Category,Sales,Revenue,AvgSale", log)
+
+ex = os.path.join(W, "extras"); os.makedirs(os.path.join(ex, "inbox"))
+for n in ("one.txt", "two.txt", "it's three.txt", "skip.csv"): open(os.path.join(ex, "inbox", n), "w").write("x")
+shutil.copy(os.path.join(KIT, "examples", "Extras", "Build.cs"), ex)
+t, e = call("ssis_build", source_path=os.path.join(ex, "Build.cs"), args=[os.path.join(ex, "out"), WH], run_packages=["*"],
+            parameters={"RunDate": "2025-04-20", "InboxFolder": os.path.join(ex, "inbox")})
+check("Extras build + run (Sequence, ? parameters, Multicast, Aggregate, Union All, Merge Join, SCD, OLE DB Command, Foreach)",
+      not e and "GUARD OK" in t and "RESULT SUCCESS" in t, t)
+counts = sql_scalar("SELECT CONCAT((SELECT CONCAT(Sales, '/', Products, '/', MinAmount, '/', MaxAmount) FROM ex.SaleStats), ',', (SELECT COUNT(*) FROM ex.BigSale), ',', "
+                    "(SELECT COUNT(*) FROM ex.StoreUnion), ',', (SELECT COUNT(*) FROM ex.SaleProduct j JOIN SsisKitDemo_Src.shop.Product p ON p.ProductID = j.ProductID "
+                    "AND p.Category = j.Category), ',', (SELECT COUNT(*) FROM ex.DimProduct), ',', (SELECT COUNT(*) FROM ex.InboxFile)) AS c")
+check(f"Extras data: April 990 sales, 66 big, union 20, join 6000 correct, dimension 120, 3 files ({counts})",
+      counts.strip() == "990/120/7.50/1000.00,66,20,6000,120,3", counts)
+t, e = call("ssis_review", path=os.path.join(ex, "out", "ShopExtras.ispac"))
 check("review of Extras: no warnings", not e and "REVIEW: 0 warning(s)" in t, t)
 
-ing = os.path.join(W, "ingest"); imp = os.path.join(ing, "import"); arc = os.path.join(ing, "archive"); os.makedirs(imp)
-open(os.path.join(imp, "good.csv"), "w").write('Id,Name,Amount,OrderDate\n1,Alpha,10.50,2026-11-01\n2,"Smith, John",20.25,2026-11-02\n3,Gamma,30.00,2026-11-03\n')
-open(os.path.join(imp, "mixed.csv"), "w").write('Id,Name,Amount,OrderDate\n4,Delta,40.00,2026-11-04\n5,Epsilon,abc,2026-11-05\n6,Zeta,60.60,2026-11-06\n')
-open(os.path.join(imp, "skip.txt"), "w").write("x")
-shutil.copy(os.path.join(KIT, "examples", "Ingest", "Build.cs"), ing)
-t, e = call("ssis_build", source_path=os.path.join(ing, "Build.cs"), args=[os.path.join(ing, "out"), WH], run_packages=["Master"],
-            parameters={"ImportFolder": imp, "ArchiveFolder": arc})
-check("Ingest build + run (Flat File, error redirect, File System, ADO.NET, ODBC, For Loop, Expression, Execute Package)",
-      not e and "RESULT SUCCESS" in t, t)
-counts = sql_scalar("SELECT CONCAT((SELECT COUNT(*) FROM dbo.KitFlat), ',', (SELECT COUNT(*) FROM dbo.KitFlatErrors), ',', (SELECT COUNT(*) FROM dbo.KitAdo), ',', "
-                    "(SELECT COUNT(*) FROM dbo.KitOdbc), ',', (SELECT STRING_AGG(CONCAT(Kind, Batch), ' ') WITHIN GROUP (ORDER BY Kind, Batch) FROM dbo.KitRuns), ',', "
-                    "(SELECT Name FROM dbo.KitFlat WHERE Id = 2), '|', (SELECT RawRecord FROM dbo.KitFlatErrors), '|', "
-                    "(SELECT STRING_AGG(CONCAT(Id, SourceFile), ' ') WITHIN GROUP (ORDER BY Id) FROM dbo.KitFlat)) AS c")
-files = sorted(os.listdir(imp)) + ["|"] + (sorted(os.listdir(arc)) if os.path.isdir(arc) else [])
-check(f"Ingest data: 5 rows, 1 error row with its line, ADO.NET 300, ODBC 300, child 0-2 + total 3, quoted comma, SourceFile ({counts}; {files})",
-      counts.strip().replace("\\r\\n", "") == "5,1,300,300,child0 child1 child2 total3,Smith, John|5,Epsilon,abc,2026-11-05|1good.csv 2good.csv 3good.csv 4mixed.csv 6mixed.csv" and files == ["skip.txt", "|", "good.csv", "mixed.csv"], counts)
-t, e = call("ssis_review", path=os.path.join(ing, "out", "KitIngest.ispac"))
-check("review of Ingest: no warnings", not e and "REVIEW: 0 warning(s)" in t, t)
+fi = os.path.join(W, "files"); inbox = os.path.join(fi, "inbox"); done = os.path.join(fi, "done"); os.makedirs(inbox)
+open(os.path.join(inbox, "north.csv"), "w").write('StoreCode,Sku,Counted,CountedOn\nST001,SKU-00037,12,2025-05-02\nST002,"SKU-00074",7,2025-05-02\n')
+open(os.path.join(inbox, "south.csv"), "w").write('StoreCode,Sku,Counted,CountedOn\nST003,SKU-00111,4,2025-05-03\nST004,SKU-00148,many,2025-05-03\nST005,SKU-00185,9,2025-05-03\n')
+open(os.path.join(inbox, "notes.txt"), "w").write("x")
+shutil.copy(os.path.join(KIT, "examples", "Files", "Build.cs"), fi)
+t, e = call("ssis_build", source_path=os.path.join(fi, "Build.cs"), args=[os.path.join(fi, "out"), WH], run_packages=["Import_Counts"],
+            parameters={"InboxFolder": inbox, "DoneFolder": done})
+check("Files build + run (Flat File, error redirect, File System, ADO.NET, ODBC, For Loop, Expression, Execute Package)", not e and "RESULT SUCCESS" in t, t)
+counts = sql_scalar("SELECT CONCAT((SELECT COUNT(*) FROM ex.StockCount), ',', (SELECT COUNT(*) FROM ex.StockCountError), ',', (SELECT COUNT(*) FROM ex.StoreAdo), ',', "
+                    "(SELECT COUNT(*) FROM ex.StoreOdbc), ',', (SELECT STRING_AGG(CONCAT(Kind, Wave), ' ') WITHIN GROUP (ORDER BY Kind, Wave) FROM ex.Wave), ',', "
+                    "(SELECT Sku FROM ex.StockCount WHERE StoreCode = 'ST002'), '|', (SELECT BadLine FROM ex.StockCountError), '|', "
+                    "(SELECT STRING_AGG(CONCAT(StoreCode, SourceFile), ' ') WITHIN GROUP (ORDER BY StoreCode) FROM ex.StockCount)) AS c")
+files = sorted(os.listdir(inbox)) + ["|"] + (sorted(os.listdir(done)) if os.path.isdir(done) else [])
+check(f"Files data: 4 rows, 1 bad line, ADO.NET 20, ODBC 20, child 1-3 + total 6, quoted value, SourceFile ({counts}; {files})",
+      counts.strip().replace("\\r\\n", "") == "4,1,20,20,child1 child2 child3 total6,SKU-00074|ST004,SKU-00148,many,2025-05-03|ST001north.csv ST002north.csv ST003south.csv ST005south.csv"
+      and files == ["notes.txt", "|", "north.csv", "south.csv"], counts)
+t, e = call("ssis_review", path=os.path.join(fi, "out", "StockCounts.ispac"))
+check("review of Files: no warnings", not e and "REVIEW: 0 warning(s)" in t, t)
+
+inc = os.path.join(W, "incremental"); os.makedirs(inc); shutil.copy(os.path.join(KIT, "examples", "Incremental", "Build.cs"), inc)
+sqlcmd("DROP TABLE IF EXISTS ex.FactSale, ex.StoreDay, ex.StoreDayStage, etl.LoadState, etl.LoadRun")
+t, e = call("ssis_build", source_path=os.path.join(inc, "Build.cs"), args=[os.path.join(inc, "out"), WH], run_packages=["*"], parameters={"UpTo": "2025-03-31 12:00:00"})
+check("Incremental build + first load", not e and "RESULT SUCCESS" in t, t)
+ii = os.path.join(inc, "out", "ShopIncremental.ispac")
+t2, e2 = call("ssis_run", ispac=ii, package="Load_NewSales", parameters={"UpTo": "2025-03-31 12:00:00"})
+t3, e3 = call("ssis_run", ispac=ii, package="Load_NewSales", parameters={"UpTo": "2025-06-30 23:59:59"})
+sqlcmd("UPDATE etl.LoadState SET LoadedUpTo = '2025-06-01'")
+t4, e4 = call("ssis_run", ispac=ii, package="Load_NewSales", parameters={"UpTo": "2025-07-31"})
+state = sql_scalar("SELECT CONCAT((SELECT COUNT(*) FROM ex.FactSale), ',', (SELECT SUM(Sales) FROM ex.StoreDay), ',', "
+                   "IIF((SELECT SUM(Amount) FROM ex.StoreDay) = (SELECT SUM(CAST(Quantity * UnitPrice * (1 - ISNULL(Discount, 0)) AS decimal(12,2))) FROM SsisKitDemo_Src.shop.Sale), 'sums', 'diff'), ',', "
+                   "(SELECT STRING_AGG(CONCAT(Outcome, ':', ISNULL(CAST(RowsIn AS varchar), '-')), ' ') WITHIN GROUP (ORDER BY LoadRunID) FROM etl.LoadRun)) AS c")
+check(f"Incremental: load, no data, rest, failure logged with the state kept ({state})",
+      not e2 and not e3 and e4 and "RESULT FAILURE" in t4 and state.strip() == "6000,6000,sums,loaded:2979 no data:0 loaded:3021 failed:-", state + t4[-400:])
+r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "scripts", "inspect.py"), ii], capture_output=True, text=True)
+check("inspect.py shows result bindings, ? parameters and conditional/failure flow",
+      all(x in r.stdout for x in ("RESULT SingleRow: 0 -> User::LoadedAfter", "PARAM ? #0 <- User::Feed (Input, type 130)", "type 7)",
+                                  "WHEN @[User::RowsIn] > 0", "ON FAILURE")), r.stdout + r.stderr)
 t, e = call("ssis_build", source_path=write("binding", r'''static class B { static int Main(string[] a) {
   var proj = new SsisProject("Bind"); var c = proj.Package("Child"); c.PackageParam("Batch", System.TypeCode.Int32, 0);
   var p = proj.Package("Parent"); p.Var("N", 1); p.ExecutePackage("EPT Typo", "Child", "Bacth=User::N"); p.ExecutePackage("EPT Missing", "Nope");
@@ -227,7 +261,7 @@ check("review: dropped Union All output is a warning", "WARN" in t and "UA dropp
 check("review: missing spec reported", "requirements file not found" in t, t)
 r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "scripts", "review.py"), li, os.path.join(W, "no-such-spec.md")], capture_output=True, text=True)
 check("review.py agrees (locale, Union All, missing spec)", all(x in r.stdout for x in ("writes with locale 1026", "UA dropped", "requirements file not found")), r.stdout + r.stderr)
-cs2 = os.path.join(W, "cs2"); os.makedirs(cs2, exist_ok=True); shutil.copy(os.path.join(KIT, "examples", "CustomerSales", "Build.cs"), cs2)
+cs2 = os.path.join(W, "cs2"); os.makedirs(cs2, exist_ok=True); shutil.copy(os.path.join(KIT, "benchmarks", "solutions", "CustomerSales", "Build.cs"), cs2)
 r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(KIT, "scripts", "build.ps1"), "-Source", os.path.join(cs2, "Build.cs"),
                     "-Run", "Stg_Customer", os.path.join(cs2, "out"), WH], capture_output=True, text=True)
 check("build.ps1 -Run without -Param", r.returncode == 0 and "RESULT SUCCESS" in r.stdout, r.stdout + r.stderr)
@@ -236,7 +270,7 @@ r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-
 check("build.ps1 keeps the generator's exit code when it writes stderr", r.returncode == 3 and "boom on stderr" in r.stdout and "GENERATOR EXIT CODE 3" in r.stdout, f"rc={r.returncode} " + r.stdout + r.stderr)
 
 if os.path.exists(r"C:\Program Files\Microsoft SQL Server\150\DTS\Binn\DTExec.exe"):
-    o19 = os.path.join(W, "cs19"); os.makedirs(o19, exist_ok=True); shutil.copy(os.path.join(KIT, "examples", "CustomerSales", "Build.cs"), o19)
+    o19 = os.path.join(W, "cs19"); os.makedirs(o19, exist_ok=True); shutil.copy(os.path.join(KIT, "benchmarks", "solutions", "CustomerSales", "Build.cs"), o19)
     t, e = call("ssis_build", source_path=os.path.join(o19, "Build.cs"), args=[os.path.join(o19, "out"), WH], target="2019", run_packages=["Stg_Customer"],
                 parameters={"LoadDate": "2026-10-15"}, dtproj_folder=os.path.join(o19, "proj"))
     dtproj = open(os.path.join(o19, "proj", "CustomerSales.dtproj"), encoding="utf-8").read() if os.path.exists(os.path.join(o19, "proj", "CustomerSales.dtproj")) else ""

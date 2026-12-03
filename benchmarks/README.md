@@ -50,7 +50,7 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
   - **skill** - prompt points to a kit snapshot folder; the agent reads SKILL.md and uses its scripts.
   - **mcp** - prompt names the kit's MCP server (then named `ssis-kit`)'s tools; the skill was hidden (junctions moved away) for these runs.
 - The CustomerSales example (an answer key for this task) was hidden in every kit run from round 3 on: removed from the kit snapshot,
-  or `--hide-example CustomerSales` on the MCP server.
+  or `--hide-example CustomerSales` on the MCP server. From round 20 on the examples are not task solutions (see rounds 19-22).
 - Rules in every prompt: no Visual Studio, no schema changes, no SSISDB deployment, no installs; done = acceptance ALL PASSED + a .dtproj.
 
 ## Findings
@@ -171,6 +171,48 @@ round ran in parallel. Medians per model; totals over all 15 runs of a task.
 - Ingest gained more than CustomerSales although it reads more modules, mostly through fewer steps (the GPT models'
   medians went from 8-10 to 5-8).
 
+## Rounds 19-22: removing what the skill knew about the tasks (2026-12-03)
+
+A review (Sol 6.2 High, plus a third task the kit had never seen) found the skill partly tailored to the benchmark tasks: the
+example to copy *was* the CustomerSales solution, the Ingest solution was shipped as an example (hidden only during its own
+runs), and the docs used the tasks' parameter and table names (`LoadDate`, `ExportFolder`, `ImportFolder`, `ArchiveFolder`,
+`etl.PackageRun`, `dbo.OrderErrors`, `stg.Customer`) and numbers taken from the fixture (an average of 548.1923, a total of
+22360.2). The code was general; the teaching material was not. Changes:
+
+- **New examples on their own data** (`examples/setup.sql`, a small retail chain): `Starter` (the one to copy), `Extras`,
+  `Files`, `Incremental`. The task solutions moved to `benchmarks/solutions` and are never copied into a kit snapshot.
+- **Neutral names and values** in `SKILL.md`, `ref/`, the script help, the library comments and the MCP descriptions.
+- **The gaps the review ranked first:** Execute SQL result and parameter bindings (`ResultTo`, `ResultSetTo`, `SqlParams`),
+  conditional, failure and completion precedence (`When`, `OnFailure`, `OnCompletion`), a `ref/incremental.md` module
+  (watermark, staging + MERGE, advance), `inspect.py` printing bindings and constraint conditions, multi-line SQL errors kept whole.
+
+The third task, **Delta** (`task-delta`: an incremental load with a watermark read into a variable, MERGE, and branches on
+row count and failure), needed reflection on the Execute SQL Task before the change. After it, the kit teaches exactly what
+Delta tests, so Delta is no longer an unseen task: its gain mostly measures the new helpers. CustomerSales and Ingest measure
+whether removing the leaked material cost anything.
+
+Skill arm, 5 models at low effort, 3 runs per cell. **Before** = the kit at `b0fd2d9` (r17 for CustomerSales/Ingest, r19 for
+Opus 5.5 and for Delta); **after** = r20, with the runs that hit the providers' usage limits (they ended in 5-50 s without
+work) re-run as r21 (Claude) and r22 (Codex). Delta ran with a 300 s limit, the others 180 s. Haiku 5.5 is no longer
+benchmarked; Opus 5.5 replaces it. Per-run data: `leakage-r17-r22.csv`. Medians: seconds · tokens · steps.
+
+| Model (low) | CustomerSales before | after | Ingest before | after | Delta before | after |
+|---|---|---|---|---|---|---|
+| Astra 6.2 | 111 s · 0.17M · 5 | 100 s · 0.21M · 6 | 126 s · 0.18M · 5 | 105 s · 0.23M · 6 | 126 s · 0.25M · 7 | 75 s · 0.16M · 4 |
+| Terra 6.1 | 101 s · 0.21M · 6 | 101 s · 0.22M · 6 | 101 s · 0.27M · 8 | 105 s · 0.31M · 9 | 156 s · 0.52M · 14 | 110 s · 0.35M · 10 |
+| Sol 6.2 | 96 s · 0.19M · 5 | 100 s · 0.19M · 5 | 101 s · 0.25M · 7 | 106 s · 0.33M · 8 | 171 s · 0.44M · 11 | 100 s · 0.29M · 7 |
+| Sonnet 5.5 | 75 s · 0.31M · 7 | 55 s · 0.38M · 8 | 60 s · 0.31M · 7 | 75 s · 0.31M · 6 | 130 s · 1.00M · 22 | 50 s · 0.37M · 9 |
+| Opus 5.5 | 60 s · 0.36M · 6 | 55 s · 0.37M · 6 | 70 s · 0.31M · 5 | 65 s · 0.31M · 5 | 105 s · 0.64M · 11 | 60 s · 0.47M · 8 |
+| **Total (15 runs)** | **15/15** · 1326 s · 3.91M | **15/15** · 1245 s · 4.03M | **15/15** · 1386 s · 3.86M | **15/15** · 1404 s · 4.42M | **15/15** · 2062 s · 9.11M | **15/15** · 1225 s · 5.24M |
+
+- **No pass lost without the answer keys:** 45/45 after, as before. CustomerSales time -6%, tokens +3%; Ingest time +1%,
+  tokens +15% (the GPT models read a little more: the examples are no longer the solution, so there is more to adapt).
+- **Delta: time -41%, tokens -42%, steps down for every model** (Sonnet 22 -> 9). All 15 programs used `ResultTo`,
+  `SqlParams`, `When` and `OnFailure`; none needed reflection (before, every run did).
+- No CustomerSales or Ingest program carried over names or data from the demo examples.
+- Not scored by the runner at first: one before-run (r19c2, Opus) saved its `.ispac` under `bin\`, which the runner skipped;
+  scored by hand it passed every check, and the runner now falls back to `bin\` when there is no other `.ispac`.
+
 ## Caveats
 
 - One run per cell: differences of 10-20 s are within run-to-run variation.
@@ -183,8 +225,8 @@ round ran in parallel. Medians per model; totals over all 15 runs of a task.
 
 ## Reproducing
 
-**Unattended:** `benchmarks\run.ps1` sets up the source database, one warehouse and folder per run, a kit snapshot without the
-CustomerSales answer key, launches the agents through the `claude` and `codex` CLIs (arms one after another, models in parallel),
+**Unattended:** `benchmarks\run.ps1` sets up the source database, one warehouse and folder per run, a kit snapshot (examples on their
+own demo data; the task solutions in `solutions/` are never copied), launches the agents through the `claude` and `codex` CLIs (arms one after another, models in parallel),
 stops runs at `-TimeLimit` seconds (default 180), re-checks every result with the acceptance test, and writes
 `<round>-results.csv` and `<round>-runs.json` (for `tools/metrics.py`):
 

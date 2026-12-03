@@ -16,6 +16,7 @@ until every package has run successfully; if command output is cut off, re-run i
 - `<kit>/ref/dataflow.md` - Lookup, Aggregate, flat-file output, sources filtered by a parameter, audit rows, expressions, all signatures
 - `<kit>/ref/file-sources.md` - reading CSV/text files, bad rows to an error table
 - `<kit>/ref/control-flow.md` - Foreach file loop, For Loop, Expression Task, File System copy/move/delete, Execute Package
+- `<kit>/ref/incremental.md` - loading only new rows: watermark, Execute SQL results and `?` parameters, staging + MERGE, branching on a value or a failure
 - `<kit>/ref/connections.md` - ADO.NET and ODBC
 - `<kit>/ref/transforms.md` - Union All, Merge Join, Slowly Changing Dimension, OLE DB Command, components without a helper
 - `<kit>/ref/troubleshooting.md` - failures without a clear message, dtexec, sqlcmd, older SQL Server, changing an existing package
@@ -24,13 +25,14 @@ until every package has run successfully; if command output is cut off, re-run i
 
 1. **Schemas**: `sqlcmd -S <server> -E -W -s "|" -d <db> -Q "SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,DATA_TYPE,CHARACTER_MAXIMUM_LENGTH,IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE ..."`.
    Destination types decide your column types (nvarchar -> `wstr(n)`, varchar -> `str(n)`, date -> `dbdate`, money -> `cy`, bigint -> `i8`).
-2. **Copy `<kit>/examples/CustomerSales/Build.cs`** to your folder and adapt it (params, connections, Execute SQL with an expression,
-   Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Flat File output). Also: `examples/Smoke` (Sequence,
-   parameterised source, Multicast, Data Conversion), `examples/Extras` (Union All, Merge Join, SCD, Foreach loop).
-   `<kit>/examples/Ingest/Build.cs` adds Flat File Source with error rows, File System archive, ADO.NET/ODBC, For Loop,
-   Expression Task and Execute Package.
+2. **Copy `<kit>/examples/Starter/Build.cs`** to your folder and adapt it (params, connections, Execute SQL with an expression,
+   Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Flat File output). More in `<kit>/examples/`: `Extras`
+   (Sequence, `?` source parameters, Multicast, Data Conversion, Union All, Merge Join, SCD, Foreach loop), `Files` (Flat File Source
+   with error rows, File System move, ADO.NET/ODBC, For Loop, Expression Task, Execute Package), `Incremental` (watermark, Execute SQL
+   results and parameters, MERGE, conditional and failure paths). They run on a demo shop database (`examples/setup.sql`): take the
+   calls from them, and the tables, names and rules from your task.
 3. **Build, validate, run and write the project in one call**:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/build.ps1 -Source Build.cs [program args] -Run * -Param "LoadDate=2026-10-15,ExportFolder=C:\out" -Dtproj <projectFolder>`
+   `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/build.ps1 -Source Build.cs [program args] -Run * -Param "RunDate=2025-03-15,OutputFolder=C:\out" -Dtproj <projectFolder>`
    compiles your program with the kit and runs it (validates every package, saves the `.ispac`), then runs every package in project
    order with those parameters (stops at the first failure) and writes the `.dtproj`. It takes 15-30 s: give the command that long
    (e.g. Codex `yield_time_ms: 60000`) instead of returning early and polling it. Success = exit 0 and a `SAVED` line.
@@ -49,30 +51,33 @@ writes a VS 2026/SSDT `.dtproj`, `.sln` and the packages; if a deliverable must 
 ```csharp
 // using System;  (+ Microsoft.SqlServer.Dts.Runtime / Microsoft.SqlServer.Dts.Pipeline.Wrapper if your own methods name SSIS types)
 var proj = new SsisProject("Name");
-proj.Param("LoadDate", TypeCode.DateTime, new DateTime(2026,11,1));   // $Project::LoadDate
+proj.Param("RunDate", TypeCode.DateTime, new DateTime(2025,3,15));   // $Project::RunDate
 var src = proj.OleDb("Source", "localhost", "SrcDb");                // project connection, MSOLEDBSQL, Windows auth
-var p = proj.Package("Stg_X");                                       // always get packages from the project
-p.Var("RowsLoaded", 0);                                              // type from the value: 0 Int32, "" String, DateTime
-p.ExprVar("File", "", Ssis.PathJoin("@[$Project::ExportFolder]", Ssis.Str("x.csv")));  // evaluated; 2nd arg = design-time value
-var t = p.SqlTask("SQL Truncate", dw, "TRUNCATE TABLE stg.X;");      // tasks also go on p.Sequence("SEQ") and on loops
-t.Expr("SqlStatementSource", "\"INSERT ... \" + (DT_WSTR,12)@[User::RowsLoaded]");    // property expression (tasks, connections)
+var p = proj.Package("Load_Items");                                  // always get packages from the project
+p.Var("RowsOut", 0);                                                 // type from the value: 0 Int32, "" String, DateTime
+p.ExprVar("File", "", Ssis.PathJoin("@[$Project::OutputFolder]", Ssis.Str("x.csv")));  // evaluated; 2nd arg = design-time value
+var t = p.SqlTask("SQL Truncate", dw, "TRUNCATE TABLE dw.Item;");    // tasks also go on p.Sequence("SEQ") and on loops
+t.Expr("SqlStatementSource", "\"INSERT ... \" + (DT_WSTR,12)@[User::RowsOut]");       // property expression (tasks, connections)
+var q = p.SqlTask("SQL Read", dw, "SELECT A, B FROM etl.State WHERE Name = ?").SqlParams("User::Name").ResultTo("User::A", "User::B");
+                                                                     // ? <- variables; first row's columns -> variables (ResultSetTo: all rows)
 var mk = p.CreateFolder("FST Make folder", "User::Folder");          // File System Task; fine if the folder exists
 var f = p.DataFlow("DFT Load");                                      // Flow methods return a Comp; outputs c.Out(), c.Out("Name")
 var s = f.Source("SRC", src, "SELECT ...");                          // or SourceFromVariable(name, cm, "User::Sql") /
-                                                                     //    SourceWithParams(name, cm, "... = ?", "$Project::LoadDate")
-var d = f.Derived("DER", s.Out(), new Col("FullName", "wstr(110)", "UPPER(TRIM(LastName))"), new Col("LastName", "replace", "TRIM(LastName)"));
-var sp = f.Split("SPL", d.Out(), "Default", "Rejects", "ISNULL(TerritoryID)", "Big", "Amount > 1000");   // sp.Out("Rejects")
-var rc = f.RowCount("CNT", sp.Out("Default"), "User::RowsLoaded");
-var lk = f.Lookup("LKP", rc.Out(), dw, "SELECT Id, Name FROM dim.X", new[]{"CustomerID=Id"}, new[]{"Name"});  // lk.Match, lk.NoMatch
-var ag = f.Aggregate("AGG", lk.Match, Agg.GroupBy("Region"), Agg.Count("OrderID", "Orders"), Agg.Sum("Amount"));  // + CountAll CountDistinct Avg Min Max
-var cv = f.Convert("CNV", ag.Out(), new Col("Orders64", "i8", "Orders"));   // Data Conversion: (newName, type, sourceColumn)
-var so = f.Sort("SRT", cv.Out(), new[]{"Region", "-Amount"});               // "-" = descending
+                                                                     //    SourceWithParams(name, cm, "... >= ?", "User::From")
+var d = f.Derived("DER", s.Out(), new Col("Label", "wstr(80)", "UPPER(TRIM(Title))"), new Col("Title", "replace", "TRIM(Title)"));
+var sp = f.Split("SPL", d.Out(), "Default", "NoGroup", "ISNULL(GroupID)", "Big", "Amount > 1000");   // sp.Out("NoGroup")
+var rc = f.RowCount("CNT", sp.Out("Default"), "User::RowsOut");
+var lk = f.Lookup("LKP", rc.Out(), dw, "SELECT Id, Name FROM dw.Grp", new[]{"GroupID=Id"}, new[]{"Name"});  // lk.Match, lk.NoMatch
+var ag = f.Aggregate("AGG", lk.Match, Agg.GroupBy("Name"), Agg.Count("ItemID", "Items"), Agg.Sum("Amount"));  // + CountAll CountDistinct Avg Min Max
+var cv = f.Convert("CNV", ag.Out(), new Col("Items64", "i8", "Items"));     // Data Conversion: (newName, type, sourceColumn)
+var so = f.Sort("SRT", cv.Out(), new[]{"Name", "-Amount"});                 // "-" = descending
 var mc = f.Multicast("MC", so.Out()); var b1 = f.NewOutput(mc); var b2 = f.NewOutput(mc);
-f.OleDbDest("DST", b1, dw, "[stg].[X]");                                    // maps columns by name
-f.FlatFileDest("FF", b2, "Export CSV", @"C:\out\x.csv", new[]{"Region", "Orders64"});  // CSV with header, locale 1033
-p.Connections["Export CSV"].Expr("ConnectionString", "@[User::File]");      // file path at run time
+f.OleDbDest("DST", b1, dw, "[dw].[ItemSummary]");                           // maps columns by name
+f.FlatFileDest("FF", b2, "Out CSV", @"C:\out\x.csv", new[]{"Name", "Items64"});  // CSV with header, locale 1033
+p.Connections["Out CSV"].Expr("ConnectionString", "@[User::File]");         // file path at run time
 var bad = f.RedirectErrors(comp);                                           // comp's bad rows: ErrorCode, ErrorColumn + its input columns
 p.Chain(mk, t, f.Task);                                                     // success constraints, in this order
+p.When(a, b, "@[User::RowsOut] > 0"); p.OnFailure(a, c); p.OnCompletion(a, d);   // run b if a succeeded and the expression holds, ...
 return proj.Save(@"C:\out\Name.ispac") == 0 ? 0 : 2;                        // validates every package, then saves
 ```
 Types: `wstr(n) str(n) i1 i2 i4 i8 ui1..ui8 r4 r8 cy bool guid numeric(p,s) date dbdate dbtime dbtimestamp dbtimestamp2(s) bytes(n) text ntext`.
