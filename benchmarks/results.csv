@@ -31,14 +31,6 @@ r6,none,Terra 6.1,low,r6-terra-plain,codex,2026-11-23T07:18:27+00:00,0.42,,0,0,2
 r6,none,Sol 6.2,low,r6-sol-plain,codex,2026-11-23T07:18:32+00:00,5.38,5.26,5,4,27,0,0,0,1295604,7098,254,1,0,
 r6,none,Sonnet 5.5,low,r6-sonnet-plain,claude,2026-11-23T07:18:39+00:00,13.35,13.22,8,7,51,0,0,0,5017893,53525,385,2,0,
 r6,none,Haiku 5.5,low,r6-haiku-plain,claude,2026-11-23T07:18:43+00:00,15.42,,0,0,91,6,0,0,12323338,139978,,,,
-r7,skill,DeepSeek V4.1 Flash 1017 (Azure),default,r7-deepseek-kit,opencode,2026-11-23T11:30:18+02:00,0.03,,0,0,0,0,0,0,0,0,124,0,12,"Azure deployment: 'low' rejected (reasoning.effort unsupported), then two no_capacity errors at peak load"
-r7,skill,DeepSeek V4.1 Flash 1017 (Azure),default,r7-deepseek-kit,opencode,2026-11-23T11:30:29+02:00,3.09,,0,0,3,0,0,0,47305,221,124,0,12,"Azure deployment: 'low' rejected (reasoning.effort unsupported), then two no_capacity errors at peak load"
-r7,skill,DeepSeek V4.1 Flash 1017 (Azure),default,r7-deepseek-kit,opencode,2026-11-23T11:33:48+02:00,3.09,,0,0,3,0,0,0,41855,260,124,0,12,"Azure deployment: 'low' rejected (reasoning.effort unsupported), then two no_capacity errors at peak load"
-r7,skill,DeepSeek V4.1 Flash Free,low,r7-deepseek-kit,opencode,2026-11-23T11:46:42+02:00,1.9,1.75,1,0,17,0,0,0,386372,7177,124,0,12,
-r7,mcp,DeepSeek V4.1 Flash Free,low,r7-deepseek-mcp,opencode,2026-11-23T11:50:09+02:00,2.3,2.04,1,0,19,0,0,13,503301,9812,130,0,29,
-r8,skill,Qwen4 Max Free,low,r8-qwen-kit,opencode,2026-11-23T11:55:08+02:00,5.54,4.63,1,0,19,0,0,0,406296,8404,113,0,23,"slow free endpoint: same work as its MCP run, twice the time"
-r8,mcp,Qwen4 Max Free,low,r8-qwen-mcp,opencode,2026-11-23T12:01:10+02:00,2.56,2.42,1,0,12,0,0,6,261137,7902,112,0,22,
-r9,skill,Nemotron 3.5 Lightning Free,default,r9-nemotron-kit,opencode,2026-11-23T12:10:26+02:00,12.47,,0,0,25,7,1,0,2135996,108174,153,0,4,"stopped at 12.4 min (3-minute rule): 6 failed builds, no package run; MCP arm skipped"
 r10,mcp v1.1,Sonnet 5.5,low,r10-sonnet-mcp,claude,2026-11-23T10:35:29+00:00,0.86,0.78,1,0,9,0,0,4,504206,5857,78,0,4,MCP with background warm-up and the one-call build + run + dtproj loop
 r10,mcp v1.1,Astra 6.2,low,r10-astra-mcp,codex,2026-11-23T10:35:35+00:00,1.47,1.27,1,0,5,0,0,5,198789,2048,69,0,14,MCP with background warm-up and the one-call build + run + dtproj loop
 r13,none,Sol 6.2,low,r13-sol-none,codex,2026-12-02T12:59:31+00:00,1.69,,0,0,11,0,0,0,383749,2873,,,,Ingest task; runner: timeout 180 s; acceptance: no .ispac/.dtproj
@@ -54,3 +46,13 @@ r13,mcp,Astra 6.2,low,r13-astra-mcp,codex,2026-12-02T13:05:33+00:00,1.81,1.71,1,
 r13,mcp,Terra 6.1,low,r13-terra-mcp,codex,2026-12-02T13:05:33+00:00,1.56,1.4,1,0,8,0,0,6,288046,2328,42,2,0,Ingest task; runner: finished 100 s; acceptance: ALL PASSED
 r13,mcp,Sonnet 5.5,low,r13-sonnet-mcp,claude,,0.93,0.88,1,0,8,0,,,388010,3983,,,,Ingest task; runner: finished 65 s; acceptance: ALL PASSED
 r13,skill,Astra 6.2,low,r13-astra-skill-retry,codex,2026-12-02T13:08:44+00:00,2.48,2.19,1,0,6,0,0,0,224021,1813,73,1,4,Ingest task; runner: finished 155 s; acceptance: ALL PASSED; retry of the timed-out skill run
+r15,skill,Astra 6.2,low,r15-astra-skill,codex,2026-12-03T12:45:53+00:00,1.78,1.65,1,0,6,0,0,0,228267,2186,78,0,14,CustomerSales rerun with the current kit; runner: finished 115 s; acceptance: ALL PASSED
+r15,skill,Terra 6.1,low,r15-terra-skill,codex,2026-12-03T12:45:53+00:00,1.42,1.29,1,0,7,0,0,0,253325,2550,51,0,4,CustomerSales rerun with the current kit; runner: finished 90 s; acceptance: ALL PASSED
+r15,skill,Sol 6.2,low,r15-sol-skill,codex,2026-12-03T12:45:53+00:00,1.54,1.46,1,0,6,0,0,0,262621,2543,97,0,22,CustomerSales rerun with the current kit; runner: finished 100 s; acceptance: ALL PASSED
+r15,skill,Sonnet 5.5,low,r15-sonnet-skill,claude,2026-12-03T12:45:51+00:00,0.96,0.92,1,0,6,0,0,0,347004,4650,67,0,4,CustomerSales rerun with the current kit; runner: finished 60 s; acceptance: ALL PASSED
+r15,skill,Haiku 5.5,low,r15-haiku-skill,claude,2026-12-03T12:45:51+00:00,2.04,1.92,1,0,13,0,0,0,786068,23035,130,0,29,CustomerSales rerun with the current kit; runner: finished 125 s; acceptance: ALL PASSED
+r15,mcp,Astra 6.2,low,r15-astra-mcp,codex,2026-12-03T12:47:59+00:00,1.81,1.68,1,0,6,0,0,6,223665,2250,88,0,14,CustomerSales rerun with the current kit; runner: finished 116 s; acceptance: ALL PASSED
+r15,mcp,Terra 6.1,low,r15-terra-mcp,codex,2026-12-03T12:47:58+00:00,1.57,1.52,1,0,9,0,0,6,339975,2493,37,0,4,CustomerSales rerun with the current kit; runner: finished 101 s; acceptance: ALL PASSED
+r15,mcp,Sol 6.2,low,r15-sol-mcp,codex,2026-12-03T12:47:58+00:00,1.98,1.92,1,0,8,0,0,7,310897,2841,102,0,22,CustomerSales rerun with the current kit; runner: finished 126 s; acceptance: ALL PASSED
+r15,mcp,Sonnet 5.5,low,r15-sonnet-mcp,claude,2026-12-03T12:48:00+00:00,0.98,0.91,1,0,6,0,0,2,335299,4646,72,0,4,CustomerSales rerun with the current kit; runner: finished 66 s; acceptance: ALL PASSED
+r15,mcp,Haiku 5.5,low,r15-haiku-mcp,claude,2026-12-03T12:48:01+00:00,1.6,1.52,1,0,10,0,0,3,619587,15531,131,0,28,CustomerSales rerun with the current kit; runner: finished 106 s; acceptance: ALL PASSED

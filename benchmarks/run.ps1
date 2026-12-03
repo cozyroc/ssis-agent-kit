@@ -49,7 +49,7 @@ function Sql([string]$db, [string]$query) {
 }
 function Q([string[]]$a) { ($a | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ' }   # Windows argument quoting
 function Short($m) {   # gpt-6.2-astra -> astra62, claude-sonnet-5-5 -> sonnet55
-  $parts = $m -split '[-_.]' | Where-Object { $_ -and $_ -notin 'gpt', 'claude', 'opencode', 'azure' }
+  $parts = $m -split '[-_.]' | Where-Object { $_ -and $_ -notin 'gpt', 'claude' }
   (($parts | Where-Object { $_ -match '[A-Za-z]' }) -join '') + (($parts | Where-Object { $_ -notmatch '[A-Za-z]' }) -join '')
 }
 $runs = foreach ($arm in $Arms) { foreach ($spec in $Models) {

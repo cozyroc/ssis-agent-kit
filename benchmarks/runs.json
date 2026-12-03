@@ -248,63 +248,6 @@
   "tag": "r6-haiku-plain"
  },
  {
-  "round": "r7",
-  "arm": "skill",
-  "model": "DeepSeek V4.1 Flash 1017 (Azure)",
-  "model_id": "azure/DeepSeek-V4.1-Flash-1017",
-  "provider": "opencode",
-  "effort": "default",
-  "tag": "r7-deepseek-kit",
-  "note": "Azure deployment: 'low' rejected (reasoning.effort unsupported), then two no_capacity errors at peak load"
- },
- {
-  "round": "r7",
-  "arm": "skill",
-  "model": "DeepSeek V4.1 Flash Free",
-  "model_id": "opencode/deepseek-v4.1-flash-free",
-  "provider": "opencode",
-  "effort": "low",
-  "tag": "r7-deepseek-kit"
- },
- {
-  "round": "r7",
-  "arm": "mcp",
-  "model": "DeepSeek V4.1 Flash Free",
-  "model_id": "opencode/deepseek-v4.1-flash-free",
-  "provider": "opencode",
-  "effort": "low",
-  "tag": "r7-deepseek-mcp"
- },
- {
-  "round": "r8",
-  "arm": "skill",
-  "model": "Qwen4 Max Free",
-  "model_id": "opencode/qwen4-max-free",
-  "provider": "opencode",
-  "effort": "low",
-  "tag": "r8-qwen-kit",
-  "note": "slow free endpoint: same work as its MCP run, twice the time"
- },
- {
-  "round": "r8",
-  "arm": "mcp",
-  "model": "Qwen4 Max Free",
-  "model_id": "opencode/qwen4-max-free",
-  "provider": "opencode",
-  "effort": "low",
-  "tag": "r8-qwen-mcp"
- },
- {
-  "round": "r9",
-  "arm": "skill",
-  "model": "Nemotron 3.5 Lightning Free",
-  "model_id": "opencode/nemotron-3.5-lightning-free",
-  "provider": "opencode",
-  "effort": "default",
-  "tag": "r9-nemotron-kit",
-  "note": "stopped at 12.4 min (3-minute rule): 6 failed builds, no package run; MCP arm skipped"
- },
- {
   "round": "r10",
   "arm": "mcp v1.1",
   "model": "Sonnet 5.5",
@@ -438,5 +381,95 @@
   "effort": "low",
   "tag": "r13-astra-skill-retry",
   "note": "Ingest task; runner: finished 155 s; acceptance: ALL PASSED; retry of the timed-out skill run"
+ },
+ {
+  "round": "r15",
+  "arm": "skill",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r15-astra-skill",
+  "note": "CustomerSales rerun with the current kit; runner: finished 115 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "skill",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r15-terra-skill",
+  "note": "CustomerSales rerun with the current kit; runner: finished 90 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "skill",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r15-sol-skill",
+  "note": "CustomerSales rerun with the current kit; runner: finished 100 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "skill",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r15-sonnet-skill",
+  "note": "CustomerSales rerun with the current kit; runner: finished 60 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "skill",
+  "model": "Haiku 5.5",
+  "model_id": "claude-haiku-5-5",
+  "effort": "low",
+  "tag": "r15-haiku-skill",
+  "note": "CustomerSales rerun with the current kit; runner: finished 125 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "mcp",
+  "model": "Astra 6.2",
+  "model_id": "gpt-6.2-astra",
+  "effort": "low",
+  "tag": "r15-astra-mcp",
+  "note": "CustomerSales rerun with the current kit; runner: finished 116 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "mcp",
+  "model": "Terra 6.1",
+  "model_id": "gpt-6.1-terra",
+  "effort": "low",
+  "tag": "r15-terra-mcp",
+  "note": "CustomerSales rerun with the current kit; runner: finished 101 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "mcp",
+  "model": "Sol 6.2",
+  "model_id": "gpt-6.2-sol",
+  "effort": "low",
+  "tag": "r15-sol-mcp",
+  "note": "CustomerSales rerun with the current kit; runner: finished 126 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "mcp",
+  "model": "Sonnet 5.5",
+  "model_id": "claude-sonnet-5-5",
+  "effort": "low",
+  "tag": "r15-sonnet-mcp",
+  "note": "CustomerSales rerun with the current kit; runner: finished 66 s; acceptance: ALL PASSED"
+ },
+ {
+  "round": "r15",
+  "arm": "mcp",
+  "model": "Haiku 5.5",
+  "model_id": "claude-haiku-5-5",
+  "effort": "low",
+  "tag": "r15-haiku-mcp",
+  "note": "CustomerSales rerun with the current kit; runner: finished 106 s; acceptance: ALL PASSED"
  }
 ]
