@@ -1,0 +1,19 @@
+round,task,model,status,seconds,acceptance,passed,input_tokens,output_tokens,steps,builds,cost_usd,counted,note
+r26,CustomerSales,gemini-4-argon,finished,198,ALL PASSED,True,234748,8131,7,1,0.408,True,
+r26,CustomerSales,glm-5.4,finished,523,ALL PASSED,True,1406127,35780,25,4,0.614,True,
+r26,CustomerSales,kimi-k3.1-pro,finished,127,ALL PASSED,True,405488,7814,12,1,0.251,True,
+r26,CustomerSales,qwen4-max,finished,217,ALL PASSED,True,635552,15597,15,1,0.213,True,
+r26,CustomerSales,grok-4.7,finished,301,ALL PASSED,True,516132,24366,12,1,0.496,True,
+r27,Ingest,gemini-4-argon,finished,112,ALL PASSED,True,196186,4939,6,1,0.319,True,
+r27,Ingest,glm-5.4,timeout,600,no .ispac/.dtproj,False,292072,13995,9,1,0.229,False,stalled by the OpenCode Go usage limit; rerun in r29
+r27,Ingest,kimi-k3.1-pro,finished,127,ALL PASSED,True,491177,6089,16,1,0.244,True,
+r27,Ingest,qwen4-max,timeout,600,no .ispac/.dtproj,False,318748,13330,9,1,0.173,False,stalled by the OpenCode Go usage limit; rerun in r29
+r27,Ingest,grok-4.7,timeout,600,ALL PASSED,True,211504,11697,7,1,0.237,False,stalled by the OpenCode Go usage limit; rerun in r29
+r29,Ingest,glm-5.4,finished,272,ALL PASSED,True,450459,14143,12,2,0.236,True,
+r29,Ingest,qwen4-max,finished,181,ALL PASSED,True,462537,11407,12,1,0.172,True,
+r29,Ingest,grok-4.7,finished,236,ALL PASSED,True,451449,13595,12,1,0.425,True,
+r30,Delta,gemini-4-argon,finished,132,ALL PASSED,True,224394,6278,7,1,0.378,True,
+r30,Delta,glm-5.4,finished,262,ALL PASSED,True,710261,19291,16,4,0.335,True,
+r30,Delta,kimi-k3.1-pro,finished,152,ALL PASSED,True,531209,8889,15,1,0.29,True,
+r30,Delta,qwen4-max,finished,226,ALL PASSED,True,594442,15157,15,3,0.206,True,
+r30,Delta,grok-4.7,finished,220,ALL PASSED,True,452150,16342,12,1,0.456,True,

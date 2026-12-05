@@ -26,20 +26,62 @@ any data-flow component, and `Executables.Add("STOCK:...")` any task. Those path
 yet: Script Task / Script Component, Send Mail, FTP, Excel / XML sources and destinations, CDC, fuzzy and term
 components, and third-party components.
 
-## How it compares
+## Benchmarks
 
-All results below are from the same task: a two-package `CustomerSales` project (expressions, Conditional Split, Lookup,
-Aggregate, Sort, flat-file export, project parameters and connections), judged by a 33-check acceptance test that runs the
-packages and checks every value against the source data. Details, logs and caveats are in [`benchmarks/`](benchmarks/README.md);
-each cell is one run, so differences of 10–20 seconds are noise.
+Each run gives one coding agent a written spec and an empty folder and lets it work, with no Visual Studio, until the task's
+acceptance test passes. The test runs the packages and checks every value against the source data. Three tasks:
 
-With the kit, **5 of 5 models passed on their first acceptance run, in 60–120 seconds** (the whole run, including passing the acceptance test) at low reasoning effort (Astra 6.2,
-Terra 6.1, Sol 6.2, Sonnet 5.5, Haiku 5.5; round 15). The alternatives on the same task:
+- **CustomerSales**: two packages with expressions, Conditional Split, Lookup, Aggregate, Sort, a dated CSV export and
+  project parameters (33 checks).
+- **Ingest**: a CSV file loop with bad rows to an error table, file moves, ADO.NET and ODBC, and a child package run from a
+  For Loop (29 checks).
+- **Delta**: an incremental load with a watermark, MERGE and branches on row count and failure.
 
-| Approach | Result | Verdict |
-|---|---|---|
-| **[SSIS Copilot Toolkit](https://samueltauil.github.io/github-copilot/devops/2026/08/29/ssis-packages-copilot-managed-object-model.html)** (fixed-pattern package generator) | Passed, but took **1450 seconds and 234k tokens, against 980 seconds and 114k tokens for the same model with no toolkit** (Opus 5.5, round 1, which also allowed Visual Studio checks). With the kit the same model took 115 seconds (round 2). Its four package patterns do not cover custom expressions, Conditional Split, Aggregate, Sort, flat-file output, project parameters or project connections, so the agent first wrote ~540 lines extending the generator. It does produce its own patterns (staging, Type 1/Type 2 dimensions, facts) quickly. | **Slower than no toolkit at all** for anything outside its four patterns: about 1.5× the time and 2× the tokens, and about 12× slower than the kit. Fine for the plain staging and dimension loads it was built for. |
-| **No toolkit** (the agent writes the object-model code or `.dtsx` XML itself) | 3 of 5 models passed, after 2–6 acceptance runs and 325–800 seconds each; one gave up and one was stopped after 925 seconds with nothing built (round 6). Higher effort did not fix it: Sonnet took 835 seconds at high effort and 800 at low. | **Unreliable and slow:** 2 of 5 models never produced a working project, and the rest needed several failed runs and 3–13× the kit's time for the same model. |
+All runs are at low reasoning effort, on 2026-12-03 and 2026-12-04. With the kit: the median of 3 runs per model and task
+(rounds 20-22). Without it: 1 run each (rounds 23-25). Time is the whole run, from start until the agent finished with a
+passing project; tokens are input tokens.
+
+**Without the kit: 10 of 12 measured runs passed. With it: 45 of 45.**
+
+| Model | Task | No kit | With the kit | Saved |
+|---|---|---|---|---|
+| Astra 6.2 | CustomerSales | 236 s · 0.76M tok | 100 s · 0.21M | **58% time · 72% tokens** |
+| | Ingest | 296 s · 0.66M | 105 s · 0.23M | **65% · 65%** |
+| Terra 6.1 | CustomerSales | ❌ gave up at 141 s | ✅ 101 s · 0.22M | **fails without the kit** |
+| | Ingest | ❌ gave up at 166 s | ✅ 105 s · 0.31M | **fails without the kit** |
+| Sol 6.2 | CustomerSales | 316 s · 1.00M | 100 s · 0.19M | **68% · 81%** |
+| | Ingest | 416 s · 1.81M | 106 s · 0.33M | **75% · 82%** |
+| Sonnet 5.5 | CustomerSales | 331 s · 2.16M | 55 s · 0.38M | **83% · 82%** |
+| | Ingest | 852 s · 10.19M | 75 s · 0.31M | **91% · 97%** |
+| | Delta | 762 s · 3.97M | 50 s · 0.37M | **93% · 91%** |
+| Opus 5.5 | CustomerSales | 241 s · 0.79M | 55 s · 0.37M | **77% · 53%** |
+| | Ingest | 366 s · 2.25M | 65 s · 0.31M | **82% · 86%** |
+| | Delta | 226 s · 1.23M | 60 s · 0.47M | **73% · 62%** |
+
+**In total, for the 10 pairs where both passed: 4042 s and 24.8M tokens without the kit, 771 s and 3.17M tokens with it:
+81% less time (5.2× faster) and 87% fewer tokens.** The no-kit agents also took 12-92 steps per run, against medians of 4-10 with the kit.
+The Codex models' Delta runs without the kit hit the subscription's usage limit and are not counted.
+
+**Other models work too.** Through OpenCode (OpenCode Go), with the kit and the models' default effort, one run each
+(rounds 26-30), **15 of 15 runs passed**, most on their first build:
+
+| Model | CustomerSales | Ingest | Delta |
+|---|---|---|---|
+| Gemini 4 Argon | 198 s · 0.23M · $0.41 | 112 s · 0.20M · $0.32 | 132 s · 0.22M · $0.38 |
+| Kimi K3.1 Pro | 127 s · 0.41M · $0.25 | 127 s · 0.49M · $0.24 | 152 s · 0.53M · $0.29 |
+| Qwen4 Max | 217 s · 0.64M · $0.21 | 181 s · 0.46M · $0.17 | 226 s · 0.59M · $0.21 |
+| Grok 4.7 | 301 s · 0.52M · $0.50 | 236 s · 0.45M · $0.43 | 220 s · 0.45M · $0.46 |
+| GLM 5.4 | 523 s · 1.41M · $0.61 | 272 s · 0.45M · $0.24 | 262 s · 0.71M · $0.34 |
+
+They took 1.1-10× as long as the GPT and Claude models with the kit (medians of 50-110 s per task), at a similar cost
+per run ($0.17-0.61 at OpenCode's prices, against $0.17-0.30 for Sonnet 5.5 and $0.36-0.46 for Opus 5.5 through Claude Code).
+
+**Fixed-pattern generators are not a shortcut.** [SSIS Copilot Toolkit](https://github.com/samueltauil/ssis-copilot-toolkit)
+generates four package patterns (staging, Type 1 and Type 2 dimensions, facts) from metadata. On CustomerSales, which needs
+more than those patterns, the agent first wrote about 540 lines extending the generator and took 1450 s and 234k tokens,
+against 980 s and 114k with no toolkit and 115 s with this kit (Opus 5.5, rounds 1-2).
+
+Details, per-run data, logs and caveats are in [`benchmarks/`](benchmarks/README.md).
 
 ## Requirements
 
@@ -104,7 +146,7 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 | `examples/Files` | Flat File Source in a file loop with bad lines to an error table, File System move (copy + delete), ADO.NET and ODBC, For Loop + Expression Task, Execute Package with a parameter binding. |
 | `examples/Incremental` | Watermark read with an Execute SQL single-row result, `?` parameters bound to variables, staging + MERGE, advancing the watermark, conditional and failure paths. |
 | `mcp/` | The same kit as an MCP server (C#, .NET Framework 4.8, official ModelContextProtocol SDK): `ssis_guide`, `ssis_build`, `ssis_run`, `ssis_inspect`, `ssis_review`, `ssis_write_dtproj`, `ssis_doctor`, `sql_query`. See `mcp/README.md`. |
-| `benchmarks/` | Agent benchmark results, the tasks, their reference solutions (`benchmarks/solutions`, never shown to agents), and `run.ps1`, which runs a round unattended (launchers for the `claude` and `codex` CLIs). |
+| `benchmarks/` | Agent benchmark results, the tasks, their reference solutions (`benchmarks/solutions`, never shown to agents), and `run.ps1`, which runs a round unattended (launchers for the `claude`, `codex` and `opencode` CLIs). |
 
 ## Design choices
 

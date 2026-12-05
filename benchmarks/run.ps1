@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Runs a benchmark task (CustomerSales or Ingest) unattended: sets up databases and folders, launches agents through the `claude` and
-  `codex` CLIs (arms run one after another, models within an arm in parallel), stops runs at the time limit, re-checks
+  Runs a benchmark task (CustomerSales, Ingest or Delta) unattended: sets up databases and folders, launches agents through the `claude`,
+  `codex` and `opencode` CLIs (arms run one after another, models within an arm in parallel), stops runs at the time limit, re-checks
   every result with the acceptance test, and writes <round>-results.csv plus <round>-runs.json (for tools/metrics.py).
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks\run.ps1 -Round r12 -Bench C:\bench `
@@ -21,7 +21,8 @@ param(
   [Parameter(Mandatory)][string]$Round,
   [Parameter(Mandatory)][string]$Bench,                 # folder for run folders, task copy and results
   [string[]]$Arms = @('skill', 'mcp'),                  # skill, mcp, none (a comma list also works with powershell -File)
-  [Parameter(Mandatory)][string[]]$Models,              # provider:model:effort, e.g. codex:gpt-6.2-astra:low, claude:claude-sonnet-5-5:low
+  [Parameter(Mandatory)][string[]]$Models,              # provider:model:effort, e.g. codex:gpt-6.2-astra:low, claude:claude-sonnet-5-5:low,
+                                                        # opencode:opencode-go/glm-5.4:default (default = the model's own effort)
   [int]$TimeLimit = 180,                                # seconds; a run still going is stopped and counted as a dead end
   [string]$Server = 'localhost',
   [ValidateSet('all', 'setup', 'run', 'verify')][string]$Step = 'all',
@@ -49,6 +50,7 @@ function Sql([string]$db, [string]$query) {
 }
 function Q([string[]]$a) { ($a | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ' }   # Windows argument quoting
 function Short($m) {   # gpt-6.2-astra -> astra62, claude-sonnet-5-5 -> sonnet55
+  $m = ($m -split '/')[-1]   # opencode-go/glm-5.4 -> glm-5.4
   $parts = $m -split '[-_.]' | Where-Object { $_ -and $_ -notin 'gpt', 'claude' }
   (($parts | Where-Object { $_ -match '[A-Za-z]' }) -join '') + (($parts | Where-Object { $_ -notmatch '[A-Za-z]' }) -join '')
 }
@@ -165,7 +167,17 @@ if ($Step -in 'all', 'run') {
           else { $argv += @('-c', 'mcp_servers.ssis-agent-kit.enabled=false') }
           $argv += '-'   # prompt from stdin
           $p = Start-Process -FilePath (Get-Command codex.cmd).Source -ArgumentList (Q $argv) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
-        } else { throw "Unknown provider $($r.Provider) (claude or codex)" }
+        } elseif ($r.Provider -eq 'opencode') {
+          # model as provider/model (e.g. opencode-go/glm-5.4); effort 'default' = no --variant. The ssis-agent-kit MCP server
+          # from the global config is switched on only for the mcp arm; --pure skips external plugins.
+          $argv = @('run', '-m', $r.Model, '--pure', '--dangerously-skip-permissions', '--format', 'json', '--dir', $dir)
+          if ($r.Effort -ne 'default') { $argv += @('--variant', $r.Effort) }
+          $env:OPENCODE_CONFIG_CONTENT = (@{ mcp = @{ 'ssis-agent-kit' = @{ type = 'local'; command = @($mcpExe); enabled = ($arm -eq 'mcp') } } } | ConvertTo-Json -Depth 5 -Compress)
+          $oc = (Get-Command opencode-cli.exe, opencode.cmd, opencode.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not $oc) { $oc = Join-Path $env:LOCALAPPDATA 'OpenCode\opencode-cli.exe' }
+          try { $p = Start-Process -FilePath $oc -ArgumentList (Q $argv) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow }
+          finally { Remove-Item Env:OPENCODE_CONFIG_CONTENT -ErrorAction SilentlyContinue }
+        } else { throw "Unknown provider $($r.Provider) (claude, codex or opencode)" }
         $procs += [pscustomobject]@{ Run = $r; P = $p; Start = Get-Date }; $launched += $p
         Write-Host "started $($r.Tag) ($($r.Provider) $($r.Model) $($r.Effort))"
       }

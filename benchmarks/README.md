@@ -1,26 +1,27 @@
 # Benchmarks: building an SSIS project with and without SSIS Agent Kit
 
-Agent runs from 2026-11-20 to 2026-12-03 that shaped the kit. Each run asked one coding agent to build the same SSIS project
-from a written spec, without Visual Studio, until a shared acceptance test passed. Kept for future analysis: the task,
+Agent runs from 2026-11-20 to 2026-12-04 that shaped the kit. Each run asked one coding agent to build an SSIS project
+from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for future analysis: the tasks,
 the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
-**Main result (same task, low effort, one run per cell):** with the kit every model had a project that passed the
-acceptance test in 60-120 s, on its first acceptance run. Without it, 3 of 5 got there, after 2-6 acceptance runs and 325-800 s.
+**Main result (current kit, three tasks, low effort):** with the kit 45 of 45 runs passed; without it 10 of 12 measured
+runs. Where both passed, the kit saved **81% of the time (5.2× faster) and 87% of the input tokens**.
 
-| Model (low effort) | No kit (r6) | Skill (r15) | MCP (r15) |
+| Model (low) | CustomerSales: no kit → kit | Ingest: no kit → kit | Delta: no kit → kit |
 |---|---|---|---|
-| Astra 6.2 | ✅ 325 s · 0.90M tok · 2nd run | ✅ 105 s · 0.23M · 1st | ✅ 110 s · 0.22M · 1st |
-| Terra 6.1 | ❌ gave up after 25 s, nothing built | ✅ 85 s · 0.25M · 1st | ✅ 95 s · 0.34M · 1st |
-| Sol 6.2 | ✅ 325 s · 1.30M · 5th run | ✅ 90 s · 0.26M · 1st | ✅ 120 s · 0.31M · 1st |
-| Sonnet 5.5 | ✅ 800 s · 5.02M · 6th run | ✅ 60 s · 0.35M · 1st | ✅ 60 s · 0.34M · 1st |
-| Haiku 5.5 | ❌ stopped by hand at 925 s · 12.3M · nothing built | ✅ 120 s · 0.79M · 1st | ✅ 95 s · 0.62M · 1st |
-| **Total** | **3/5** · 2400 s · 19.6M | **5/5** · 465 s · 1.88M | **5/5** · 475 s · 1.83M |
+| Astra 6.2 | 236 s · 0.76M → 100 s · 0.21M | 296 s · 0.66M → 105 s · 0.23M | not measured → 75 s · 0.16M |
+| Terra 6.1 | ❌ gave up at 141 s → ✅ 101 s · 0.22M | ❌ gave up at 166 s → ✅ 105 s · 0.31M | not measured → 110 s · 0.35M |
+| Sol 6.2 | 316 s · 1.00M → 100 s · 0.19M | 416 s · 1.81M → 106 s · 0.33M | not measured → 100 s · 0.29M |
+| Sonnet 5.5 | 331 s · 2.16M → 55 s · 0.38M | 852 s · 10.19M → 75 s · 0.31M | 762 s · 3.97M → 50 s · 0.37M |
+| Opus 5.5 | 241 s · 0.79M → 55 s · 0.37M | 366 s · 2.25M → 65 s · 0.31M | 226 s · 1.23M → 60 s · 0.47M |
+| **Passed** | **4/5 → 15/15** | **4/5 → 15/15** | **2/2 → 15/15** |
+| **Both passed: saved** | **time 72% · tokens 76%** | **time 82% · tokens 92%** | **time 89% · tokens 84%** |
 
 Times are the whole run, from the agent's start until it finished with a project that passed the acceptance test (ALL
 PASSED): reading the spec, writing and building the project, running the packages, running the acceptance test and
-writing its report, rounded to 5 s. The kit columns are the current kit (round 15, 2026-12-03); the no-kit column is
-from round 6 (2026-11-23). "tok" = input tokens (Claude: including cache reads). "1st/2nd run" = which acceptance run
-first printed ALL PASSED. Every pass was re-checked independently with the same acceptance test.
+writing its report. Kit: median of 3 runs (rounds 20-22, 2026-12-03); no kit: one run (rounds 23-25, 2026-12-04). Tokens
+are input tokens (Claude: including cache reads). "Not measured": the Codex subscription's usage limit stopped those runs.
+Every pass was re-checked independently with the same acceptance test. Details below.
 
 ## Folder
 
@@ -31,6 +32,7 @@ first printed ALL PASSED. Every pass was re-checked independently with the same 
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
+| `nokit-r23-r25.csv`, `opencode-r26-r30.csv` | The no-kit runs of rounds 23-25 and the OpenCode Go kit runs of rounds 26-30. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
 | `reports/` | One file per run: settings, the prompt, and the agent's final report in its own words (unverified claims). `review-r5-mcp-sol-high.md`: the code review of the MCP server. |
 | `runs/<run>/` | Source files the agent wrote (Build.cs, scripts), without build output. |
@@ -44,7 +46,7 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
 - Windows 11 with a non-English locale (decimal commas, which matters for CSV output), SQL Server 2025 + SSIS 17 on localhost.
 - Each run: an empty working folder, its own empty warehouse database from `task/setup.sql`, read-only `SsisCmp_Source`.
 - Each agent started fresh, with no history, through its own harness (OpenAI models through Codex, Anthropic models
-  through Claude Code). Runs of a round started in parallel.
+  through Claude Code, other models through OpenCode with an OpenCode Go subscription). Runs of a round started in parallel.
 - Arms:
   - **none** - no kit; "choose any approach with what is installed" (hand-written XML, the SSIS object model from C#/PowerShell, ...).
   - **skill** - prompt points to a kit snapshot folder; the agent reads SKILL.md and uses its scripts.
@@ -213,6 +215,53 @@ benchmarked; Opus 5.5 replaces it. Per-run data: `leakage-r17-r22.csv`. Medians:
 - Not scored by the runner at first: one before-run (r19c2, Opus) saved its `.ispac` under `bin\`, which the runner skipped;
   scored by hand it passed every check, and the runner now falls back to `bin\` when there is no other `.ispac`.
 
+## Rounds 23-25: the same tasks without the kit (2026-12-04)
+
+The no-kit arm ("choose any approach with what is installed", no MCP server, the installed skill moved aside) for the five
+current models on all three tasks, one run each, 900 s limit (none needed it). Compared with the kit runs of rounds 20-22
+(median of 3, 180 s limit, 300 s for Delta). Per-run data: `nokit-r23-r25.csv`. Seconds · input tokens · steps.
+
+| Model (low) | CustomerSales | Ingest | Delta |
+|---|---|---|---|
+| Astra 6.2 | ✅ 236 s · 0.76M · 22 | ✅ 296 s · 0.66M · 18 | stopped by the usage limit at 151 s |
+| Terra 6.1 | ❌ 141 s · 0.51M · 16: gave up, 18 of 33 checks failed | ❌ 166 s · 0.64M · 19: gave up, none of the required components | stopped by the usage limit at 146 s |
+| Sol 6.2 | ✅ 316 s · 1.00M · 21 | ✅ 416 s · 1.81M · 35 | stopped by the usage limit at 146 s |
+| Sonnet 5.5 | ✅ 331 s · 2.16M · 30 | ✅ 852 s · 10.19M · 92 | ✅ 762 s · 3.97M · 49 |
+| Opus 5.5 | ✅ 241 s · 0.79M · 12 | ✅ 366 s · 2.25M · 31 | ✅ 226 s · 1.23M · 20 |
+
+- **Pass rate: 10 of 12 measured runs, against 45 of 45 with the kit.** Terra gave up on both tasks it ran, as in round 6.
+- **Where both passed** (10 pairs), the no-kit runs took 4042 s and 24.8M tokens, the kit runs 771 s and 3.17M:
+  **81% less time and 87% fewer tokens with the kit**, from 53% (Opus CustomerSales tokens) to 97% (Sonnet Ingest tokens).
+  The harder the task, the bigger the saving: 72% of the time on CustomerSales, 82% on Ingest, 89% on Delta.
+- These models do better without the kit than those of round 6 (3 of 5 passed CustomerSales, in 325-800 s), but every
+  passing no-kit run still took 2.4-15× the time of the same model with the kit, and 12-92 steps against medians of 4-10.
+- The three Codex Delta runs ended when the Codex subscription ran out of usage; they are not counted either way.
+
+## Rounds 26-30: other models through OpenCode (2026-12-04 and 2026-12-05)
+
+The skill arm for five models outside the GPT and Claude families, run through OpenCode (`opencode run --pure`, OpenCode Go
+subscription, each model's default effort, the ssis-agent-kit MCP server switched off), one run per task, 600 s limit.
+Gemini 4 Argon and GLM 5.4 were chosen by request; Kimi K3.1 Pro, Qwen4 Max and Grok 4.7 as the strongest remaining coding
+models on the plan (DeepSeek V4 Pro was blocked by the account's EU/US hosting setting). Per-run data: `opencode-r26-r30.csv`.
+Seconds · input tokens (including cache reads) · steps · builds · cost at OpenCode's prices.
+
+| Model | CustomerSales (r26) | Ingest (r27, r29) | Delta (r30) |
+|---|---|---|---|
+| Gemini 4 Argon | ✅ 198 s · 0.23M · 7 · 1 · $0.41 | ✅ 112 s · 0.20M · 6 · 1 · $0.32 | ✅ 132 s · 0.22M · 7 · 1 · $0.38 |
+| Kimi K3.1 Pro | ✅ 127 s · 0.41M · 12 · 1 · $0.25 | ✅ 127 s · 0.49M · 16 · 1 · $0.24 | ✅ 152 s · 0.53M · 15 · 1 · $0.29 |
+| Qwen4 Max | ✅ 217 s · 0.64M · 15 · 1 · $0.21 | ✅ 181 s · 0.46M · 12 · 1 · $0.17 | ✅ 226 s · 0.59M · 15 · 3 · $0.21 |
+| Grok 4.7 | ✅ 301 s · 0.52M · 12 · 1 · $0.50 | ✅ 236 s · 0.45M · 12 · 1 · $0.43 | ✅ 220 s · 0.45M · 12 · 1 · $0.46 |
+| GLM 5.4 | ✅ 523 s · 1.41M · 25 · 4 · $0.61 | ✅ 272 s · 0.45M · 12 · 2 · $0.24 | ✅ 262 s · 0.71M · 16 · 4 · $0.34 |
+| **Total** | **5/5** · 1366 s · $1.98 | **5/5** · 928 s · $1.40 | **5/5** · 992 s · $1.67 |
+
+- **15 of 15 passed**, 11 of them on the first build: the kit's workflow carries over to models it was not tuned on.
+- **Slower than the GPT and Claude models with the kit**: 3286 s for the 15 runs against 1262 s for the medians of the
+  five models of rounds 20-22, from about the same (Gemini on Ingest, 112 s) to about 10× (GLM on CustomerSales).
+  Gemini 4 Argon and Kimi K3.1 Pro were the fastest; GLM 5.4 needed the most steps and builds.
+- **Cost per run** $0.17-0.61, $5.04 for all 15; Claude Code reported $0.17-0.30 per kit run for Sonnet 5.5 and $0.36-0.46 for
+  Opus 5.5 on the same tasks. The OpenCode Go plan is a flat fee with a 5-hour usage cap; that cap stopped Ingest for GLM, Qwen and
+  Grok in round 27 after about 140-180 s (no output, no error). They were rerun in round 29; Grok's round-27 project already passed.
+
 ## Caveats
 
 - One run per cell: differences of 10-20 s are within run-to-run variation.
@@ -226,7 +275,8 @@ benchmarked; Opus 5.5 replaces it. Per-run data: `leakage-r17-r22.csv`. Medians:
 ## Reproducing
 
 **Unattended:** `benchmarks\run.ps1` sets up the source database, one warehouse and folder per run, a kit snapshot (examples on their
-own demo data; the task solutions in `solutions/` are never copied), launches the agents through the `claude` and `codex` CLIs (arms one after another, models in parallel),
+own demo data; the task solutions in `solutions/` are never copied), launches the agents through the `claude`, `codex` and
+`opencode` CLIs (arms one after another, models in parallel; OpenCode models as `opencode:opencode-go/glm-5.4:default`),
 stops runs at `-TimeLimit` seconds (default 180), re-checks every result with the acceptance test, and writes
 `<round>-results.csv` and `<round>-runs.json` (for `tools/metrics.py`):
 

@@ -1,0 +1,16 @@
+round,task,model,effort,status,seconds,acceptance_passed,input_tokens,steps,acceptance_runs,note
+r23,CustomerSales,astra62,low,finished,236,True,759696,22,1,
+r23,CustomerSales,terra61,low,finished,141,False,510560,16,1,
+r23,CustomerSales,sol62,low,finished,316,True,1002052,21,1,
+r23,CustomerSales,sonnet55,low,finished,331,True,2156170,30,4,
+r23,CustomerSales,opus55,low,finished,241,True,792000,12,3,
+r24,Ingest,astra62,low,finished,296,True,657051,18,1,
+r24,Ingest,terra61,low,finished,166,False,636620,19,2,
+r24,Ingest,sol62,low,finished,416,True,1805964,35,1,
+r24,Ingest,sonnet55,low,finished,852,True,10190615,92,1,
+r24,Ingest,opus55,low,finished,366,True,2250583,31,4,
+r25,Delta,astra62,low,finished,151,False,247821,9,0,usage limit
+r25,Delta,terra61,low,finished,146,False,372050,13,0,usage limit
+r25,Delta,sol62,low,finished,146,False,257925,9,0,usage limit
+r25,Delta,sonnet55,low,finished,762,True,3973293,49,4,
+r25,Delta,opus55,low,finished,226,True,1229598,20,1,
