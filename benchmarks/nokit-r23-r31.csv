@@ -9,8 +9,11 @@ r24,Ingest,terra61,low,finished,166,False,636620,19,2,
 r24,Ingest,sol62,low,finished,416,True,1805964,35,1,
 r24,Ingest,sonnet55,low,finished,852,True,10190615,92,1,
 r24,Ingest,opus55,low,finished,366,True,2250583,31,4,
-r25,Delta,astra62,low,finished,151,False,247821,9,0,usage limit
-r25,Delta,terra61,low,finished,146,False,372050,13,0,usage limit
-r25,Delta,sol62,low,finished,146,False,257925,9,0,usage limit
+r25,Delta,astra62,low,finished,151,False,247821,9,0,usage limit; rerun in r31
+r25,Delta,terra61,low,finished,146,False,372050,13,0,usage limit; rerun in r31
+r25,Delta,sol62,low,finished,146,False,257925,9,0,usage limit; rerun in r31
 r25,Delta,sonnet55,low,finished,762,True,3973293,49,4,
 r25,Delta,opus55,low,finished,226,True,1229598,20,1,
+r31,Delta,astra62,low,finished,186,True,456394,14,2,
+r31,Delta,terra61,low,finished,361,True,1584791,39,2,
+r31,Delta,sol62,low,finished,231,True,867836,21,1,

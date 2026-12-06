@@ -4,23 +4,23 @@ Agent runs from 2026-11-20 to 2026-12-04 that shaped the kit. Each run asked one
 from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for future analysis: the tasks,
 the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
-**Main result (current kit, three tasks, low effort):** with the kit 45 of 45 runs passed; without it 10 of 12 measured
-runs. Where both passed, the kit saved **81% of the time (5.2× faster) and 87% of the input tokens**.
+**Main result (current kit, three tasks, low effort):** with the kit 45 of 45 runs passed; without it 13 of 15.
+Where both passed, the kit saved **78% of the time (4.6× faster) and 86% of the input tokens**.
 
 | Model (low) | CustomerSales: no kit → kit | Ingest: no kit → kit | Delta: no kit → kit |
 |---|---|---|---|
-| Astra 6.2 | 236 s · 0.76M → 100 s · 0.21M | 296 s · 0.66M → 105 s · 0.23M | not measured → 75 s · 0.16M |
-| Terra 6.1 | ❌ gave up at 141 s → ✅ 101 s · 0.22M | ❌ gave up at 166 s → ✅ 105 s · 0.31M | not measured → 110 s · 0.35M |
-| Sol 6.2 | 316 s · 1.00M → 100 s · 0.19M | 416 s · 1.81M → 106 s · 0.33M | not measured → 100 s · 0.29M |
+| Astra 6.2 | 236 s · 0.76M → 100 s · 0.21M | 296 s · 0.66M → 105 s · 0.23M | 186 s · 0.46M → 75 s · 0.16M |
+| Terra 6.1 | ❌ gave up at 141 s → ✅ 101 s · 0.22M | ❌ gave up at 166 s → ✅ 105 s · 0.31M | 361 s · 1.58M → 110 s · 0.35M |
+| Sol 6.2 | 316 s · 1.00M → 100 s · 0.19M | 416 s · 1.81M → 106 s · 0.33M | 231 s · 0.87M → 100 s · 0.29M |
 | Sonnet 5.5 | 331 s · 2.16M → 55 s · 0.38M | 852 s · 10.19M → 75 s · 0.31M | 762 s · 3.97M → 50 s · 0.37M |
 | Opus 5.5 | 241 s · 0.79M → 55 s · 0.37M | 366 s · 2.25M → 65 s · 0.31M | 226 s · 1.23M → 60 s · 0.47M |
-| **Passed** | **4/5 → 15/15** | **4/5 → 15/15** | **2/2 → 15/15** |
-| **Both passed: saved** | **time 72% · tokens 76%** | **time 82% · tokens 92%** | **time 89% · tokens 84%** |
+| **Passed** | **4/5 → 15/15** | **4/5 → 15/15** | **5/5 → 15/15** |
+| **Both passed: saved** | **time 72% · tokens 76%** | **time 82% · tokens 92%** | **time 78% · tokens 80%** |
 
 Times are the whole run, from the agent's start until it finished with a project that passed the acceptance test (ALL
 PASSED): reading the spec, writing and building the project, running the packages, running the acceptance test and
-writing its report. Kit: median of 3 runs (rounds 20-22, 2026-12-03); no kit: one run (rounds 23-25, 2026-12-04). Tokens
-are input tokens (Claude: including cache reads). "Not measured": the Codex subscription's usage limit stopped those runs.
+writing its report. Kit: median of 3 runs (rounds 20-22, 2026-12-03); no kit: one run (rounds 23-25, 2026-12-04, and
+round 31 for the Codex models' Delta, 2026-12-06). Tokens are input tokens (Claude: including cache reads).
 Every pass was re-checked independently with the same acceptance test. Details below.
 
 ## Folder
@@ -32,7 +32,7 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
-| `nokit-r23-r25.csv`, `opencode-r26-r30.csv` | The no-kit runs of rounds 23-25 and the OpenCode Go kit runs of rounds 26-30. |
+| `nokit-r23-r31.csv`, `opencode-r26-r30.csv` | The no-kit runs of rounds 23-25 and 31 and the OpenCode Go kit runs of rounds 26-30. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
 | `reports/` | One file per run: settings, the prompt, and the agent's final report in its own words (unverified claims). `review-r5-mcp-sol-high.md`: the code review of the MCP server. |
 | `runs/<run>/` | Source files the agent wrote (Build.cs, scripts), without build output. |
@@ -215,27 +215,29 @@ benchmarked; Opus 5.5 replaces it. Per-run data: `leakage-r17-r22.csv`. Medians:
 - Not scored by the runner at first: one before-run (r19c2, Opus) saved its `.ispac` under `bin\`, which the runner skipped;
   scored by hand it passed every check, and the runner now falls back to `bin\` when there is no other `.ispac`.
 
-## Rounds 23-25: the same tasks without the kit (2026-12-04)
+## Rounds 23-25 and 31: the same tasks without the kit (2026-12-04 and 2026-12-06)
 
 The no-kit arm ("choose any approach with what is installed", no MCP server, the installed skill moved aside) for the five
 current models on all three tasks, one run each, 900 s limit (none needed it). Compared with the kit runs of rounds 20-22
-(median of 3, 180 s limit, 300 s for Delta). Per-run data: `nokit-r23-r25.csv`. Seconds · input tokens · steps.
+(median of 3, 180 s limit, 300 s for Delta). The Codex models' Delta runs of round 25 hit the Codex usage limit after
+about 150 s and were rerun as round 31. Per-run data: `nokit-r23-r31.csv`. Seconds · input tokens · steps.
 
 | Model (low) | CustomerSales | Ingest | Delta |
 |---|---|---|---|
-| Astra 6.2 | ✅ 236 s · 0.76M · 22 | ✅ 296 s · 0.66M · 18 | stopped by the usage limit at 151 s |
-| Terra 6.1 | ❌ 141 s · 0.51M · 16: gave up, 18 of 33 checks failed | ❌ 166 s · 0.64M · 19: gave up, none of the required components | stopped by the usage limit at 146 s |
-| Sol 6.2 | ✅ 316 s · 1.00M · 21 | ✅ 416 s · 1.81M · 35 | stopped by the usage limit at 146 s |
+| Astra 6.2 | ✅ 236 s · 0.76M · 22 | ✅ 296 s · 0.66M · 18 | ✅ 186 s · 0.46M · 14 (r31) |
+| Terra 6.1 | ❌ 141 s · 0.51M · 16: gave up, 18 of 33 checks failed | ❌ 166 s · 0.64M · 19: gave up, none of the required components | ✅ 361 s · 1.58M · 39 (r31) |
+| Sol 6.2 | ✅ 316 s · 1.00M · 21 | ✅ 416 s · 1.81M · 35 | ✅ 231 s · 0.87M · 21 (r31) |
 | Sonnet 5.5 | ✅ 331 s · 2.16M · 30 | ✅ 852 s · 10.19M · 92 | ✅ 762 s · 3.97M · 49 |
 | Opus 5.5 | ✅ 241 s · 0.79M · 12 | ✅ 366 s · 2.25M · 31 | ✅ 226 s · 1.23M · 20 |
 
-- **Pass rate: 10 of 12 measured runs, against 45 of 45 with the kit.** Terra gave up on both tasks it ran, as in round 6.
-- **Where both passed** (10 pairs), the no-kit runs took 4042 s and 24.8M tokens, the kit runs 771 s and 3.17M:
-  **81% less time and 87% fewer tokens with the kit**, from 53% (Opus CustomerSales tokens) to 97% (Sonnet Ingest tokens).
-  The harder the task, the bigger the saving: 72% of the time on CustomerSales, 82% on Ingest, 89% on Delta.
+- **Pass rate: 13 of 15, against 45 of 45 with the kit.** Terra gave up on CustomerSales and Ingest (as in round 6),
+  but passed Delta.
+- **Where both passed** (13 pairs), the no-kit runs took 4820 s and 27.7M tokens, the kit runs 1056 s and 3.97M:
+  **78% less time and 86% fewer tokens with the kit**, from 53% (Opus CustomerSales tokens) to 97% (Sonnet Ingest tokens).
+  Per task: 72% of the time on CustomerSales, 82% on Ingest, 78% on Delta. The Claude models gained most (73-93% of the
+  time); the GPT models 57-75%.
 - These models do better without the kit than those of round 6 (3 of 5 passed CustomerSales, in 325-800 s), but every
-  passing no-kit run still took 2.4-15× the time of the same model with the kit, and 12-92 steps against medians of 4-10.
-- The three Codex Delta runs ended when the Codex subscription ran out of usage; they are not counted either way.
+  passing no-kit run still took 2.3-15× the time of the same model with the kit, and 12-92 steps against medians of 4-10.
 
 ## Rounds 26-30: other models through OpenCode (2026-12-04 and 2026-12-05)
 

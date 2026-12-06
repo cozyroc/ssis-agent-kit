@@ -37,20 +37,23 @@ acceptance test passes. The test runs the packages and checks every value agains
   For Loop (29 checks).
 - **Delta**: an incremental load with a watermark, MERGE and branches on row count and failure.
 
-All runs are at low reasoning effort, on 2026-12-03 and 2026-12-04. With the kit: the median of 3 runs per model and task
-(rounds 20-22). Without it: 1 run each (rounds 23-25). Time is the whole run, from start until the agent finished with a
-passing project; tokens are input tokens.
+All runs are at low reasoning effort, from 2026-12-03 to 2026-12-06. With the kit: the median of 3 runs per model and task
+(rounds 20-22). Without it: 1 run each (rounds 23-25 and 31). Time is the whole run, from start until the agent finished
+with a passing project; tokens are input tokens.
 
-**Without the kit: 10 of 12 measured runs passed. With it: 45 of 45.**
+**Without the kit: 13 of 15 runs passed. With it: 45 of 45.**
 
 | Model | Task | No kit | With the kit | Saved |
 |---|---|---|---|---|
 | Astra 6.2 | CustomerSales | 236 s · 0.76M tok | 100 s · 0.21M | **58% time · 72% tokens** |
 | | Ingest | 296 s · 0.66M | 105 s · 0.23M | **65% · 65%** |
+| | Delta | 186 s · 0.46M | 75 s · 0.16M | **60% · 65%** |
 | Terra 6.1 | CustomerSales | ❌ gave up at 141 s | ✅ 101 s · 0.22M | **fails without the kit** |
 | | Ingest | ❌ gave up at 166 s | ✅ 105 s · 0.31M | **fails without the kit** |
+| | Delta | 361 s · 1.58M | 110 s · 0.35M | **70% · 78%** |
 | Sol 6.2 | CustomerSales | 316 s · 1.00M | 100 s · 0.19M | **68% · 81%** |
 | | Ingest | 416 s · 1.81M | 106 s · 0.33M | **75% · 82%** |
+| | Delta | 231 s · 0.87M | 100 s · 0.29M | **57% · 67%** |
 | Sonnet 5.5 | CustomerSales | 331 s · 2.16M | 55 s · 0.38M | **83% · 82%** |
 | | Ingest | 852 s · 10.19M | 75 s · 0.31M | **91% · 97%** |
 | | Delta | 762 s · 3.97M | 50 s · 0.37M | **93% · 91%** |
@@ -58,9 +61,8 @@ passing project; tokens are input tokens.
 | | Ingest | 366 s · 2.25M | 65 s · 0.31M | **82% · 86%** |
 | | Delta | 226 s · 1.23M | 60 s · 0.47M | **73% · 62%** |
 
-**In total, for the 10 pairs where both passed: 4042 s and 24.8M tokens without the kit, 771 s and 3.17M tokens with it:
-81% less time (5.2× faster) and 87% fewer tokens.** The no-kit agents also took 12-92 steps per run, against medians of 4-10 with the kit.
-The Codex models' Delta runs without the kit hit the subscription's usage limit and are not counted.
+**In total, for the 13 pairs where both passed: 4820 s and 27.7M tokens without the kit, 1056 s and 3.97M tokens with it:
+78% less time (4.6× faster) and 86% fewer tokens.** The no-kit agents also took 12-92 steps per run, against medians of 4-10 with the kit.
 
 **Other models work too.** Through OpenCode (OpenCode Go), with the kit and the models' default effort, one run each
 (rounds 26-30), **15 of 15 runs passed**, most on their first build:
