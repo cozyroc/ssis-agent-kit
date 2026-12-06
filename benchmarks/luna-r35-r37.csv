@@ -1,0 +1,4 @@
+round,task,model,effort,status,seconds,acceptance,passed,input_tokens,output_tokens,steps,acceptance_runs,failed_builds
+r35,CustomerSales,gpt-6-luna,low,finished,190,ALL PASSED,True,675564,7149,17,1,1
+r36,Ingest,gpt-6-luna,low,finished,160,ALL PASSED,True,716083,4641,18,1,1
+r37,Delta,gpt-6-luna,low,finished,175,ALL PASSED,True,656619,7145,16,1,2

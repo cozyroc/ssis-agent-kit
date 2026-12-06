@@ -32,7 +32,7 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
-| `nokit-r23-r31.csv`, `opencode-r26-r30.csv` | The no-kit runs of rounds 23-25 and 31 and the OpenCode Go kit runs of rounds 26-30. |
+| `nokit-r23-r31.csv`, `opencode-r26-r30.csv`, `luna-r35-r37.csv` | The no-kit runs of rounds 23-25 and 31, the OpenCode Go kit runs of rounds 26-30 and the Luna 6 low kit runs of rounds 35-37. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
 | `reports/` | One file per run: settings, the prompt, and the agent's final report in its own words (unverified claims). `review-r5-mcp-sol-high.md`: the code review of the MCP server. |
 | `runs/<run>/` | Source files the agent wrote (Build.cs, scripts), without build output. |
@@ -61,7 +61,7 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
   pipeline COM calls failing from PowerShell, Aggregate output types (`DT_UI8` for counts), Lookup/Derived Column error
   dispositions, project connections not resolving, and the test machine's locale writing decimal commas into the CSV. With the kit, low effort was enough for all five models.
 - **Minimal effort per model:** with the kit, low for Astra, Terra, Sol, Sonnet and Haiku; Luna 6 needed high
-  (low and medium stopped early claiming they were blocked). Without the kit, low works for Astra/Sol/Sonnet (slowly) but not for Terra or Haiku.
+  with kit v1 (low and medium stopped early claiming they were blocked), but low passed every task with the current kit (rounds 35-37). Without the kit, low works for Astra/Sol/Sonnet (slowly) but not for Terra or Haiku.
 - **Skill vs MCP:** same pass rate and, with the current kit (r15), about the same cost: the MCP took 2% more time and 3% fewer
   tokens. With the first MCP version (r4 vs r5) it took 12% more time and 22% more tokens; the one-call build, run and `.dtproj`
   (r10) closed the gap. Since r4 the skill arm got slower (410 -> 465 s) and costlier (1.47M -> 1.88M tokens, mostly Haiku
@@ -263,6 +263,22 @@ Seconds · input tokens (including cache reads) · steps · builds · cost at Op
 - **Cost per run** $0.17-0.61, $5.04 for all 15; Claude Code reported $0.17-0.30 per kit run for Sonnet 5.5 and $0.36-0.46 for
   Opus 5.5 on the same tasks. The OpenCode Go plan is a flat fee with a 5-hour usage cap; that cap stopped Ingest for GLM, Qwen and
   Grok in round 27 after about 140-180 s (no output, no error). They were rerun in round 29; Grok's round-27 project already passed.
+
+## Rounds 35-37: Luna 6 with the kit (2026-12-06)
+
+Luna 6 (`gpt-6-luna`, Codex) had stopped early at low effort with kit v1 (round 3). With the current kit, the skill arm at
+low effort, one run per task, 600 s limit, it passed all three. Per-run data: `luna-r35-r37.csv`. Seconds · input tokens · steps.
+
+| Task | Luna 6 low | Astra, Terra, Sol low (median, rounds 20-22) |
+|---|---|---|
+| CustomerSales (r35) | ✅ 190 s · 0.68M · 17 | 100-101 s · 0.19-0.22M |
+| Ingest (r36) | ✅ 160 s · 0.72M · 18 | 105-106 s · 0.23-0.33M |
+| Delta (r37) | ✅ 175 s · 0.66M · 16 | 75-110 s · 0.16-0.35M |
+
+- Each run passed its first acceptance run, after one or two failed builds.
+- Against Astra, Terra and Sol: about 1.5-2.3× the time and 2-4× the input tokens, and 16-18 steps against medians of 4-10.
+- Extra-high effort (rounds 32-34, not in the CSV) also passed all three but was much slower: 291-326 s per task, with
+  0.45-0.57M input tokens. Low is the better setting.
 
 ## Caveats
 

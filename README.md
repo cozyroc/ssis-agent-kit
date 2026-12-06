@@ -64,6 +64,10 @@ with a passing project; tokens are input tokens.
 **In total, for the 13 pairs where both passed: 4820 s and 27.7M tokens without the kit, 1056 s and 3.97M tokens with it:
 78% less time (4.6× faster) and 86% fewer tokens.** The no-kit agents also took 12-92 steps per run, against medians of 4-10 with the kit.
 
+**Luna 6** (low effort, with the kit, one run each, rounds 35-37) passed all three tasks: CustomerSales 190 s · 0.68M,
+Ingest 160 s · 0.72M, Delta 175 s · 0.66M. That is 1.5-2.3× the time and 2-4× the tokens of Astra, Terra and Sol.
+Extra-high effort also passed but was much slower (291-326 s per task).
+
 **Other models work too.** Through OpenCode (OpenCode Go), with the kit and the models' default effort, one run each
 (rounds 26-30), **15 of 15 runs passed**, most on their first build:
 
