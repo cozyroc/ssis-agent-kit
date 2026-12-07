@@ -54,6 +54,9 @@ with a passing project; tokens are input tokens.
 | Sol 6.2 | CustomerSales | 316 s · 1.00M | 100 s · 0.19M | **68% · 81%** |
 | | Ingest | 416 s · 1.81M | 106 s · 0.33M | **75% · 82%** |
 | | Delta | 231 s · 0.87M | 100 s · 0.29M | **57% · 67%** |
+| Luna 6 | CustomerSales | not run | 190 s · 0.68M | |
+| | Ingest | not run | 160 s · 0.72M | |
+| | Delta | not run | 175 s · 0.66M | |
 | Sonnet 5.5 | CustomerSales | 331 s · 2.16M | 55 s · 0.38M | **83% · 82%** |
 | | Ingest | 852 s · 10.19M | 75 s · 0.31M | **91% · 97%** |
 | | Delta | 762 s · 3.97M | 50 s · 0.37M | **93% · 91%** |
@@ -64,9 +67,8 @@ with a passing project; tokens are input tokens.
 **In total, for the 13 pairs where both passed: 4820 s and 27.7M tokens without the kit, 1056 s and 3.97M tokens with it:
 78% less time (4.6× faster) and 86% fewer tokens.** The no-kit agents also took 12-92 steps per run, against medians of 4-10 with the kit.
 
-**Luna 6** (low effort, with the kit, one run each, rounds 35-37) passed all three tasks: CustomerSales 190 s · 0.68M,
-Ingest 160 s · 0.72M, Delta 175 s · 0.66M. That is 1.5-2.3× the time and 2-4× the tokens of Astra, Terra and Sol.
-Extra-high effort also passed but was much slower (291-326 s per task).
+**Luna 6** was added later (rounds 35-37): one run per task with the kit, all passed, not in the totals. It took
+1.5-2.3× the time and 2-4× the tokens of Astra, Terra and Sol. Extra-high effort also passed but was much slower (291-326 s per task).
 
 **Other models work too.** Through OpenCode (OpenCode Go), with the kit and the models' default effort, one run each
 (rounds 26-30), **15 of 15 runs passed**, most on their first build:
