@@ -32,11 +32,12 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
-| `nokit-r23-r31.csv`, `opencode-r26-r30.csv`, `luna-r35-r37.csv` | The no-kit runs of rounds 23-25 and 31, the OpenCode Go kit runs of rounds 26-30 and the Luna 6 low kit runs of rounds 35-37. |
+| `nokit-r23-r40.csv`, `opencode-r26-r30.csv`, `luna-r35-r37.csv` | The no-kit runs of rounds 23-25, 31 and 38-40, the OpenCode Go kit runs of rounds 26-30 and the Luna 6 low kit runs of rounds 35-37. |
+| `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
 | `reports/` | One file per run: settings, the prompt, and the agent's final report in its own words (unverified claims). `review-r5-mcp-sol-high.md`: the code review of the MCP server. |
 | `runs/<run>/` | Source files the agent wrote (Build.cs, scripts), without build output. |
-| `tools/metrics.py` | Recomputes `results.csv` from Codex rollouts and Claude Code transcripts (the logs are not in the repo). Times in `results.csv` are in minutes. |
+| `tools/metrics.py` | Recomputes `results.csv` from Codex rollouts and Claude Code transcripts (the logs are not in the repo): times (in minutes), steps, tokens, cached tokens and cost (prices in its `PRICES` table). |
 
 Local paths in copied files are rewritten to placeholders: `<bench>` is the benchmark folder, `<kit>` the kit's folder,
 `<repos>` the folder that holds both.
@@ -61,7 +62,7 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
   pipeline COM calls failing from PowerShell, Aggregate output types (`DT_UI8` for counts), Lookup/Derived Column error
   dispositions, project connections not resolving, and the test machine's locale writing decimal commas into the CSV. With the kit, low effort was enough for all five models.
 - **Minimal effort per model:** with the kit, low for Astra, Terra, Sol, Sonnet and Haiku; Luna 6 needed high
-  with kit v1 (low and medium stopped early claiming they were blocked), but low passed every task with the current kit (rounds 35-37). Without the kit, low works for Astra/Sol/Sonnet (slowly) but not for Terra or Haiku.
+  with kit v1 (low and medium stopped early claiming they were blocked), but low passed every task with the current kit (rounds 35-37). Without the kit, low works for Astra/Sol/Sonnet (slowly) but not for Terra, Luna or Haiku.
 - **Skill vs MCP:** same pass rate and, with the current kit (r15), about the same cost: the MCP took 2% more time and 3% fewer
   tokens. With the first MCP version (r4 vs r5) it took 12% more time and 22% more tokens; the one-call build, run and `.dtproj`
   (r10) closed the gap. Since r4 the skill arm got slower (410 -> 465 s) and costlier (1.47M -> 1.88M tokens, mostly Haiku
@@ -220,7 +221,7 @@ benchmarked; Opus 5.5 replaces it. Per-run data: `leakage-r17-r22.csv`. Medians:
 The no-kit arm ("choose any approach with what is installed", no MCP server, the installed skill moved aside) for the five
 current models on all three tasks, one run each, 900 s limit (none needed it). Compared with the kit runs of rounds 20-22
 (median of 3, 180 s limit, 300 s for Delta). The Codex models' Delta runs of round 25 hit the Codex usage limit after
-about 150 s and were rerun as round 31. Per-run data: `nokit-r23-r31.csv`. Seconds · input tokens · steps.
+about 150 s and were rerun as round 31. Luna 6 was added as rounds 38-40 (see below). Per-run data: `nokit-r23-r40.csv`. Seconds · input tokens · steps.
 
 | Model (low) | CustomerSales | Ingest | Delta |
 |---|---|---|---|
@@ -264,7 +265,7 @@ Seconds · input tokens (including cache reads) · steps · builds · cost at Op
   Opus 5.5 on the same tasks. The OpenCode Go plan is a flat fee with a 5-hour usage cap; that cap stopped Ingest for GLM, Qwen and
   Grok in round 27 after about 140-180 s (no output, no error). They were rerun in round 29; Grok's round-27 project already passed.
 
-## Rounds 35-37: Luna 6 with the kit (2026-12-06)
+## Rounds 35-40: Luna 6 with and without the kit (2026-12-06 and 2026-12-07)
 
 Luna 6 (`gpt-6-luna`, Codex) had stopped early at low effort with kit v1 (round 3). With the current kit, the skill arm at
 low effort, one run per task, 600 s limit, it passed all three. Per-run data: `luna-r35-r37.csv`. Seconds · input tokens · steps.
@@ -279,6 +280,28 @@ low effort, one run per task, 600 s limit, it passed all three. Per-run data: `l
 - Against Astra, Terra and Sol: about 1.5-2.3× the time and 2-4× the input tokens, and 16-18 steps against medians of 4-10.
 - Extra-high effort (rounds 32-34, not in the CSV) also passed all three but was much slower: 291-326 s per task, with
   0.45-0.57M input tokens. Low is the better setting.
+
+**Without the kit** (rounds 38-40, low effort, 900 s limit like rounds 23-25), Luna 6 failed all three, without producing a
+project: on CustomerSales it gave up after 837 s and 144 steps (pipeline component calls failing), on Ingest it was stopped
+at 900 s after 144 steps, on Delta it gave up after 331 s and 48 steps with the Data Flow unfinished. It read 8.8M, 7.3M
+and 2.0M input tokens, against 0.66-0.72M for the passing kit runs.
+
+## Cost (rounds 20-40)
+
+The main README ranks the models by what the three tasks cost with the kit. Each run's cost comes from its own logs
+(`tools/metrics.py`): uncached input, cached input and output tokens (and Claude's cache writes) at API list prices per 1M
+tokens. Claude, from Anthropic: Opus 5.5 $4 / $0.20 cached / $20 output, Sonnet 5.5 $2 / $0.10 / $10. GPT, from third-party
+price lists of December 2026 (OpenAI's page was not reachable): Astra 6.2 $8 / $0.40 / $40, Sol 6.2 $2 / $0.10 / $10,
+Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are at OpenCode's own prices. Per-run data:
+`costs-r20-r40.csv`.
+
+- 87-99% of the input tokens were cached reads, so cost falls less than tokens: for the 13 pairs where both arms passed,
+  the kit cut tokens by 86% and cost by 71% ($10.59 -> $3.03).
+- For Sonnet and Opus the computed kit-run medians ($0.19-0.21 and $0.36-0.41) fall within the costs Claude Code itself
+  reported for these runs ($0.17-0.30 and $0.36-0.46).
+- With the kit the cheapest way through all three tasks was Luna 6 ($0.05, 525 s), then Terra 6.1 ($0.15) and Sol 6.2
+  ($0.29); the fastest were Sonnet 5.5 and Opus 5.5 (180 s each, $0.60 and $1.17). Without the kit Luna and Terra, the
+  two cheapest, failed 4 of their 6 runs.
 
 ## Caveats
 

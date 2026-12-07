@@ -17,3 +17,6 @@ r25,Delta,opus55,low,finished,226,True,1229598,20,1,
 r31,Delta,astra62,low,finished,186,True,456394,14,2,
 r31,Delta,terra61,low,finished,361,True,1584791,39,2,
 r31,Delta,sol62,low,finished,231,True,867836,21,1,
+r38,CustomerSales,luna6,low,finished,837,False,8794592,144,0,gave up: pipeline component host errors; no project
+r39,Ingest,luna6,low,timeout,900,False,7277027,144,0,stopped at the 900 s limit; no project
+r40,Delta,luna6,low,finished,331,False,1956598,48,0,gave up: Data Flow metadata unfinished; no project
