@@ -45,21 +45,21 @@ reachable).
 
 **Without the kit: 13 of 18 runs passed. With it: 48 of 48.**
 
-**Cost to get the job done** (all three tasks with the kit, cheapest first):
+**Cost to get the job done** (totals for all three tasks; every model passed 3/3 with the kit; sorted by kit cost, cheapest first):
 
-| Model | With the kit: 3 tasks | Without the kit: 3 tasks |
-|---|---|---|
-| Luna 6 | ✅ 3/3 · 525 s · **$0.05** | ❌ 0/3 · $0.25 spent |
-| Terra 6.1 | ✅ 3/3 · 316 s · **$0.15** | ❌ 1/3 · $0.32 spent |
-| Sol 6.2 | ✅ 3/3 · 306 s · **$0.29** | 3/3 · 963 s · $0.97 |
-| Qwen4 Max¹ | ✅ 3/3 · 624 s · **$0.59** | not run |
-| Sonnet 5.5 | ✅ 3/3 · 180 s · **$0.60** | 3/3 · 1945 s · $4.21 |
-| Kimi K3.1 Pro¹ | ✅ 3/3 · 406 s · **$0.78** | not run |
-| Astra 6.2 | ✅ 3/3 · 280 s · **$0.92** | 3/3 · 718 s · $1.90 |
-| Gemini 4 Argon¹ | ✅ 3/3 · 442 s · **$1.11** | not run |
-| Opus 5.5 | ✅ 3/3 · 180 s · **$1.17** | 3/3 · 833 s · $3.34 |
-| GLM 5.4¹ | ✅ 3/3 · 1057 s · **$1.19** | not run |
-| Grok 4.7¹ | ✅ 3/3 · 757 s · **$1.39** | not run |
+| Model | Kit: cost ($) | Kit: time (s) | No kit: passed | No kit: time (s) | No kit: cost ($) |
+|---|--:|--:|---|--:|--:|
+| Luna 6 | **0.05** | 525 | ❌ 0/3 | — | 0.25 spent |
+| Terra 6.1 | **0.15** | 316 | ❌ 1/3 | — | 0.32 spent |
+| Sol 6.2 | **0.29** | 306 | ✅ 3/3 | 963 | 0.97 |
+| Qwen4 Max¹ | **0.59** | 624 | not run |  |  |
+| Sonnet 5.5 | **0.60** | 180 | ✅ 3/3 | 1945 | 4.21 |
+| Kimi K3.1 Pro¹ | **0.78** | 406 | not run |  |  |
+| Astra 6.2 | **0.92** | 280 | ✅ 3/3 | 718 | 1.90 |
+| Gemini 4 Argon¹ | **1.11** | 442 | not run |  |  |
+| Opus 5.5 | **1.17** | 180 | ✅ 3/3 | 833 | 3.34 |
+| GLM 5.4¹ | **1.19** | 1057 | not run |  |  |
+| Grok 4.7¹ | **1.39** | 757 | not run |  |  |
 
 ¹ Through OpenCode (OpenCode Go) at its prices, each model's default effort, 1 run per task (rounds 26-30).
 
