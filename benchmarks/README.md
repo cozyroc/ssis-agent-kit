@@ -47,6 +47,7 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `heldout-r47-r52.csv` | The held-out runs of rounds 47-52 (Opus 5.5 and Sonnet 5.5, with and without the kit), same columns as `costs-r20-r40.csv`. |
 | `regress-r53-r58.csv` | Rounds 53-58: every task of the development set and held-out set 1 again with the kit after the set-1 kit changes (Opus 5.5 and Sonnet 5.5). |
 | `task-regions`, `task-widereport`, `task-restart` | Held-out set 2, written after set 1 and not used to change the kit. |
+| `heldout-r59-r76.csv` | The held-out set 2 runs of rounds 59-76 (Opus 5.5 and Sonnet 5.5, three runs per task and arm). |
 | `opencode-nokit-r41-r43.csv` | Qwen4 Max and Kimi K3.1 Pro without the kit (rounds 41-43; round 43 hit the OpenCode Go usage limit and does not count). |
 | `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
@@ -352,6 +353,33 @@ held-out set 1 exposed), Opus 5.5 and Sonnet 5.5 (low effort, one run each) ran 
 - Set 1 got cheaper, mostly on Change (Opus $0.67 -> $0.37, Sonnet $0.61 -> $0.35) where Sonnet read the new `ref/existing.md`.
   **This is not a held-out result any more**: the kit was changed because of these tasks. Held-out set 2 is the next fair test.
 - The agents read only their run folder, the task and the kit snapshot (checked in the transcripts).
+
+## Rounds 59-76: held-out set 2 (2026-12-07)
+
+Three tasks written after set 1 and kept unrun until the kit changes from set 1 were done; nothing learned while writing them
+went into the kit (`leakcheck.py` passes, and the kit has no helper for their Pivot, cache files, Foreach ADO loop or checkpoints).
+Opus 5.5 and Sonnet 5.5, low effort, three runs per task and arm, kit and no-kit rounds alternating.
+
+- **Regions** (SQL Server 2019): a Cache Transform writes a product cache file, a Foreach ADO loop runs a child package per
+  active region, the child's Lookup reads the cache file.
+- **WideReport** (2025): Aggregate and Pivot into a table and a byte-exact fixed-width file.
+- **Restart** (2025): checkpoints, an Execute Process Task, a step that fails on a switch; the rerun continues from it.
+
+| Task | Kit: passed, time, cost | No kit: passed, time, cost | Time saved | Cost saved |
+|---|---|---|---|---|
+| Regions | 6/6, 822 s, $4.09 | 6/6, 1776 s, $6.29 | 54% | 35% |
+| WideReport | 6/6, 590 s, $2.65 | 6/6, 882 s, $3.33 | 33% | 20% |
+| Restart | 6/6, 470 s, $2.03 | 6/6, 622 s, $2.46 | 24% | 17% |
+| **All** | **18/18, 1882 s, $8.77** | **18/18, 3280 s, $12.08** | **43%** | **27%** |
+
+- Opus saved 45% of the time and 33% of the cost; Sonnet 38% and 12%.
+- Every run passed either way: on these tasks the strong models do not need the kit to succeed, it makes them faster and cheaper.
+  Weaker models (where the kit made the difference on the development tasks) were not run on set 2 yet.
+- The first attempt at rounds 60-76 hit the Claude usage limit and failed after one turn; those attempts were discarded and the
+  rounds rerun. The cost figures use each run's last transcript.
+- **Integrity:** no agent read anything outside its run folder, the task copy and the kit snapshot. Two no-kit agents listed the
+  server's databases and saw the names of the reference databases used to check the reference solutions, but queried none of
+  them; those databases are now dropped.
 
 ## Cost (rounds 20-40)
 

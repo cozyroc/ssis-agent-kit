@@ -95,8 +95,10 @@ a run with no new orders, and a run with the watermark set back so the load hits
 <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/setup.sql">database setup</a></p>
 </section>
 <h2 id="heldout">Held-out tasks</h2>
-<p class="muted">Written after the kit was frozen (2026-12-07) and never used to change it, to measure how the kit does on work it
-was not tuned for. Each has a reference solution that passes its test.</p>
+<p class="muted">Written to measure how the kit does on work it was not tuned for. Each has a reference solution that passes its
+test. <b>Set 1</b> (Dimension, Reconcile, Change) was held out when it ran and then used to improve the kit (opening existing
+projects, Unpivot, event handlers, flat-file locales). <b>Set 2</b> (Regions, WideReport, Restart) was written next and never used
+to change the kit.</p>
 
 <section class="task" id="dimension">
 <h2>Dimension</h2>
@@ -133,6 +135,41 @@ was not tuned for. Each has a reference solution that passes its test.</p>
   <li>Package IDs and the names of existing tasks and components must stay, as deployment and monitoring depend on them.</li>
 </ul>
 <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="regions">
+<h2>Regions</h2>
+<p class="muted">Set 2 · a parent loop over regions, a child package, a cache file, for SQL Server 2019 · 33 checks</p>
+<ul>
+  <li><code>Main.dtsx</code> writes the product list to a cache file with the <b>Cache Transform</b>, reads the active regions into a
+    variable and loops over them with a <b>Foreach ADO</b> loop, running <code>LoadRegion.dtsx</code> per region with an Execute Package Task.</li>
+  <li>The child reloads one region; its Lookup reads the <b>cache file</b>, not the database. Unknown products go to a reject table.</li>
+  <li>The test runs Main, changes products, sales and active regions, runs Main again, runs the child alone for one region, and runs Main once more.</li>
+</ul>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="widereport">
+<h2>WideReport</h2>
+<p class="muted">Set 2 · years into columns, a fixed-width file · 13 checks</p>
+<ul>
+  <li>Sales lines are summed per product and year and turned into one column per year with the <b>Pivot</b> transformation.</li>
+  <li>The result replaces a report table and is written to a <b>fixed-width file</b> named after the run date, compared byte for
+    byte: right-aligned amounts, two decimals, blanks for missing years.</li>
+</ul>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="restart">
+<h2>Restart</h2>
+<p class="muted">Set 2 · checkpoints, an external program, a failing step · 27 checks</p>
+<ul>
+  <li>Four steps: extract to staging, notify through a batch file run by an <b>Execute Process Task</b>, publish with a stored
+    procedure, log the finish.</li>
+  <li>With <b>checkpoints</b>, a run that fails at publish continues from publish when it is started again: no second extract, no
+    second notification. A successful run leaves no checkpoint behind.</li>
+</ul>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/setup.sql">database setup</a></p>
 </section>
 </main>
 </body>

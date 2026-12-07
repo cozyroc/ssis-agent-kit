@@ -34,8 +34,9 @@ Coding agents built SSIS projects from a written spec, with no Visual Studio
 - **Reliability:** with the kit, every run passed (63 of 63, 11 models). Without it, 59% did (13 of 22): Luna 6, Terra 6.1,
   Qwen4 Max and Kimi K3.1 Pro failed most tasks.
 - **Speed and cost:** on the three tasks the kit was developed on, it cut time by 78% and cost by 71% where both passed.
-  **These savings are overstated.** On three new held-out tasks the kit was never tuned on, Opus 5.5 and Sonnet 5.5 passed
-  every run with and without the kit, and the kit cut time by 36% and cost by 23%; on one of the three it was slower.
+  **These savings are overstated.** On tasks the kit was never tuned on, Opus 5.5 and Sonnet 5.5 passed every run with and
+  without the kit, and the kit cut time by 36% and cost by 23% (held-out set 1, one run each), then by 43% and 27% (held-out
+  set 2, three runs each, after the kit learned from set 1).
 - **Cheapest with the kit:** Luna 6 at $0.05 for the three development tasks. **Fastest:** Sonnet 5.5 and Opus 5.5 at 3 minutes.
 
 Sortable results by model, task and run: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.

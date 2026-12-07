@@ -16,8 +16,8 @@
 
 <div class="kpis" id="kpis"></div>
 <p class="note"><b>These savings are overstated.</b> The kit was developed on these three tasks, so they flatter it.
-On three new <a href="#heldout">held-out tasks</a> the kit was never tuned on, Opus 5.5 and Sonnet 5.5 passed every run with and
-without the kit, and the kit saved about a third of the time and a quarter of the cost.</p>
+On <a href="#heldout">held-out tasks</a> the kit was never tuned on, Opus 5.5 and Sonnet 5.5 passed every run with and
+without the kit, and the kit saved 36-43% of the time and 23-27% of the cost.</p>
 
 <h2>Models: the three development tasks</h2>
 <p class="muted">Each figure is the sum of the per-task medians. Cost is at API list prices.
@@ -32,16 +32,17 @@ Models marked <sup>¹</sup> ran through OpenCode with one run per task.</p>
 <p class="muted">Every single run, with cached and output tokens: <a href="runs.html">all runs</a>.</p>
 
 <h2 id="heldout">Held-out tasks</h2>
-<p class="muted">Three tasks written after the kit was frozen and never used to change it: Dimension (history for SQL Server 2019),
-Reconcile (statement vs ledger, Unpivot, an OnError handler) and Change (editing an existing project), described on
-<a href="tasks.html#heldout">the tasks page</a>. One run per model, task and arm, low effort, 15-minute limit.</p>
+<p class="muted">Tasks the kit was not tuned on, described on <a href="tasks.html#heldout">the tasks page</a>. Low effort.
+<b>Set 2</b> (Regions, WideReport, Restart; three runs per model, task and arm) was written after the kit learned from set 1 and
+never used to change it: the figures below are for set 2. <b>Set 1</b> (Dimension, Reconcile, Change; one run each) was held out
+when it ran (time saved 36%, cost 23%) and was used to improve the kit afterwards. Times and costs in the table are medians.</p>
 <div class="kpis" id="hkpis"></div>
 <div class="wrap"><table id="heldout-table"></table></div>
 
 <h2>About the numbers</h2>
 <ul>
   <li><b>Tasks:</b> CustomerSales, Ingest and Delta, the development tasks the kit was built and tuned on, and the held-out tasks
-    Dimension, Reconcile and Change, all described on <a href="tasks.html">the tasks page</a>. A run passes when the task's acceptance test passes.</li>
+    Dimension, Reconcile and Change (set 1) and Regions, WideReport and Restart (set 2), all described on <a href="tasks.html">the tasks page</a>. A run passes when the task's acceptance test passes.</li>
   <li><b>Time</b> is wall-clock seconds for the whole agent session. <b>Tokens</b> are input tokens, most of them cached.</li>
   <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the GPT models at prices from third-party price lists, and the OpenCode models at OpenCode's prices.</li>
   <li>Without the kit the agents had 15 minutes per task; a failed run still counts the money it spent.</li>
@@ -138,32 +139,38 @@ load().then(runs => {
 
 // ---- held-out tasks: one row per model and task, kit vs no kit side by side
 loadHeldout().then(runs => {
-  const one = (m, arm, t) => runs.find(r => r.model === m && r.arm === arm && r.task === t);
+  const med = (m, arm, t, k) => { const v = runs.filter(r => r.model === m && r.arm === arm && r.task === t).map(r => r[k]); return v.length ? median(v) : null; };
+  const pass = (m, arm, t) => { const v = runs.filter(r => r.model === m && r.arm === arm && r.task === t); return v.length ? v.filter(r => r.passed).length + "/" + v.length : ""; };
   const rows = [];
   for (const m of [...new Set(runs.map(r => r.model))]) for (const t of HELDOUT_TASKS) {
-    const k = one(m, "kit", t), n = one(m, "nokit", t);
-    if (!k && !n) continue;
-    rows.push({ model: name(m), task: t, kp: k && k.passed, kcost: k && k.cost, ksec: k && k.seconds, np: n && n.passed, ncost: n && n.cost, nsec: n && n.seconds,
-      save: k && n && k.passed && n.passed ? 1 - k.cost / n.cost : null, tsave: k && n && k.passed && n.passed ? 1 - k.seconds / n.seconds : null });
+    const set = (runs.find(r => r.task === t) || {}).set;
+    const kc = med(m, "kit", t, "cost"), ks = med(m, "kit", t, "seconds"), nc = med(m, "nokit", t, "cost"), ns = med(m, "nokit", t, "seconds");
+    if (kc == null && nc == null) continue;
+    rows.push({ set, model: name(m), task: t, kp: pass(m, "kit", t), kcost: kc, ksec: ks, np: pass(m, "nokit", t), ncost: nc, nsec: ns,
+      save: kc != null && nc ? 1 - kc / nc : null, tsave: ks != null && ns ? 1 - ks / ns : null });
   }
-  const res = p => p == null ? "" : p ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
   sortable(document.getElementById("heldout-table"), [
+    { key: "set", label: "Set", num: 1 },
     { key: "task", label: "Task" },
     { key: "model", label: "Model" },
-    { key: "kcost", label: "Cost", num: 1, html: r => res(r.kp) + " " + usd(r.kcost) },
+    { key: "kp", label: "Passed" },
+    { key: "kcost", label: "Cost", num: 1, fmt: usd },
     { key: "ksec", label: "Time", num: 1, fmt: secs },
-    { key: "ncost", label: "Cost", num: 1, html: r => res(r.np) + " " + usd(r.ncost) },
+    { key: "np", label: "Passed" },
+    { key: "ncost", label: "Cost", num: 1, fmt: usd },
     { key: "nsec", label: "Time", num: 1, fmt: secs },
     { key: "tsave", label: "Time saved", num: 1, html: r => r.tsave == null ? "" : `<span class="${r.tsave < 0 ? "bad" : ""}">${pct(r.tsave)}</span>` },
     { key: "save", label: "Cost saved", num: 1, html: r => r.save == null ? "" : `<span class="${r.save < 0 ? "bad" : ""}">${pct(r.save)}</span>` },
-  ], rows, "task", true, [["", 2], ["With the kit", 2], ["Without the kit", 2], ["", 2]]);
-  const sum = (arm, k) => runs.filter(r => r.arm === arm).reduce((s, r) => s + r[k], 0);
-  const passed = arm => runs.filter(r => r.arm === arm && r.passed).length + " / " + runs.filter(r => r.arm === arm).length;
+  ], rows, "set", false, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 2]]);
+  const s2 = runs.filter(r => r.set === 2);
+  const sum = (arm, k) => s2.filter(r => r.arm === arm).reduce((s, r) => s + r[k], 0);
+  const passed = arm => pct(s2.filter(r => r.arm === arm && r.passed).length / s2.filter(r => r.arm === arm).length) +
+    ` <small>of ${s2.filter(r => r.arm === arm).length}</small>`;
   document.getElementById("hkpis").innerHTML = [
-    [passed("kit"), "runs passed with the kit"],
-    [passed("nokit"), "runs passed without it"],
-    [pct(1 - sum("kit", "seconds") / sum("nokit", "seconds")), "less time with the kit"],
-    [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower cost with the kit"],
+    [passed("kit"), "set 2 runs passed with the kit"],
+    [passed("nokit"), "set 2 runs passed without it"],
+    [pct(1 - sum("kit", "seconds") / sum("nokit", "seconds")), "less time with the kit (set 2)"],
+    [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower cost with the kit (set 2)"],
   ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
 }).catch(e => { document.getElementById("hkpis").textContent = "Could not load the held-out data: " + e; });
 </script>

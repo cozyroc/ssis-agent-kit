@@ -51,15 +51,16 @@ function sortable(el, cols, rows, sortKey, asc, groups) {
 // OpenCode files: [file, arm]. Their rows count only when counted=True.
 const OPENCODE = [["opencode-r26-r30.csv", "kit"], ["opencode-nokit-r41-r43.csv", "nokit"]];
 
-// Held-out tasks: never used to develop the kit.
-const HELDOUT_TASKS = ["Dimension", "Reconcile", "Change"];
+// Held-out tasks. Set 1 was later used to improve the kit; set 2 was written after that and never used to change it.
+const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Change"]], ["heldout-r59-r76.csv", 2, ["Regions", "WideReport", "Restart"]]];
+const HELDOUT_TASKS = HELDOUT_SETS.flatMap(h => h[2]);
 async function loadHeldout() {
-  const text = await fetch("data/heldout-r47-r52.csv").then(r => r.text());
-  return parseCsv(text).map(r => ({
-    arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
+  const texts = await Promise.all(HELDOUT_SETS.map(h => fetch("data/" + h[0]).then(r => r.text())));
+  return texts.flatMap((text, i) => parseCsv(text).map(r => ({
+    set: HELDOUT_SETS[i][1], arm: r.arm, task: r.task, round: r.round, model: r.model.replace(/low$/, ""), oc: false, passed: r.passed === "True",
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
     steps: +r.steps, cost: +r.cost_usd
-  }));
+  })));
 }
 
 async function load() {
