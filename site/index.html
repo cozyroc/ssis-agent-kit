@@ -91,7 +91,7 @@ load().then(runs => {
     { key: "ncost", label: "Cost", num: 1, html: r => r.ncost == null ? "" : usd(r.ncost) + (r.npass < r.nn ? ' <span class="muted">spent</span>' : "") },
     { key: "nsec", label: "Time", num: 1, html: r => r.nsec == null ? (r.npass != null ? '<span class="muted">–</span>' : "") : secs(r.nsec) },
     { key: "ntok", label: "Input tokens", num: 1, fmt: mtok },
-    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? pct(r.save) + " of cost" : (r.npass != null ? '<span class="bad">fails without</span>' : "") },
+    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? `<span class="${r.save < 0 ? "bad" : "ok"}">${pct(r.save)}</span> of cost` : (r.npass != null ? '<span class="bad">fails without</span>' : "") },
   ], mrows, "kcost", true, [["", 1], ["With the kit", 4], ["Without the kit", 4], ["", 1]]);
 
   // ---- KPIs
@@ -135,7 +135,7 @@ load().then(runs => {
     { key: "nsec", label: "Time", num: 1, fmt: secs },
     { key: "ntok", label: "Input tokens", num: 1, fmt: mtok },
     { key: "nsteps", label: "Steps", num: 1 },
-    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? pct(r.save) + " of cost" : (r._n ? '<span class="bad">fails without</span>' : "") },
+    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? `<span class="${r.save < 0 ? "bad" : "ok"}">${pct(r.save)}</span> of cost` : (r._n ? '<span class="bad">fails without</span>' : "") },
   ], trows(TASKS[0]), "kcost", true, [["", 1], ["With the kit (median)", 5], ["Without the kit", 4], ["", 1]]);
   ptask.onchange = () => tt.set(trows(ptask.value));
 
@@ -163,8 +163,8 @@ loadHeldout().then(runs => {
     { key: "np", label: "Passed" },
     { key: "ncost", label: "Cost", num: 1, fmt: usd },
     { key: "nsec", label: "Time", num: 1, fmt: secs },
-    { key: "tsave", label: "Time saved", num: 1, html: r => r.tsave == null ? "" : `<span class="${r.tsave < 0 ? "bad" : ""}">${pct(r.tsave)}</span>` },
-    { key: "save", label: "Cost saved", num: 1, html: r => r.save == null ? "" : `<span class="${r.save < 0 ? "bad" : ""}">${pct(r.save)}</span>` },
+    { key: "tsave", label: "Time saved", num: 1, html: r => r.tsave == null ? "" : `<span class="${r.tsave < 0 ? "bad" : "ok"}">${pct(r.tsave)}</span>` },
+    { key: "save", label: "Cost saved", num: 1, html: r => r.save == null ? "" : `<span class="${r.save < 0 ? "bad" : "ok"}">${pct(r.save)}</span>` },
   ], rows, "set", false, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 2]]);
   const s2 = runs.filter(r => r.set === 2);
   const sum = (arm, k) => s2.filter(r => r.arm === arm).reduce((s, r) => s + r[k], 0);
