@@ -37,77 +37,17 @@ acceptance test passes. The test runs the packages and checks every value agains
   For Loop (29 checks).
 - **Delta**: an incremental load with a watermark, MERGE and branches on row count and failure.
 
-All runs are at low reasoning effort, from 2026-12-03 to 2026-12-07. With the kit: the median of 3 runs per model and task
-(rounds 20-22; Luna 6: 1 run, rounds 35-37). Without it: 1 run each (rounds 23-25, 31 and 38-40). Time is the whole run,
-from start until the agent finished with a passing project; tokens are input tokens. Cost is what the run's tokens cost at
-API list prices, cached input included (Claude: Anthropic's prices; GPT: third-party price lists, as OpenAI's page was not
-reachable).
+**Sortable results, per task and per run: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**
 
-**Without the kit: 13 of 18 runs passed. With it: 48 of 48.**
+All runs are at low reasoning effort, from 2026-12-03 to 2026-12-07. Cost is what each run's tokens cost at API list prices.
 
-**Cost to get the job done** (totals for all three tasks; every model passed 3/3 with the kit; sorted by kit cost, cheapest first):
-
-| Model | Kit: cost ($) | Kit: time (s) | No kit: passed | No kit: time (s) | No kit: cost ($) |
-|---|--:|--:|---|--:|--:|
-| Luna 6 | **0.05** | 525 | ❌ 0/3 | — | 0.25 spent |
-| Terra 6.1 | **0.15** | 316 | ❌ 1/3 | — | 0.32 spent |
-| Sol 6.2 | **0.29** | 306 | ✅ 3/3 | 963 | 0.97 |
-| Qwen4 Max¹ | **0.59** | 624 | not run |  |  |
-| Sonnet 5.5 | **0.60** | 180 | ✅ 3/3 | 1945 | 4.21 |
-| Kimi K3.1 Pro¹ | **0.78** | 406 | not run |  |  |
-| Astra 6.2 | **0.92** | 280 | ✅ 3/3 | 718 | 1.90 |
-| Gemini 4 Argon¹ | **1.11** | 442 | not run |  |  |
-| Opus 5.5 | **1.17** | 180 | ✅ 3/3 | 833 | 3.34 |
-| GLM 5.4¹ | **1.19** | 1057 | not run |  |  |
-| Grok 4.7¹ | **1.39** | 757 | not run |  |  |
-
-¹ Through OpenCode (OpenCode Go) at its prices, each model's default effort, 1 run per task (rounds 26-30).
-
-With the kit, every model passed every task; the cheapest runs were the small GPT models and the fastest were Sonnet and Opus.
-Without it, the two cheapest models could not do the job at all: Luna gave up or ran out of time on all three tasks, Terra on two.
-
-Per task (seconds · input tokens · cost), in the same order:
-
-| Model | Task | No kit | With the kit | Saved |
-|---|---|---|---|---|
-| Luna 6 | CustomerSales | ❌ gave up at 837 s · 8.79M · $0.12 | ✅ 190 s · 0.68M · $0.017 | **fails without the kit** |
-| | Ingest | ❌ out of time at 900 s · 7.28M · $0.10 | ✅ 160 s · 0.72M · $0.016 | **fails without the kit** |
-| | Delta | ❌ gave up at 331 s · 1.96M · $0.03 | ✅ 175 s · 0.66M · $0.017 | **fails without the kit** |
-| Terra 6.1 | CustomerSales | ❌ gave up at 141 s · 0.51M · $0.07 | ✅ 101 s · 0.22M · $0.045 | **fails without the kit** |
-| | Ingest | ❌ gave up at 166 s · 0.64M · $0.08 | ✅ 105 s · 0.31M · $0.048 | **fails without the kit** |
-| | Delta | 361 s · 1.58M · $0.17 | 110 s · 0.35M · $0.054 | **70% time · 78% tokens · 69% cost** |
-| Sol 6.2 | CustomerSales | 316 s · 1.00M · $0.28 | 100 s · 0.19M · $0.082 | **68% · 81% · 71%** |
-| | Ingest | 416 s · 1.81M · $0.39 | 106 s · 0.33M · $0.098 | **75% · 82% · 75%** |
-| | Delta | 231 s · 0.87M · $0.30 | 100 s · 0.29M · $0.11 | **57% · 67% · 63%** |
-| Sonnet 5.5 | CustomerSales | 331 s · 2.16M · $0.90 | 55 s · 0.38M · $0.21 | **83% · 82% · 76%** |
-| | Ingest | 852 s · 10.19M · $2.23 | 75 s · 0.31M · $0.19 | **91% · 97% · 91%** |
-| | Delta | 762 s · 3.97M · $1.08 | 50 s · 0.37M · $0.20 | **93% · 91% · 82%** |
-| Astra 6.2 | CustomerSales | 236 s · 0.76M · $0.70 | 100 s · 0.21M · $0.31 | **58% · 72% · 56%** |
-| | Ingest | 296 s · 0.66M · $0.72 | 105 s · 0.23M · $0.33 | **65% · 65% · 55%** |
-| | Delta | 186 s · 0.46M · $0.48 | 75 s · 0.16M · $0.29 | **60% · 65% · 40%** |
-| Opus 5.5 | CustomerSales | 241 s · 0.79M · $0.94 | 55 s · 0.37M · $0.40 | **77% · 53% · 58%** |
-| | Ingest | 366 s · 2.25M · $1.39 | 65 s · 0.31M · $0.36 | **82% · 86% · 74%** |
-| | Delta | 226 s · 1.23M · $1.01 | 60 s · 0.47M · $0.41 | **73% · 62% · 60%** |
-
-**In total, for the 13 pairs where both passed: 4820 s, 27.7M tokens and $10.59 without the kit; 1056 s, 3.97M tokens and
-$3.03 with it: 78% less time (4.6× faster), 86% fewer tokens and 71% lower cost.** Cost falls less than tokens because most
-of a no-kit run's extra input is cached and cheap. The passing no-kit runs also took 12-92 steps (Luna's failed ones up to 144), against 4-18 with the kit.
-
-**Effort:** Luna 6 at extra-high effort also passed all three tasks with the kit, but was much slower (291-326 s per task).
-
-**Other models work too.** Through OpenCode (OpenCode Go), with the kit and the models' default effort, one run each
-(rounds 26-30), **15 of 15 runs passed**, most on their first build:
-
-| Model | CustomerSales | Ingest | Delta |
-|---|---|---|---|
-| Gemini 4 Argon | 198 s · 0.23M · $0.41 | 112 s · 0.20M · $0.32 | 132 s · 0.22M · $0.38 |
-| Kimi K3.1 Pro | 127 s · 0.41M · $0.25 | 127 s · 0.49M · $0.24 | 152 s · 0.53M · $0.29 |
-| Qwen4 Max | 217 s · 0.64M · $0.21 | 181 s · 0.46M · $0.17 | 226 s · 0.59M · $0.21 |
-| Grok 4.7 | 301 s · 0.52M · $0.50 | 236 s · 0.45M · $0.43 | 220 s · 0.45M · $0.46 |
-| GLM 5.4 | 523 s · 1.41M · $0.61 | 272 s · 0.45M · $0.24 | 262 s · 0.71M · $0.34 |
-
-They took 1.1-10× as long as the GPT and Claude models with the kit (medians of 50-110 s per task), at $0.17-0.61 per
-run at OpenCode's prices; the cost ranking above places them between Sol 6.2 and Opus 5.5.
+- **Every run passed with the kit: 63 of 63**, across 11 models (5 GPT and Claude models with 3 runs per task; Luna 6 and 5
+  models through OpenCode with 1). **Without it, 13 of 18** passed: Luna 6 failed all three tasks and Terra 6.1 two of them.
+- **Where both passed, the kit cut time by 78%, input tokens by 86% and cost by 71%** (13 model-task pairs: 4820 s and
+  $10.59 without the kit, 1056 s and $3.03 with it).
+- **Cheapest with the kit:** Luna 6 at $0.05 for all three tasks, then Terra 6.1 ($0.15) and Sol 6.2 ($0.29).
+  **Fastest:** Sonnet 5.5 and Opus 5.5 at 180 s for all three ($0.60 and $1.17).
+- Luna 6 at extra-high effort also passed with the kit, but was much slower (291-326 s per task, against 160-190 s at low).
 
 **Fixed-pattern generators are not a shortcut.** [SSIS Copilot Toolkit](https://github.com/samueltauil/ssis-copilot-toolkit)
 generates four package patterns (staging, Type 1 and Type 2 dimensions, facts) from metadata. On CustomerSales, which needs

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSIS Agent Kit Benchmarks</title>
+<meta name="description" content="How AI coding agents do on three SSIS tasks with and without the SSIS Agent Kit: pass rate, time, tokens and cost.">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa;
+  --accent: #0969da; --ok: #1a7f37; --bad: #cf222e; --hi: #fff8c5;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --soft: #151b23;
+          --accent: #4493f8; --ok: #3fb950; --bad: #f85149; --hi: #3a3214; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 1.7rem; margin: 0 0 4px; }
+h2 { font-size: 1.2rem; margin: 36px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+p { margin: 6px 0 10px; }
+.muted { color: var(--muted); }
+a { color: var(--accent); }
+.kpis { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 4px; }
+.kpi { flex: 1 1 180px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--soft); }
+.kpi b { display: block; font-size: 1.4rem; }
+.wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; }
+tr:last-child td { border-bottom: 0; }
+th { background: var(--soft); position: sticky; top: 0; cursor: pointer; user-select: none; font-weight: 600; }
+th.num, td.num { text-align: right; }
+th:hover { color: var(--accent); }
+th .arr { color: var(--muted); font-size: .8em; margin-left: 3px; }
+th.sorted .arr { color: var(--accent); }
+th.group { cursor: default; text-align: center; color: var(--muted); font-weight: 500; }
+td.sortcol { background: var(--hi); }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 8px 0 10px; }
+select { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+label { color: var(--muted); }
+sup { color: var(--muted); }
+ul { padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>SSIS Agent Kit benchmarks</h1>
+<p class="muted">AI coding agents building SQL Server Integration Services projects, with and without the
+<a href="https://github.com/cozyroc/ssis-agent-kit">SSIS Agent Kit</a>. Click any column heading to sort.</p>
+
+<div class="kpis" id="kpis"></div>
+
+<h2>Models: all three tasks</h2>
+<p class="muted">Each figure is the sum of the per-task medians. Cost is at API list prices.
+Models marked <sup>¹</sup> ran through OpenCode with one run per task.</p>
+<div class="wrap"><table id="models"></table></div>
+
+<h2>Per task</h2>
+<div class="controls">
+  <span><label for="ptask">Task</label> <select id="ptask"></select></span>
+</div>
+<div class="wrap"><table id="tasks"></table></div>
+
+<h2>Every run</h2>
+<div class="controls">
+  <span><label for="farm">Kit</label> <select id="farm"><option value="">all</option><option value="kit">with the kit</option><option value="nokit">without the kit</option></select></span>
+  <span><label for="ftask">Task</label> <select id="ftask"></select></span>
+  <span><label for="fmodel">Model</label> <select id="fmodel"></select></span>
+  <span class="muted" id="rcount"></span>
+</div>
+<div class="wrap"><table id="runs"></table></div>
+
+<h2>About the numbers</h2>
+<ul>
+  <li><b>Tasks:</b> CustomerSales (a new project from a spec), Ingest (files into staging tables) and Delta (incremental loads). A run passes when the acceptance tests pass on the agent's packages.</li>
+  <li><b>Time</b> is wall-clock seconds for the whole agent session. <b>Tokens</b> are input tokens, most of them cached.</li>
+  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the GPT models at prices from third-party price lists, and the OpenCode models at OpenCode's prices.</li>
+  <li>Without the kit the agents had 15 minutes per task; a failed run still counts the money it spent.</li>
+  <li>Raw data: <a href="https://github.com/cozyroc/ssis-agent-kit/tree/main/benchmarks">benchmarks/</a>; method and history in <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md">benchmarks/README.md</a>.</li>
+</ul>
+<p class="muted" id="updated"></p>
+</main>
+
+<script>
+const NAMES = {
+  luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2",
+  sonnet55: "Sonnet 5.5", opus55: "Opus 5.5",
+  "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
+  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7"
+};
+const TASKS = ["CustomerSales", "Ingest", "Delta"];
+const name = m => NAMES[m] || m;
+
+function parseCsv(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines.shift().split(",");
+  return lines.map(l => { const v = l.split(","), o = {}; head.forEach((h, i) => o[h] = v[i]); return o; });
+}
+const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const usd = v => v == null ? "" : "$" + (v < 0.1 ? v.toFixed(3) : v.toFixed(2));
+const secs = v => v == null ? "" : Math.round(v).toLocaleString("en-US") + " s";
+const mtok = v => v == null ? "" : (v / 1e6).toFixed(2) + "M";
+const pct = v => v == null ? "" : Math.round(v * 100) + "%";
+
+// A small sortable table: cols = [{key, label, num, fmt, html, group}]
+function sortable(el, cols, rows, sortKey, asc, groups) {
+  let key = sortKey, up = asc;
+  function draw() {
+    const col = cols.find(c => c.key === key);
+    const val = r => col.sortVal ? col.sortVal(r) : r[key];
+    const sorted = [...rows].sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1; if (y == null) return -1;   // blanks always last
+      const d = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
+      return up ? d : -d;
+    });
+    let h = "<thead>";
+    if (groups) h += "<tr>" + groups.map(g => `<th class="group" colspan="${g[1]}">${g[0]}</th>`).join("") + "</tr>";
+    h += "<tr>" + cols.map(c => `<th data-k="${c.key}" class="${c.num ? "num" : ""} ${c.key === key ? "sorted" : ""}">${c.label}<span class="arr">${c.key === key ? (up ? "▲" : "▼") : "↕"}</span></th>`).join("") + "</tr></thead><tbody>";
+    for (const r of sorted)
+      h += "<tr>" + cols.map(c => `<td class="${c.num ? "num" : ""} ${c.key === key ? "sortcol" : ""}">${c.html ? c.html(r) : (c.fmt ? c.fmt(r[c.key]) : (r[c.key] ?? ""))}</td>`).join("") + "</tr>";
+    el.innerHTML = h + "</tbody>";
+    el.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+      const k = th.dataset.k;
+      if (k === key) up = !up; else { key = k; up = true; }
+      draw();
+    });
+  }
+  draw();
+  return { set(newRows) { rows = newRows; draw(); } };
+}
+
+async function load() {
+  const [a, b] = await Promise.all(["costs-r20-r40.csv", "opencode-r26-r30.csv"].map(f => fetch("data/" + f).then(r => r.text())));
+  const runs = parseCsv(a).map(r => ({
+    arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
+    seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
+    steps: +r.steps, cost: +r.cost_usd
+  }));
+  for (const r of parseCsv(b)) if (r.counted === "True") runs.push({
+    arm: "kit", task: r.task, round: r.round, model: r.model, oc: true, passed: r.passed === "True",
+    seconds: +r.seconds, tokens: +r.input_tokens, cached: null, out: +r.output_tokens,
+    steps: +r.steps, cost: +r.cost_usd
+  });
+  return runs;
+}
+
+function cell(runs) {   // median of a model/arm/task group
+  if (!runs.length) return null;
+  return { n: runs.length, pass: runs.every(r => r.passed),
+    seconds: median(runs.map(r => r.seconds)), tokens: median(runs.map(r => r.tokens)),
+    cost: median(runs.map(r => r.cost)), steps: median(runs.map(r => r.steps)) };
+}
+
+load().then(runs => {
+  const models = [...new Set(runs.map(r => r.model))];
+  const ocSet = new Set(runs.filter(r => r.oc).map(r => r.model));
+  const label = m => name(m) + (ocSet.has(m) ? "<sup>¹</sup>" : "");
+  const cells = {};
+  for (const m of models) for (const arm of ["kit", "nokit"]) for (const t of TASKS)
+    cells[[m, arm, t]] = cell(runs.filter(r => r.model === m && r.arm === arm && r.task === t));
+
+  // ---- model totals
+  const total = (m, arm) => {
+    const cs = TASKS.map(t => cells[[m, arm, t]]).filter(Boolean);
+    if (!cs.length) return null;
+    const sum = k => cs.reduce((s, c) => s + c[k], 0);
+    return { passed: cs.filter(c => c.pass).length, n: cs.length, seconds: sum("seconds"), tokens: sum("tokens"), cost: sum("cost") };
+  };
+  const mrows = models.map(m => {
+    const k = total(m, "kit"), n = total(m, "nokit");
+    const allPass = n && n.passed === 3;
+    return { model: name(m), label: label(m),
+      kcost: k.cost, ksec: k.seconds, ktok: k.tokens, kpass: k.passed,
+      npass: n ? n.passed : null, nsec: allPass ? n.seconds : null, ncost: n ? n.cost : null, ntok: n ? n.tokens : null,
+      save: allPass ? 1 - k.cost / n.cost : null };
+  });
+  const passHtml = (p) => p == null ? '<span class="muted">not run</span>' : p === 3 ? `<span class="ok">✓ 3/3</span>` : `<span class="bad">✗ ${p}/3</span>`;
+  sortable(document.getElementById("models"), [
+    { key: "model", label: "Model", html: r => r.label },
+    { key: "kcost", label: "Cost", num: 1, fmt: usd },
+    { key: "ksec", label: "Time", num: 1, fmt: secs },
+    { key: "ktok", label: "Input tokens", num: 1, fmt: mtok },
+    { key: "kpass", label: "Passed", num: 1, html: r => passHtml(r.kpass) },
+    { key: "npass", label: "Passed", num: 1, html: r => passHtml(r.npass) },
+    { key: "ncost", label: "Cost", num: 1, html: r => r.ncost == null ? "" : usd(r.ncost) + (r.npass < 3 ? ' <span class="muted">spent</span>' : "") },
+    { key: "nsec", label: "Time", num: 1, html: r => r.nsec == null ? (r.npass != null ? '<span class="muted">–</span>' : "") : secs(r.nsec) },
+    { key: "ntok", label: "Input tokens", num: 1, fmt: mtok },
+    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? pct(r.save) + " of cost" : (r.npass != null ? '<span class="bad">fails without</span>' : "") },
+  ], mrows, "kcost", true, [["", 1], ["With the kit", 4], ["Without the kit", 4], ["", 1]]);
+
+  // ---- KPIs
+  let nk = 0, pk = 0, nn = 0, pn = 0, bothK = 0, bothN = 0, bothKs = 0, bothNs = 0, bothKt = 0, bothNt = 0;
+  for (const r of runs) {
+    if (r.arm === "kit") { nk++; pk += r.passed; } else { nn++; pn += r.passed; }
+  }
+  for (const m of models) for (const t of TASKS) {
+    const k = cells[[m, "kit", t]], n = cells[[m, "nokit", t]];
+    if (k && n && k.pass && n.pass) { bothK += k.cost; bothN += n.cost; bothKs += k.seconds; bothNs += n.seconds; bothKt += k.tokens; bothNt += n.tokens; }
+  }
+  document.getElementById("kpis").innerHTML = [
+    [`${pk} / ${nk}`, "runs passed with the kit (all 11 models)"],
+    [`${pn} / ${nn}`, "runs passed without it (6 models)"],
+    [pct(1 - bothKs / bothNs), "less time where both passed"],
+    [pct(1 - bothKt / bothNt), "fewer input tokens"],
+    [pct(1 - bothK / bothN), "lower cost"],
+  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
+
+  // ---- per task
+  const ptask = document.getElementById("ptask");
+  ptask.innerHTML = TASKS.map(t => `<option>${t}</option>`).join("");
+  const res = c => c == null ? "" : c.pass ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
+  const trows = t => models.map(m => {
+    const k = cells[[m, "kit", t]], n = cells[[m, "nokit", t]];
+    return { model: name(m), label: label(m),
+      kpass: k && +k.pass, kcost: k && k.cost, ksec: k && k.seconds, ktok: k && k.tokens, ksteps: k && k.steps, kn: k && k.n,
+      npass: n ? +n.pass : null, ncost: n && n.cost, nsec: n && n.seconds, ntok: n && n.tokens, nsteps: n && n.steps,
+      save: k && n && n.pass ? 1 - k.cost / n.cost : null, _k: k, _n: n };
+  });
+  const tt = sortable(document.getElementById("tasks"), [
+    { key: "model", label: "Model", html: r => r.label },
+    { key: "kcost", label: "Cost", num: 1, html: r => res(r._k) + " " + usd(r.kcost) },
+    { key: "ksec", label: "Time", num: 1, fmt: secs },
+    { key: "ktok", label: "Input tokens", num: 1, fmt: mtok },
+    { key: "ksteps", label: "Steps", num: 1 },
+    { key: "kn", label: "Runs", num: 1 },
+    { key: "ncost", label: "Cost", num: 1, html: r => r._n ? res(r._n) + " " + usd(r.ncost) : '<span class="muted">not run</span>' },
+    { key: "nsec", label: "Time", num: 1, fmt: secs },
+    { key: "ntok", label: "Input tokens", num: 1, fmt: mtok },
+    { key: "nsteps", label: "Steps", num: 1 },
+    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? pct(r.save) + " of cost" : (r._n ? '<span class="bad">fails without</span>' : "") },
+  ], trows(TASKS[0]), "kcost", true, [["", 1], ["With the kit (median)", 5], ["Without the kit", 4], ["", 1]]);
+  ptask.onchange = () => tt.set(trows(ptask.value));
+
+  // ---- every run
+  const ftask = document.getElementById("ftask"), fmodel = document.getElementById("fmodel"), farm = document.getElementById("farm");
+  ftask.innerHTML = '<option value="">all</option>' + TASKS.map(t => `<option>${t}</option>`).join("");
+  fmodel.innerHTML = '<option value="">all</option>' + models.map(m => `<option value="${m}">${name(m)}</option>`).join("");
+  const rrows = () => runs.filter(r => (!farm.value || r.arm === farm.value) && (!ftask.value || r.task === ftask.value) && (!fmodel.value || r.model === fmodel.value))
+    .map(r => ({ ...r, mname: name(r.model), armL: r.arm === "kit" ? "with" : "without", res: +r.passed, rnum: parseInt(r.round.slice(1)) }));
+  const rt = sortable(document.getElementById("runs"), [
+    { key: "rnum", label: "Round", num: 1, html: r => r.round },
+    { key: "mname", label: "Model", html: r => label(r.model) },
+    { key: "armL", label: "Kit" },
+    { key: "task", label: "Task" },
+    { key: "res", label: "Passed", html: r => r.passed ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>' },
+    { key: "cost", label: "Cost", num: 1, fmt: usd },
+    { key: "seconds", label: "Time", num: 1, fmt: secs },
+    { key: "tokens", label: "Input tokens", num: 1, fmt: mtok },
+    { key: "cached", label: "Cached", num: 1, sortVal: r => r.cached == null ? null : r.cached / r.tokens, html: r => r.cached == null ? "" : pct(r.cached / r.tokens) },
+    { key: "out", label: "Output tokens", num: 1, fmt: v => v.toLocaleString("en-US") },
+    { key: "steps", label: "Steps", num: 1 },
+  ], rrows(), "cost", true);
+  const upd = () => { const r = rrows(); rt.set(r); document.getElementById("rcount").textContent = r.length + " runs"; };
+  farm.onchange = ftask.onchange = fmodel.onchange = upd; upd();
+}).catch(e => { document.getElementById("kpis").textContent = "Could not load the data: " + e; });
+</script>
+</body>
+</html>

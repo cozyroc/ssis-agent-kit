@@ -4,7 +4,10 @@ Agent runs from 2026-11-20 to 2026-12-04 that shaped the kit. Each run asked one
 from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for future analysis: the tasks,
 the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
-**Main result (current kit, three tasks, low effort):** with the kit 45 of 45 runs passed; without it 13 of 15.
+Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)
+(built from `costs-r20-r40.csv` and `opencode-r26-r30.csv` by `site/index.html`).
+
+**Main result (current kit, three tasks, low effort, GPT and Claude models):** with the kit 48 of 48 runs passed; without it 13 of 18.
 Where both passed, the kit saved **78% of the time (4.6× faster) and 86% of the input tokens**.
 
 | Model (low) | CustomerSales: no kit → kit | Ingest: no kit → kit | Delta: no kit → kit |
