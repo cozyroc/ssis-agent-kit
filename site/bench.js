@@ -52,12 +52,14 @@ function sortable(el, cols, rows, sortKey, asc, groups) {
 const OPENCODE = [["opencode-r26-r30.csv", "kit"], ["opencode-nokit-r41-r43.csv", "nokit"]];
 
 // Held-out tasks. Set 1 was later used to improve the kit; set 2 was written after that and never used to change it.
-const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Change"]], ["heldout-r59-r76.csv", 2, ["Regions", "WideReport", "Restart"]]];
-const HELDOUT_TASKS = HELDOUT_SETS.flatMap(h => h[2]);
+// The third entry renames tasks: Change ran again after the kit gained in-place editing (no longer held out then).
+const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Change"]], ["heldout-r59-r76.csv", 2, ["Regions", "WideReport", "Restart"]],
+                      ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
+const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
 async function loadHeldout() {
   const texts = await Promise.all(HELDOUT_SETS.map(h => fetch("data/" + h[0]).then(r => r.text())));
   return texts.flatMap((text, i) => parseCsv(text).map(r => ({
-    set: HELDOUT_SETS[i][1], arm: r.arm, task: r.task, round: r.round, model: r.model.replace(/low$/, ""), oc: false, passed: r.passed === "True",
+    set: HELDOUT_SETS[i][1], arm: r.arm, task: (HELDOUT_SETS[i][3] || {})[r.task] || r.task, round: r.round, model: r.model.replace(/low$/, ""), oc: false, passed: r.passed === "True",
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
     steps: +r.steps, cost: +r.cost_usd
   })));

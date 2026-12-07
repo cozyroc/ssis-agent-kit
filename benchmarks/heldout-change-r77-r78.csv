@@ -1,0 +1,5 @@
+arm,task,round,tag,model,passed,seconds,input_tokens,cached_input_tokens,output_tokens,steps,cost_usd
+kit,Change,r77,r77-opus55low-skill,opus55,True,60,611853,584524,3614,11,0.408
+kit,Change,r77,r77-sonnet55low-skill,sonnet55,True,60,516887,478358,4778,14,0.25
+nokit,Change,r78,r78-opus55low-none,opus55,True,80,548928,501119,7628,9,0.635
+nokit,Change,r78,r78-sonnet55low-none,sonnet55,True,85,618935,544270,10225,12,0.455

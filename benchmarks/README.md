@@ -47,6 +47,7 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `heldout-r47-r52.csv` | The held-out runs of rounds 47-52 (Opus 5.5 and Sonnet 5.5, with and without the kit), same columns as `costs-r20-r40.csv`. |
 | `regress-r53-r58.csv` | Rounds 53-58: every task of the development set and held-out set 1 again with the kit after the set-1 kit changes (Opus 5.5 and Sonnet 5.5). |
 | `task-regions`, `task-widereport`, `task-restart` | Held-out set 2, written after set 1 and not used to change the kit. |
+| `heldout-change-r77-r78.csv` | Change again after the kit gained in-place editing (rounds 77-78, one run per model and arm). |
 | `heldout-r59-r76.csv` | The held-out set 2 runs of rounds 59-76 (Opus 5.5 and Sonnet 5.5, three runs per task and arm). |
 | `opencode-nokit-r41-r43.csv` | Qwen4 Max and Kimi K3.1 Pro without the kit (rounds 41-43; round 43 hit the OpenCode Go usage limit and does not count). |
 | `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
@@ -353,6 +354,20 @@ held-out set 1 exposed), Opus 5.5 and Sonnet 5.5 (low effort, one run each) ran 
 - Set 1 got cheaper, mostly on Change (Opus $0.67 -> $0.37, Sonnet $0.61 -> $0.35) where Sonnet read the new `ref/existing.md`.
   **This is not a held-out result any more**: the kit was changed because of these tasks. Held-out set 2 is the next fair test.
 - The agents read only their run folder, the task and the kit snapshot (checked in the transcripts).
+
+## Rounds 77-78: Change after the fix (2026-12-07)
+
+On held-out set 1 the kit was slower and dearer than no kit on Change (r51 vs r52): it had no support for editing an existing
+project, and its instructions said to regenerate, so the agents built their own packers and patched files by hand. After
+`SsisProject.Open` and `ref/existing.md` were added, Change ran again, one run per model and arm (not a held-out result any more):
+
+| Model | Kit | No kit | Time saved | Cost saved |
+|---|---|---|---|---|
+| Opus 5.5 | 60 s, $0.41 | 80 s, $0.64 | 25% | 36% |
+| Sonnet 5.5 | 60 s, $0.25 | 85 s, $0.46 | 29% | 45% |
+
+A second pair (r79-r80) that ran before the series was cut to one run each pointed the same way (kit 65 s / $0.43 and
+55 s / $0.24, no kit 115 s / $0.78 and 70 s / $0.42); it is not in the CSV.
 
 ## Rounds 59-76: held-out set 2 (2026-12-07)
 
