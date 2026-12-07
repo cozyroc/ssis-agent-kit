@@ -1,12 +1,16 @@
 # Benchmarks: building an SSIS project with and without SSIS Agent Kit
 
-Agent runs from 2026-11-20 to 2026-12-04 that shaped the kit. Each run asked one coding agent to build an SSIS project
+Agent runs from 2026-11-20 to 2026-12-07 that shaped the kit, and a first held-out test of it. Each run asked one coding agent to build an SSIS project
 from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for future analysis: the tasks,
 the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
 Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)
-(built from `costs-r20-r40.csv` and `opencode-r26-r30.csv` by `site/index.html`).
-The three tasks (CustomerSales, Ingest, Delta) are described on [the tasks page](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
+(built from `costs-r20-r40.csv`, `opencode-*.csv` and `heldout-r47-r52.csv` by `site/index.html`).
+All tasks are described on [the tasks page](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
+
+**Read the main result with this in mind:** CustomerSales, Ingest and Delta are the kit's *development* tasks. Most kit changes
+were made after a failure on one of them, so the savings below are overstated. On three held-out tasks (rounds 47-52, below)
+the kit saved 36% of the time and 23% of the cost for Opus 5.5 and Sonnet 5.5, against 78% and 71% here.
 
 **Main result (current kit, three tasks, low effort, GPT and Claude models):** with the kit 48 of 48 runs passed; without it 13 of 18.
 Where both passed, the kit saved **78% of the time (4.6× faster) and 86% of the input tokens**.
@@ -33,10 +37,15 @@ Every pass was re-checked independently with the same acceptance test. Details b
 |---|---|
 | `task/REQUIREMENTS-r2.md`, `task/acceptance.py`, `task/setup.sql` | The CustomerSales task (every round but 13), its acceptance test (33 checks) and the database fixture. `REQUIREMENTS-r1.md`: the earlier spec of round 1. |
 | `task-ingest/` | The Ingest task of round 13: `REQUIREMENTS.md`, `acceptance.py` (29 checks, runs `Main` twice), `setup.sql` (one warehouse). |
+| `task-delta/` | The Delta task (20 checks). |
+| `task-dimension/`, `task-reconcile/`, `task-change/` | The held-out tasks (19, 18 and 20 checks). `task-reconcile/samples/` has sample input files; `task-change/start/` is the existing project the agent changes. |
+| `solutions/` | Reference solutions of every task (never shown to agents). `Change/Start.cs` builds `task-change/start`; `Change/Build.cs` changes it in place. |
 | `prompts/` | The prompt of each round and arm (`r4-kit.txt`, `r5-mcp.txt`, `r6-plain.txt`, ...). Only folder, database and model differ between runs. |
 | `runs.json` | Every run folder with round, arm, model and reasoning effort. |
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
 | `nokit-r23-r40.csv`, `opencode-r26-r30.csv`, `luna-r35-r37.csv` | The no-kit runs of rounds 23-25, 31 and 38-40, the OpenCode Go kit runs of rounds 26-30 and the Luna 6 low kit runs of rounds 35-37. |
+| `heldout-r47-r52.csv` | The held-out runs of rounds 47-52 (Opus 5.5 and Sonnet 5.5, with and without the kit), same columns as `costs-r20-r40.csv`. |
+| `opencode-nokit-r41-r43.csv` | Qwen4 Max and Kimi K3.1 Pro without the kit (rounds 41-43; round 43 hit the OpenCode Go usage limit and does not count). |
 | `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
 | `reports/` | One file per run: settings, the prompt, and the agent's final report in its own words (unverified claims). `review-r5-mcp-sol-high.md`: the code review of the MCP server. |
@@ -73,6 +82,10 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
   and Astra); in the meantime SKILL.md grew from 24 KB to 31 KB with the newer components, and every skill run read all of it.
   Splitting it into a 9.6 KB core and `ref/` modules then cut the skill arm's tokens by 15-29% (rounds 16-17, below).
   The MCP removes shell quoting and script-location problems and works in clients without skills.
+- **Fixed-pattern generators are not a shortcut.** [SSIS Copilot Toolkit](https://github.com/samueltauil/ssis-copilot-toolkit)
+  generates four package patterns (staging, Type 1 and Type 2 dimensions, facts) from metadata. On CustomerSales, which needs
+  more than those patterns, the agent first wrote about 540 lines extending the generator and took 1450 s and 234k tokens,
+  against 980 s and 114k with no toolkit and 115 s with this kit (Opus 5.5, rounds 1-2).
 - **Kit v1 -> v2 (r3 -> r4):** time -36%, tokens -53%, steps -43%, no more reads of `SsisKit.cs`, no build failures.
 
 ## MCP v1.1 (r10)
@@ -284,6 +297,44 @@ low effort, one run per task, 600 s limit, it passed all three. Per-run data: `l
 project: on CustomerSales it gave up after 837 s and 144 steps (pipeline component calls failing), on Ingest it was stopped
 at 900 s after 144 steps, on Delta it gave up after 331 s and 48 steps with the Data Flow unfinished. It read 8.8M, 7.3M
 and 2.0M input tokens, against 0.66-0.72M for the passing kit runs.
+
+## Rounds 41-43: OpenCode models without the kit (2026-12-07)
+
+Qwen4 Max and Kimi K3.1 Pro, default effort, 15-minute limit. On CustomerSales and Ingest both worked the whole 15 minutes
+(59-89 steps, 5-7M input tokens, $0.91-2.09 per run) and ended without a project. With the kit both had passed all three tasks
+(rounds 26-30). Round 43 (Delta) does not count: OpenCode Go stopped answering after the first step (usage limit). Gemini 4 Argon
+was queued but got no answer either and was stopped; it has not run without the kit.
+
+## Rounds 47-52: held-out tasks (2026-12-07)
+
+Three tasks written after the kit was frozen and never used to change it: **Dimension** (SCD history built for SQL Server 2019),
+**Reconcile** (a semicolon/decimal-comma statement against the ledger, Unpivot, an OnError event handler) and **Change** (editing an
+existing two-package project given only as `.dtproj`/`.dtsx`, keeping package IDs and names). Each has a reference solution in
+`solutions/` that passes its test. Opus 5.5 and Sonnet 5.5 at low effort, one run per cell, 15-minute limit for both arms.
+
+| Task | Model | With the kit | Without the kit |
+|---|---|---|---|
+| Dimension | Opus 5.5 | 50 s · $0.35 | 135 s · $0.66 |
+| | Sonnet 5.5 | 50 s · $0.23 | 75 s · $0.25 |
+| Reconcile | Opus 5.5 | 85 s · $0.54 | 236 s · $1.08 |
+| | Sonnet 5.5 | 90 s · $0.33 | 145 s · $0.40 |
+| Change | Opus 5.5 | 110 s · $0.67 | 100 s · $0.69 |
+| | Sonnet 5.5 | 110 s · $0.61 | 85 s · $0.46 |
+| **Total** | | **495 s · $2.73** | **776 s · $3.54** |
+
+- **All 12 runs passed.** For these two models the kit is a speed and cost aid on new tasks, not what makes them pass: 36% less
+  time and 23% lower cost in total, against 78% and 71% on the development tasks.
+- **Change was slower with the kit.** The kit teaches "regenerate from `Build.cs`", which fits new projects; to keep package IDs
+  the kit agents had to load and edit the existing packages, and both hit failed builds on the way (Opus first tried to set the ID of
+  a new package, which is read-only). The agents without the kit edited the files directly.
+- Writing the reference solutions found gaps any project can hit: no helper or recipe for the Unpivot component (its value
+  column takes the type of the mapped inputs, pass-through columns need their own output column, empty cells arrive as NULL)
+  or for event handlers; a package loaded from a file must have its runtime connections re-bound before its metadata can be
+  refreshed; flat files with decimal commas and `dd.MM.yyyy` dates; Merge Join inputs sorted by SQL Server's `ORDER BY` are not
+  in the order SSIS expects.
+- The transcripts show no agent read anything outside its folder, the task copy and (with the kit) the kit snapshot.
+  The round queue started 11 minutes early, next to OpenCode round 43; the installed kit skill was moved aside whenever a
+  Claude session started.
 
 ## Cost (rounds 20-40)
 

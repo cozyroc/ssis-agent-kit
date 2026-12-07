@@ -1,0 +1,92 @@
+// Shared by the benchmark pages: data loading, formatting and a sortable table.
+const NAMES = {
+  luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2",
+  sonnet55: "Sonnet 5.5", opus55: "Opus 5.5",
+  "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
+  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7"
+};
+const TASKS = ["CustomerSales", "Ingest", "Delta"];
+const name = m => NAMES[m] || m;
+
+function parseCsv(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines.shift().split(",");
+  return lines.map(l => { const v = l.split(","), o = {}; head.forEach((h, i) => o[h] = v[i]); return o; });
+}
+const median = a => { const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
+const usd = v => v == null ? "" : "$" + (v < 0.1 ? v.toFixed(3) : v.toFixed(2));
+const secs = v => v == null ? "" : Math.round(v).toLocaleString("en-US") + " s";
+const mtok = v => v == null ? "" : (v / 1e6).toFixed(2) + "M";
+const pct = v => v == null ? "" : Math.round(v * 100) + "%";
+
+// A small sortable table: cols = [{key, label, num, fmt, html, group}]
+function sortable(el, cols, rows, sortKey, asc, groups) {
+  let key = sortKey, up = asc;
+  function draw() {
+    const col = cols.find(c => c.key === key);
+    const val = r => col.sortVal ? col.sortVal(r) : r[key];
+    const sorted = [...rows].sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x == null && y == null) return 0;
+      if (x == null) return 1; if (y == null) return -1;   // blanks always last
+      const d = typeof x === "number" ? x - y : String(x).localeCompare(String(y));
+      return up ? d : -d;
+    });
+    let h = "<thead>";
+    if (groups) h += "<tr>" + groups.map(g => `<th class="group" colspan="${g[1]}">${g[0]}</th>`).join("") + "</tr>";
+    h += "<tr>" + cols.map(c => `<th data-k="${c.key}" class="${c.num ? "num" : ""} ${c.key === key ? "sorted" : ""}">${c.label}<span class="arr">${c.key === key ? (up ? "▲" : "▼") : "↕"}</span></th>`).join("") + "</tr></thead><tbody>";
+    for (const r of sorted)
+      h += "<tr>" + cols.map(c => `<td class="${c.num ? "num" : ""} ${c.key === key ? "sortcol" : ""}">${c.html ? c.html(r) : (c.fmt ? c.fmt(r[c.key]) : (r[c.key] ?? ""))}</td>`).join("") + "</tr>";
+    el.innerHTML = h + "</tbody>";
+    el.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+      const k = th.dataset.k;
+      if (k === key) up = !up; else { key = k; up = true; }
+      draw();
+    });
+  }
+  draw();
+  return { set(newRows) { rows = newRows; draw(); } };
+}
+
+// OpenCode files: [file, arm]. Their rows count only when counted=True.
+const OPENCODE = [["opencode-r26-r30.csv", "kit"], ["opencode-nokit-r41-r43.csv", "nokit"]];
+
+// Held-out tasks: never used to develop the kit.
+const HELDOUT_TASKS = ["Dimension", "Reconcile", "Change"];
+async function loadHeldout() {
+  const text = await fetch("data/heldout-r47-r52.csv").then(r => r.text());
+  return parseCsv(text).map(r => ({
+    arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
+    seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
+    steps: +r.steps, cost: +r.cost_usd
+  }));
+}
+
+async function load() {
+  const get = f => fetch("data/" + f).then(r => r.text());
+  const [a, ...ocs] = await Promise.all(["costs-r20-r40.csv", ...OPENCODE.map(o => o[0])].map(get));
+  const runs = parseCsv(a).map(r => ({
+    arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
+    seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
+    steps: +r.steps, cost: +r.cost_usd
+  }));
+  ocs.forEach((text, i) => { for (const r of parseCsv(text)) if (r.counted === "True") runs.push({
+    arm: OPENCODE[i][1], task: r.task, round: r.round, model: r.model, oc: true, passed: r.passed === "True",
+    seconds: +r.seconds, tokens: +r.input_tokens, cached: null, out: +r.output_tokens,
+    steps: +r.steps, cost: +r.cost_usd
+  }); });
+  return runs;
+}
+
+function cell(runs) {   // median of a model/arm/task group
+  if (!runs.length) return null;
+  return { n: runs.length, pass: runs.every(r => r.passed),
+    seconds: median(runs.map(r => r.seconds)), tokens: median(runs.map(r => r.tokens)),
+    cost: median(runs.map(r => r.cost)), steps: median(runs.map(r => r.steps)) };
+}
+
+// Model name with a ¹ when it ran through OpenCode.
+function labeller(runs) {
+  const oc = new Set(runs.filter(r => r.oc).map(r => r.model));
+  return m => name(m) + (oc.has(m) ? "<sup>¹</sup>" : "");
+}

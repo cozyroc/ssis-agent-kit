@@ -28,27 +28,18 @@ components, and third-party components.
 
 ## Benchmarks
 
-Each run gives one coding agent a written spec and an empty folder and lets it work, with no Visual Studio, until the
-task's acceptance test passes. There are three tasks: [CustomerSales, Ingest and Delta](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
+Coding agents built SSIS projects from a written spec, with no Visual Studio
+([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)):
 
-**Sortable results, per task and per run: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**
+- **Reliability:** with the kit, every run passed (63 of 63, 11 models). Without it, 59% did (13 of 22): Luna 6, Terra 6.1,
+  Qwen4 Max and Kimi K3.1 Pro failed most tasks.
+- **Speed and cost:** on the three tasks the kit was developed on, it cut time by 78% and cost by 71% where both passed.
+  **These savings are overstated.** On three new held-out tasks the kit was never tuned on, Opus 5.5 and Sonnet 5.5 passed
+  every run with and without the kit, and the kit cut time by 36% and cost by 23%; on one of the three it was slower.
+- **Cheapest with the kit:** Luna 6 at $0.05 for the three development tasks. **Fastest:** Sonnet 5.5 and Opus 5.5 at 3 minutes.
 
-All runs are at low reasoning effort, from 2026-12-03 to 2026-12-07. Cost is what each run's tokens cost at API list prices.
-
-- **Every run passed with the kit: 63 of 63**, across 11 models (5 GPT and Claude models with 3 runs per task; Luna 6 and 5
-  models through OpenCode with 1). **Without it, 13 of 18** passed: Luna 6 failed all three tasks and Terra 6.1 two of them.
-- **Where both passed, the kit cut time by 78%, input tokens by 86% and cost by 71%** (13 model-task pairs: 4820 s and
-  $10.59 without the kit, 1056 s and $3.03 with it).
-- **Cheapest with the kit:** Luna 6 at $0.05 for all three tasks, then Terra 6.1 ($0.15) and Sol 6.2 ($0.29).
-  **Fastest:** Sonnet 5.5 and Opus 5.5 at 180 s for all three ($0.60 and $1.17).
-- Luna 6 at extra-high effort also passed with the kit, but was much slower (291-326 s per task, against 160-190 s at low).
-
-**Fixed-pattern generators are not a shortcut.** [SSIS Copilot Toolkit](https://github.com/samueltauil/ssis-copilot-toolkit)
-generates four package patterns (staging, Type 1 and Type 2 dimensions, facts) from metadata. On CustomerSales, which needs
-more than those patterns, the agent first wrote about 540 lines extending the generator and took 1450 s and 234k tokens,
-against 980 s and 114k with no toolkit and 115 s with this kit (Opus 5.5, rounds 1-2).
-
-Details, per-run data, logs and caveats are in [`benchmarks/`](benchmarks/README.md).
+Sortable results by model, task and run: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
+Method, logs and history: [`benchmarks/`](benchmarks/README.md).
 
 ## Requirements
 
@@ -123,35 +114,6 @@ From comparing agent runs on the same SSIS task:
 - **Fast feedback.** Build plus validate takes seconds, and a real run takes seconds more. Validation does not catch parameter-mapping or conversion errors, so the workflow always runs every package.
 - **No Visual Studio.** `devenv /build` hangs, and checking the designer cost the agents 3–10 minutes per run. `dtproj.py` writes the project file in the layout VS saves.
 - **Known traps are built in.** These include locale 1033, Aggregate output types, Lookup types taken from the reference query, the `/Set` syntax, and resetting component names after `ProvideComponentProperties`.
-
-## Changes
-
-After the low-effort benchmark round (2026-11-21):
-
-- **Parallel builds are safe.** `build.ps1` no longer stops every process named `Build`, so builds in different folders don't kill each other's generators.
-- **The compiler can come from the .NET SDK.** If there is no Visual Studio Roslyn compiler, `build.ps1` uses the .NET SDK's `csc.dll`, and `-Csc` accepts either. Standard library references are passed explicitly, so both compilers behave the same.
-- **Saves don't leave broken files.** `Save` writes to a temp file and then renames it. A failed save prints `SAVE FAILED <reason>` and leaves the previous `.ispac` intact, instead of exiting with -1 and an empty file.
-- **No hand-written escapes.** `Ssis.Str`, `Ssis.Cat` and `Ssis.PathJoin` build SSIS string expressions, so nobody writes `\"` or `\\\\` by hand. Hand escaping was the most common build break.
-- **Kit v3 (after rounds 7-11, 2026-11-23):** one-call build + run + `.dtproj` in `build.ps1`; errors that say what to do (wiring one
-  output twice, unknown types and reference columns, tables missing at build time, `HINT:` lines on compile errors); harmless warnings
-  marked; SQL Server 2016-2022 targets with the matching dtexec (stdin from a file - dtexec 15 rejects a piped stdin); Union All,
-  Merge Join, SCD, OLE DB Command and Foreach file helpers; `review.py` / `ssis_review`; `doctor.ps1` / `ssis_doctor`; `install.ps1`;
-  `benchmarks/run.ps1`.
-- **More built-in components (2026-12-02):** Flat File Source, error-row redirect, File System copy/move/rename/delete, Execute Package
-  (project reference with parameter bindings), Expression Task, For Loop, ADO.NET and ODBC connections, sources and destinations.
-- **After benchmark round 13 (2026-12-03):** `Ssis.FileName(pathExpr)` (the file name of a loop's full path) and
-  `proj.Odbc(name, server, database)` (newest installed SQL Server ODBC driver, `Encrypt=Yes`, a clear error when none is
-  installed), which every kit run had written by hand;
-  SKILL.md warns that `sqlcmd` can garble accented text and no longer suggests that `-Csc` is needed.
-- **SKILL.md has a complete API reference.** Every model had been opening the 34 KB `SsisKit.cs` to find signatures. SKILL.md also has an opening that says what the kit contains and to keep going, compact `sqlcmd -W` schema output, the using directives for SSIS types, and flat-file facts (`DT_UI8` goes straight in; `DT_CY` drops trailing zeros).
-
-## Releasing
-
-Push a tag such as `v1.0.0`. `.github/workflows/release.yml` runs `scripts/package.ps1` on a Windows runner (no SSIS needed:
-the server only loads SSIS when an agent's program runs) and publishes a GitHub release with
-`ssis-agent-kit-<version>-win-x64.zip`, its `.sha256` and `web-install.ps1`. The tag sets the version the server reports.
-To try the packaging without publishing: Actions > release > Run workflow, or run `scripts\package.ps1 -Version 0.0.0-dev`
-locally (output in `out\release`).
 
 ## Security
 

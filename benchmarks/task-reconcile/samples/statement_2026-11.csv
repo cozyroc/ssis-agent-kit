@@ -1,0 +1,38 @@
+Reference;ValueDate;Amount;Text
+INV2026001;03.11.2026;49,25;Counterparty 1
+TRF_2;04.11.2026;86,50;Counterparty 2
+PAY-3;05.11.2026;123,75;"Payment Counterparty 3; ref PAY-3"
+INV-2026-004;06.11.2026;161,00;Counterparty 4
+INV2026005;07.11.2026;-188,25;Counterparty 5
+  trf_6 ;08.11.2026;235,50;"Payment Counterparty 6; ref TRF_6"
+PAY-7;09.11.2026;271,00;Counterparty 7
+INV-2026-008;10.11.2026;308,25;Counterparty 8
+INV2026009;11.11.2026;345,50;"Payment Counterparty 9; ref INV2026009"
+TRF_10;12.11.2026;-382,75;Counterparty 10
+PAY-11;13.11.2026;420,00;Counterparty 11
+  inv-2026-012 ;14.11.2026;467,25;"Payment Counterparty 12; ref INV-2026-012"
+INV2026013;15.11.2026;494,50;Counterparty 13
+TRF_14;16.11.2026;30,00;Counterparty 14
+PAY-15;17.11.2026;-67,25;"Payment Counterparty 15; ref PAY-15"
+INV-2026-016;18.11.2026;104,50;Counterparty 16
+INV2026017;19.11.2026;141,75;Counterparty 17
+  trf_18 ;20.11.2026;179,00;"Payment Counterparty 18; ref TRF_18"
+PAY-19;21.11.2026;226,25;Counterparty 19
+INV-2026-020;22.11.2026;-253,50;Counterparty 20
+INV2026021;23.11.2026;289,00;"Payment Counterparty 21; ref INV2026021"
+TRF_22;24.11.2026;326,25;Counterparty 22
+PAY-23;25.11.2026;363,50;Counterparty 23
+  inv-2026-024 ;26.11.2026;400,75;"Payment Counterparty 24; ref INV-2026-024"
+INV2026025;27.11.2026;-438,00;Counterparty 25
+TRF_26;28.11.2026;485,25;Counterparty 26
+PAY-27;29.11.2026;512,50;"Payment Counterparty 27; ref PAY-27"
+INV-2026-028;02.11.2026;48,00;Counterparty 28
+INV2026029;03.11.2026;85,25;Counterparty 29
+  trf_30 ;04.11.2026;-122,50;"Payment Counterparty 30; ref TRF_30"
+PAY-31;05.11.2026;159,75;Counterparty 31
+INV-2026-032;06.11.2026;197,00;Counterparty 32
+INV2026033;07.11.2026;234,25;"Payment Counterparty 33; ref INV2026033"
+TRF_34;08.11.2026;271,50;Counterparty 34
+PAY-900;03.11.2026;99,99;Unknown payer
+inv2026901;04.11.2026;-15,50;Unknown payer
+TRF_902;20.11.2026;1200,00;Unknown payer

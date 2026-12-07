@@ -44,3 +44,4 @@ nav a.here { color: var(--fg); font-weight: 600; }
 .task h3 { font-size: 1rem; margin: 14px 0 4px; }
 .files { font-size: .9rem; }
 code { font: .9em ui-monospace, SFMono-Regular, Consolas, monospace; background: var(--soft); padding: 1px 4px; border-radius: 4px; }
+.note { border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 6px; padding: 8px 12px; background: var(--soft); }

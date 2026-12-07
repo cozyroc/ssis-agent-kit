@@ -1,0 +1,7 @@
+round,task,model,status,seconds,acceptance,passed,input_tokens,output_tokens,steps,builds,cost_usd,counted,note
+r41,CustomerSales,qwen4-max,timeout,900,no .ispac/.dtproj,False,6722498,61520,84,0,1.002,True,no project after 15 minutes
+r41,CustomerSales,kimi-k3.1-pro,timeout,900,no .ispac/.dtproj,False,6138489,51562,89,0,2.035,True,no project after 15 minutes
+r42,Ingest,qwen4-max,timeout,900,no .ispac/.dtproj,False,4989018,69239,59,0,0.914,True,no project after 15 minutes
+r42,Ingest,kimi-k3.1-pro,timeout,900,no .ispac/.dtproj,False,6273318,54457,76,0,2.085,True,no project after 15 minutes
+r43,Delta,qwen4-max,timeout,900,no .ispac/.dtproj,False,18195,48,1,0,0.034,False,OpenCode Go usage limit: no response after the first step
+r43,Delta,kimi-k3.1-pro,timeout,900,no .ispac/.dtproj,False,17198,113,1,0,0.036,False,OpenCode Go usage limit: no response after the first step

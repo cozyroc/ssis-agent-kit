@@ -9,8 +9,8 @@
 </head>
 <body>
 <main>
-<nav><a href="./">Results</a><a class="here" href="tasks.html">The three tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
-<h1>The three benchmark tasks</h1>
+<nav><a href="./">Results</a><a href="runs.html">All runs</a><a class="here" href="tasks.html">Tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
+<h1>The benchmark tasks</h1>
 <p class="muted">What the agents are asked to build in the <a href="./">benchmark results</a>.</p>
 
 <h2>How a run works</h2>
@@ -23,6 +23,9 @@
   <li>With the kit, the agent also has the SSIS Agent Kit. Without it, the agent has only the spec and its own knowledge,
     with a 15-minute limit per task.</li>
 </ul>
+
+<h2>Development tasks</h2>
+<p class="muted">The kit was built and tuned on these three tasks, so its results on them overstate what it does on new work.</p>
 
 <section class="task" id="customersales">
 <h2>CustomerSales</h2>
@@ -90,6 +93,46 @@ a run with no new orders, and a run with the watermark set back so the load hits
 <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/REQUIREMENTS.md">spec</a> ·
 <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/acceptance.py">acceptance test</a> ·
 <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/setup.sql">database setup</a></p>
+</section>
+<h2 id="heldout">Held-out tasks</h2>
+<p class="muted">Written after the kit was frozen (2026-12-07) and never used to change it, to measure how the kit does on work it
+was not tuned for. Each has a reference solution that passes its test.</p>
+
+<section class="task" id="dimension">
+<h2>Dimension</h2>
+<p class="muted">A customer dimension with history, for SQL Server 2019 · 19 checks</p>
+<ul>
+  <li>One package, <code>LoadDimCustomer.dtsx</code>, built for <b>SQL Server 2019 (SSIS 15)</b> and run with its dtexec.</li>
+  <li>City or Segment changes close the current row and add a new version; Name or Email changes overwrite every version;
+    customers that disappear are closed and come back as new. Changes are detected in a Data Flow; a log row counts each case.</li>
+  <li>The test runs four loads with source changes in between and compares the whole dimension with an independently
+    computed history after each.</li>
+</ul>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="reconcile">
+<h2>Reconcile</h2>
+<p class="muted">Statement against ledger, a wide file into rows, an error handler · 18 checks</p>
+<ul>
+  <li>A semicolon-delimited bank statement with decimal commas, <code>dd.MM.yyyy</code> dates and untidy references is matched
+    against the month's ledger rows into Matched, AmountMismatch, MissingInLedger and MissingInBank.</li>
+  <li>A budget file with one column per month becomes one row per month that has an amount.</li>
+  <li>An <b>OnError event handler</b> logs every error. The test runs November twice, October, and November with a missing file.</li>
+</ul>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="change">
+<h2>Change</h2>
+<p class="muted">Changing an existing project · 20 checks</p>
+<ul>
+  <li>The agent gets an existing two-package project as Visual Studio files (<code>.dtproj</code>, <code>.dtsx</code>), with no other source.</li>
+  <li>It adds a column through the data flow, adds a <code>MinAmount</code> parameter that filters rows and is logged, and fixes a
+    date-format bug in the export.</li>
+  <li>Package IDs and the names of existing tasks and components must stay, as deployment and monitoring depend on them.</li>
+</ul>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/setup.sql">database setup</a></p>
 </section>
 </main>
 </body>

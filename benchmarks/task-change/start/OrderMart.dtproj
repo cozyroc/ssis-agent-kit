@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <DeploymentModel>Project</DeploymentModel>
+  <ProductVersion>17.0.1010.2</ProductVersion>
+  <SchemaVersion>9.0.1.0</SchemaVersion>
+  <Database>
+    <Name>OrderMart.database</Name>
+    <FullPath>OrderMart.database</FullPath>
+  </Database>
+  <DataSources />
+  <DataSourceViews />
+  <DeploymentModelSpecificContent>
+    <Manifest>
+      <SSIS:Project SSIS:ProtectionLevel="DontSaveSensitive" xmlns:SSIS="www.microsoft.com/SqlServer/SSIS">
+  <SSIS:Properties>
+    <SSIS:Property SSIS:Name="ID">{95dc644a-563c-4464-a7eb-a5b3805acf39}</SSIS:Property>
+    <SSIS:Property SSIS:Name="Name">OrderMart</SSIS:Property>
+    <SSIS:Property SSIS:Name="VersionMajor">1</SSIS:Property>
+    <SSIS:Property SSIS:Name="VersionMinor">0</SSIS:Property>
+    <SSIS:Property SSIS:Name="VersionBuild">0</SSIS:Property>
+    <SSIS:Property SSIS:Name="VersionComments">
+    </SSIS:Property>
+    <SSIS:Property SSIS:Name="CreationDate">2026-12-07T16:33:22.5394522+02:00</SSIS:Property>
+    <SSIS:Property SSIS:Name="CreatorName">ETLDEV\developer</SSIS:Property>
+    <SSIS:Property SSIS:Name="CreatorComputerName">ETLDEV</SSIS:Property>
+    <SSIS:Property SSIS:Name="Description">
+    </SSIS:Property>
+    <SSIS:Property SSIS:Name="TargetServerVersion">170</SSIS:Property>
+    <SSIS:Property SSIS:Name="FormatVersion">1</SSIS:Property>
+  </SSIS:Properties>
+  <SSIS:Packages>
+    <SSIS:Package SSIS:Name="LoadFactSales.dtsx" SSIS:EntryPoint="1" />
+    <SSIS:Package SSIS:Name="ExportDaily.dtsx" SSIS:EntryPoint="1" />
+  </SSIS:Packages>
+  <SSIS:ConnectionManagers>
+    <SSIS:ConnectionManager SSIS:Name="Warehouse.conmgr" />
+  </SSIS:ConnectionManagers>
+  <SSIS:DeploymentInfo>
+    <SSIS:ProjectConnectionParameters>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.ConnectByProxy">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">false</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.ConnectionString">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">Data Source=localhost;Initial Catalog=SsisCmp_WH_Change;Provider=MSOLEDBSQL;Integrated Security=SSPI;Auto Translate=False;</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.ConnectRetryCount">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">1</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">9</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.ConnectRetryInterval">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">5</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">9</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.ConnectUsingManagedIdentity">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">false</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.InitialCatalog">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">SsisCmp_WH_Change</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.Password">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">1</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.RetainSameConnection">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">false</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.ServerName">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Value">localhost</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+      <SSIS:Parameter SSIS:Name="CM.Warehouse.UserName">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="CreationName">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+        </SSIS:Properties>
+      </SSIS:Parameter>
+    </SSIS:ProjectConnectionParameters>
+    <SSIS:PackageInfo>
+      <SSIS:PackageMetaData SSIS:Name="LoadFactSales.dtsx">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">{960A9F44-3D66-467C-BAEA-98580471AE53}</SSIS:Property>
+          <SSIS:Property SSIS:Name="Name">LoadFactSales</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionMajor">1</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionMinor">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionBuild">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionComments">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionGUID">{1496FE82-42A2-4A6D-B342-BCD6CCD1049C}</SSIS:Property>
+          <SSIS:Property SSIS:Name="PackageFormatVersion">8</SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="ProtectionLevel">0</SSIS:Property>
+        </SSIS:Properties>
+        <SSIS:Parameters />
+      </SSIS:PackageMetaData>
+      <SSIS:PackageMetaData SSIS:Name="ExportDaily.dtsx">
+        <SSIS:Properties>
+          <SSIS:Property SSIS:Name="ID">{E577EF14-348B-489A-AC1F-24A81C63621D}</SSIS:Property>
+          <SSIS:Property SSIS:Name="Name">ExportDaily</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionMajor">1</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionMinor">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionBuild">0</SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionComments">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="VersionGUID">{3CAA2334-E6EC-4A92-9BCC-1933158A3C49}</SSIS:Property>
+          <SSIS:Property SSIS:Name="PackageFormatVersion">8</SSIS:Property>
+          <SSIS:Property SSIS:Name="Description">
+          </SSIS:Property>
+          <SSIS:Property SSIS:Name="ProtectionLevel">0</SSIS:Property>
+        </SSIS:Properties>
+        <SSIS:Parameters>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.AlwaysCheckForRowDelimiters">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">true</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.CodePage">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">1252</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">9</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.ColumnNamesInFirstDataRow">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">true</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.ConnectByProxy">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">false</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.DataRowsToSkip">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">9</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.Format">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">Delimited</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.HeaderRowDelimiter">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property xml:space="preserve" SSIS:Name="Value">
+</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.HeaderRowsToSkip">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">9</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.LocaleID">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">1033</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">9</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.RowDelimiter">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property xml:space="preserve" SSIS:Name="Value">
+</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.TextQualifier">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">&lt;none&gt;</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">18</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+          <SSIS:Parameter SSIS:Name="CM.Daily CSV.Unicode">
+            <SSIS:Properties>
+              <SSIS:Property SSIS:Name="ID">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="CreationName">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="Description">
+              </SSIS:Property>
+              <SSIS:Property SSIS:Name="IncludeInDebugDump">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Required">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Sensitive">0</SSIS:Property>
+              <SSIS:Property SSIS:Name="Value">false</SSIS:Property>
+              <SSIS:Property SSIS:Name="DataType">3</SSIS:Property>
+            </SSIS:Properties>
+          </SSIS:Parameter>
+        </SSIS:Parameters>
+      </SSIS:PackageMetaData>
+    </SSIS:PackageInfo>
+  </SSIS:DeploymentInfo>
+</SSIS:Project>
+    </Manifest>
+  </DeploymentModelSpecificContent>
+  <ControlFlowParts />
+  <Miscellaneous />
+  <Configurations>
+    <Configuration>
+      <Name>Development</Name>
+      <Options>
+        <OutputPath>bin</OutputPath>
+        <ConnectionMappings />
+        <ConnectionProviderMappings />
+        <ConnectionSecurityMappings />
+        <DatabaseStorageLocations />
+        <TargetServerVersion>SQLServer2025</TargetServerVersion>
+        <AzureMode>false</AzureMode>
+        <LinkedAzureTenantId />
+        <LinkedAzureAccountId />
+        <LinkedAzureSSISIR />
+        <LinkedAzureStorage />
+        <RemoteExecutionFolder />
+        <ParameterConfigurationValues />
+      </Options>
+    </Configuration>
+  </Configurations>
+</Project>

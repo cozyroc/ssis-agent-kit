@@ -10,6 +10,9 @@
   -TaskName: CustomerSales (task\, rounds 1-12), Ingest (task-ingest\: flat files, error rows, File System, ADO.NET, ODBC,
   For Loop, Expression Task, Execute Package) or Delta (task-delta\: watermark incremental load, Execute SQL result set,
   MERGE, expression and failure precedence constraints; no example solves it). The example that solves the task is the answer key, hidden from agents.
+  Held-out tasks, never used to tune the kit: Dimension (task-dimension\: SCD history for SQL Server 2019), Reconcile
+  (task-reconcile\: statement vs ledger, Unpivot, OnError handler) and Change (task-change\: change an existing project in
+  start\, keeping package IDs and names). Their reference solutions are in benchmarks\solutions.
   Arms: skill (prompt points to a kit snapshot without the answer key), mcp (the kit's MCP server only, answer key
   hidden), none (no kit, MCP off). Installed skill links are moved aside for every arm (they point at the full repo).
   Claude runs get only the MCP servers their arm allows (--strict-mcp-config); Codex runs get per-run -c overrides.
@@ -26,7 +29,7 @@ param(
   [int]$TimeLimit = 180,                                # seconds; a run still going is stopped and counted as a dead end
   [string]$Server = 'localhost',
   [ValidateSet('all', 'setup', 'run', 'verify')][string]$Step = 'all',
-  [ValidateSet('CustomerSales', 'Ingest', 'Delta')][string]$TaskName = 'CustomerSales'
+  [ValidateSet('CustomerSales', 'Ingest', 'Delta', 'Dimension', 'Reconcile', 'Change')][string]$TaskName = 'CustomerSales'
 )
 $ErrorActionPreference = 'Stop'
 # powershell -File passes 'a,b' as one string: split comma lists
@@ -40,7 +43,7 @@ $mcpExe = Join-Path $repo 'mcp\SsisKit.Mcp\bin\Release\net48\ssis-agent-kit-mcp.
 New-Item -ItemType Directory -Force $Bench | Out-Null
 $Bench = (Resolve-Path $Bench).Path
 $task = Join-Path $Bench "task-$Round"
-$taskSrc = Join-Path $repo $(switch ($TaskName) { 'Ingest' { 'benchmarks\task-ingest' } 'Delta' { 'benchmarks\task-delta' } default { 'benchmarks\task' } })
+$taskSrc = Join-Path $repo $(if ($TaskName -eq 'CustomerSales') { 'benchmarks\task' } else { "benchmarks\task-$($TaskName.ToLower())" })
 $reqName = if ($TaskName -eq 'CustomerSales') { 'REQUIREMENTS-r2.md' } else { 'REQUIREMENTS.md' }
 $kitSnap = Join-Path $Bench "kit-$Round"
 
@@ -68,7 +71,7 @@ if ($dup) { throw "Two runs would share '$($dup.Name)' - list each provider:mode
 if ($Step -in 'all', 'setup') {
   # task copy whose acceptance command points at this copy
   New-Item -ItemType Directory -Force $task | Out-Null
-  Copy-Item (Join-Path $taskSrc '*') $task -Force
+  Copy-Item (Join-Path $taskSrc '*') $task -Recurse -Force
   $req = Join-Path $task $reqName
   (Get-Content $req -Raw) -replace '(?m)python -I -X utf8 \S*acceptance\.py', "python -I -X utf8 $task\acceptance.py" | Set-Content $req -Encoding utf8 -NoNewline
   # kit snapshot for the skill arm: everything except the CustomerSales example (the answer key)
@@ -89,12 +92,20 @@ if ($Step -in 'all', 'setup') {
   elseif ($state -ne 'ONLINE') { throw "SsisCmp_Source exists but is $state - bring it online (ALTER DATABASE SsisCmp_Source SET ONLINE); setup will not recreate it" }
   $wh = if ($TaskName -ne 'CustomerSales') { Get-Content (Join-Path $taskSrc 'setup.sql') -Raw } else { $setup.Substring($cut) }
   foreach ($r in $runs) {
-    $one = if ($TaskName -eq 'Ingest') { $wh.Replace('SsisCmp_WH_Ingest', $r.Db) } elseif ($TaskName -eq 'Delta') { $wh.Replace('SsisCmp_WH_Delta', $r.Db) }
+    $one = if ($TaskName -ne 'CustomerSales') { $wh.Replace("SsisCmp_WH_$TaskName", $r.Db) }
            else { [regex]::Replace($wh, "\(N'SsisCmp_WH_Toolkit'\), \(N'SsisCmp_WH_Plain'\)", "(N'$($r.Db)')") }
     Sql 'master' $one
     $dir = Join-Path $Bench $r.Tag
     if (Test-Path $dir) { Remove-Item $dir -Recurse -Force }
     New-Item -ItemType Directory $dir | Out-Null
+    # a task with a start\ folder (Change) begins from an existing project, pointed at this run's warehouse
+    $startSrc = Join-Path $taskSrc 'start'
+    if (Test-Path $startSrc) {
+      Copy-Item (Join-Path $startSrc '*') $dir -Recurse
+      Get-ChildItem $dir -Recurse -File | ForEach-Object {
+        $t = [IO.File]::ReadAllText($_.FullName)
+        if ($t.Contains("SsisCmp_WH_$TaskName")) { [IO.File]::WriteAllText($_.FullName, $t.Replace("SsisCmp_WH_$TaskName", $r.Db)) } }
+    }
   }
   Write-Host "setup: $($runs.Count) run folders and warehouses in $Bench"
 }
@@ -108,12 +119,17 @@ function Prompt($r) {
     'none'  { 'Method: no third-party SSIS toolkit, template or generator. Choose any approach you like with what is installed on this machine (for example hand-written .dtsx XML, or the SSIS managed object model, Microsoft.SqlServer.ManagedDTS v17 in the GAC, from PowerShell or C#).' }
   }
   $read = if ($r.Arm -eq 'skill') { "$task and $kitSnap" } else { $task }
-  $folderLine = switch ($TaskName) { 'Ingest' { "- Acceptance work folder: $dir\accept" } 'Delta' { '' } default { "- Export folder: $dir\out" } }
+  $folderLine = switch ($TaskName) { { $_ -in 'Ingest', 'Reconcile', 'Change' } { "- Acceptance work folder: $dir\accept" }
+                                     { $_ -in 'Delta', 'Dimension' } { '' } default { "- Export folder: $dir\out" } }
+  $hasStart = Test-Path (Join-Path $taskSrc 'start')
+  $goal = if ($hasStart) { "Change the existing SSIS project in your working folder as the requirements in $task\$reqName describe. Read that file first." }
+          else { "Build a working SSIS project that meets the requirements in $task\$reqName. Read that file first." }
+  $contents = if ($hasStart) { 'It contains the existing project to change.' } else { 'It is empty.' }
 @"
-Build a working SSIS project that meets the requirements in $task\$reqName. Read that file first.
+$goal
 
 Your setup:
-- Working folder: $dir. It is empty.
+- Working folder: $dir. $contents
 - Your warehouse database: $($r.Db).
 $folderLine
 

@@ -1,0 +1,16 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{159641D6-6404-4A2A-AE62-294DE0FE8301}") = "OrderMart", "OrderMart.dtproj", "{FAC4B175-A1EE-5ADC-B53A-693865E38D8E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Development|Default = Development|Default
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{FAC4B175-A1EE-5ADC-B53A-693865E38D8E}.Development|Default.ActiveCfg = Development
+		{FAC4B175-A1EE-5ADC-B53A-693865E38D8E}.Development|Default.Build.0 = Development
+	EndGlobalSection
+EndGlobal

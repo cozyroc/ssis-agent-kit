@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark Runs</title>
+<meta name="description" content="Every SSIS Agent Kit benchmark run: model, task, pass or fail, time, tokens and cost.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav><a href="./">Results</a><a class="here" href="runs.html">All runs</a><a href="tasks.html">Tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
+<h1>All benchmark runs</h1>
+<p class="muted">One row per run. The <a href="./">results page</a> sums the per-task medians of these runs.
+Click any column heading to sort. Models marked <sup>¹</sup> ran through OpenCode.</p>
+<div class="controls">
+  <span><label for="farm">Kit</label> <select id="farm"><option value="">all</option><option value="kit">with the kit</option><option value="nokit">without the kit</option></select></span>
+  <span><label for="ftask">Task</label> <select id="ftask"></select></span>
+  <span><label for="fmodel">Model</label> <select id="fmodel"></select></span>
+  <span class="muted" id="rcount"></span>
+</div>
+<div class="wrap"><table id="runs"></table></div>
+</main>
+
+<script src="bench.js"></script>
+<script>
+load().then(runs => {
+  const models = [...new Set(runs.map(r => r.model))];
+  const label = labeller(runs);
+  const ftask = document.getElementById("ftask"), fmodel = document.getElementById("fmodel"), farm = document.getElementById("farm");
+  ftask.innerHTML = '<option value="">all</option>' + TASKS.map(t => `<option>${t}</option>`).join("");
+  fmodel.innerHTML = '<option value="">all</option>' + models.map(m => `<option value="${m}">${name(m)}</option>`).join("");
+  const rrows = () => runs.filter(r => (!farm.value || r.arm === farm.value) && (!ftask.value || r.task === ftask.value) && (!fmodel.value || r.model === fmodel.value))
+    .map(r => ({ ...r, mname: name(r.model), armL: r.arm === "kit" ? "with" : "without", res: +r.passed, rnum: parseInt(r.round.slice(1)) }));
+  const rt = sortable(document.getElementById("runs"), [
+    { key: "rnum", label: "Round", num: 1, html: r => r.round },
+    { key: "mname", label: "Model", html: r => label(r.model) },
+    { key: "armL", label: "Kit" },
+    { key: "task", label: "Task" },
+    { key: "res", label: "Passed", html: r => r.passed ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>' },
+    { key: "cost", label: "Cost", num: 1, fmt: usd },
+    { key: "seconds", label: "Time", num: 1, fmt: secs },
+    { key: "tokens", label: "Input tokens", num: 1, fmt: mtok },
+    { key: "cached", label: "Cached", num: 1, sortVal: r => r.cached == null ? null : r.cached / r.tokens, html: r => r.cached == null ? "" : pct(r.cached / r.tokens) },
+    { key: "out", label: "Output tokens", num: 1, fmt: v => v.toLocaleString("en-US") },
+    { key: "steps", label: "Steps", num: 1 },
+  ], rrows(), "cost", true);
+  const upd = () => { const r = rrows(); rt.set(r); document.getElementById("rcount").textContent = r.length + " runs"; };
+  farm.onchange = ftask.onchange = fmodel.onchange = upd; upd();
+}).catch(e => { document.getElementById("rcount").textContent = "Could not load the data: " + e; });
+</script>
+</body>
+</html>
