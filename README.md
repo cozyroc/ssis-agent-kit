@@ -28,18 +28,18 @@ components, and third-party components.
 
 ## Benchmarks
 
-Coding agents built SSIS projects from a written spec, with no Visual Studio
-([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)):
+Coding agents built SSIS projects from a written spec, with no Visual Studio ([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)).
 
-- **Reliability:** with the kit, every run passed (63 of 63, 11 models). Without it, 59% did (13 of 22): Luna 6, Terra 6.1,
-  Qwen4 Max and Kimi K3.1 Pro failed most tasks.
-- **Speed and cost:** on the three tasks the kit was developed on, it cut time by 78% and cost by 71% where both passed.
-  **These savings are overstated.** On tasks the kit was never tuned on, Opus 5.5 and Sonnet 5.5 passed every run with and
-  without the kit, and the kit cut time by 36% and cost by 23% (held-out set 1, one run each), then by 43% and 27% (held-out
-  set 2, three runs each, after the kit learned from set 1).
-- **Cheapest with the kit:** Luna 6 at $0.05 for the three development tasks. **Fastest:** Sonnet 5.5 and Opus 5.5 at 3 minutes.
+**On tasks the kit was not trained on**, Opus 5.5 and Sonnet 5.5 passed all 36 runs with and without the kit, and the kit cut
+time by **43%** and cost by **27%** (Opus 45% and 33%, Sonnet 38% and 12%). The three tasks: a parent package looping over
+regions with a child package and a lookup cache file, a Pivot into a byte-exact fixed-width file, and a package that restarts
+from its failed step with checkpoints. Three runs per model, task and arm. Weaker models have not run them yet.
 
-Sortable results by model, task and run: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
+Briefly, the rest: an earlier held-out set gave similar savings (36% and 23%) before it was used to improve the kit. On the
+three development tasks the kit was built on, every kit run passed (63 of 63, 11 models) against 59% without it, and the
+savings there (78% time, 71% cost) are overstated.
+
+Results by model, task and run: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, logs and history: [`benchmarks/`](benchmarks/README.md).
 
 ## Requirements

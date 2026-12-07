@@ -27,7 +27,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp site/*.html site/*.css _site/
+          cp site/*.html site/*.css site/*.js _site/
           cp benchmarks/costs-r20-r40.csv benchmarks/opencode-*.csv benchmarks/heldout-*.csv _site/data/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
