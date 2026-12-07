@@ -29,7 +29,7 @@ param(
   [int]$TimeLimit = 180,                                # seconds; a run still going is stopped and counted as a dead end
   [string]$Server = 'localhost',
   [ValidateSet('all', 'setup', 'run', 'verify')][string]$Step = 'all',
-  [ValidateSet('CustomerSales', 'Ingest', 'Delta', 'Dimension', 'Reconcile', 'Change')][string]$TaskName = 'CustomerSales'
+  [ValidateSet('CustomerSales', 'Ingest', 'Delta', 'Dimension', 'Reconcile', 'Change', 'Regions', 'WideReport', 'Restart')][string]$TaskName = 'CustomerSales'
 )
 $ErrorActionPreference = 'Stop'
 # powershell -File passes 'a,b' as one string: split comma lists
@@ -119,7 +119,7 @@ function Prompt($r) {
     'none'  { 'Method: no third-party SSIS toolkit, template or generator. Choose any approach you like with what is installed on this machine (for example hand-written .dtsx XML, or the SSIS managed object model, Microsoft.SqlServer.ManagedDTS v17 in the GAC, from PowerShell or C#).' }
   }
   $read = if ($r.Arm -eq 'skill') { "$task and $kitSnap" } else { $task }
-  $folderLine = switch ($TaskName) { { $_ -in 'Ingest', 'Reconcile', 'Change' } { "- Acceptance work folder: $dir\accept" }
+  $folderLine = switch ($TaskName) { { $_ -in 'Ingest', 'Reconcile', 'Change', 'Regions', 'WideReport', 'Restart' } { "- Acceptance work folder: $dir\accept" }
                                      { $_ -in 'Delta', 'Dimension' } { '' } default { "- Export folder: $dir\out" } }
   $hasStart = Test-Path (Join-Path $taskSrc 'start')
   $goal = if ($hasStart) { "Change the existing SSIS project in your working folder as the requirements in $task\$reqName describe. Read that file first." }
