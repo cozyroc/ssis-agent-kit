@@ -14,12 +14,13 @@ until every package has run successfully; if command output is cut off, re-run i
 
 **Read the modules your task needs in one turn, together with the schemas and the example:**
 - `<kit>/ref/dataflow.md` - Lookup, Aggregate, flat-file output, sources filtered by a parameter, audit rows, expressions, all signatures
-- `<kit>/ref/file-sources.md` - reading CSV/text files, bad rows to an error table
-- `<kit>/ref/control-flow.md` - Foreach file loop, For Loop, Expression Task, File System copy/move/delete, Execute Package
+- `<kit>/ref/file-sources.md` - reading CSV/text files, bad rows to an error table, decimal commas and other locales
+- `<kit>/ref/control-flow.md` - Foreach file loop, For Loop, Expression Task, File System copy/move/delete, Execute Package, event handlers (OnError logging)
 - `<kit>/ref/incremental.md` - loading only new rows: watermark, Execute SQL results and `?` parameters, staging + MERGE, branching on a value or a failure
 - `<kit>/ref/connections.md` - ADO.NET and ODBC
-- `<kit>/ref/transforms.md` - Union All, Merge Join, Slowly Changing Dimension, OLE DB Command, components without a helper
-- `<kit>/ref/troubleshooting.md` - failures without a clear message, dtexec, sqlcmd, older SQL Server, changing an existing package
+- `<kit>/ref/transforms.md` - Union All, Merge Join, Unpivot, Slowly Changing Dimension, OLE DB Command, components without a helper
+- `<kit>/ref/existing.md` - **changing an existing project or package** (made elsewhere): open it, edit in place, keep IDs and names
+- `<kit>/ref/troubleshooting.md` - failures without a clear message, dtexec, sqlcmd, older SQL Server
 
 ## Workflow
 

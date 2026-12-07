@@ -29,3 +29,20 @@ string    Ssis.FileName(pathExpr)        // file name of a full path: "counts.cs
   (`p.PackageParam`) to a parent variable or parameter; values flow parent -> child only. SSIS ignores bindings to parameters the
   child does not have, so `Save` reports them (and a missing child package) as errors.
 - The file name of the loop's path as a column: `new Col("SourceFile", "wstr(260)", "(DT_WSTR,260)" + Ssis.FileName("@[User::File]"))` in a Derived Column.
+
+**Event handlers** (log every error, act when a task fails):
+
+```csharp
+p.OnEvent("OnError").SqlTask("SQL Log error", dw, "INSERT shop.LoadIssue (Package, Task, Code, Message) VALUES (?, ?, ?, ?)")
+ .SqlParams("System::PackageName", "System::SourceName", "System::ErrorCode", "System::ErrorDescription");
+```
+
+```csharp
+DtsEventHandler container.OnEvent(string eventName)   // on a Package, task (TaskHost) or container; created on first use, then reused.
+                                                      // "OnError", "OnWarning", "OnTaskFailed", "OnPreExecute", "OnPostExecute", "OnInformation"
+```
+
+- Add tasks to the handler as to a package (`SqlTask`, `DataFlow(p, ...)`, `Chain`). In `OnError`/`OnWarning` handlers
+  `System::ErrorCode`, `System::ErrorDescription` and `System::SourceName` (the task that raised it) are set.
+- `OnError` fires once **per error message** (a failing task often raises two or three) and bubbles up: a package-level handler
+  also runs for errors of every task and container inside. The handler does not stop the failure - the package still fails.

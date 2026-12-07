@@ -1,4 +1,4 @@
-## Module: troubleshooting, older SQL Server, existing packages
+## Module: troubleshooting, older SQL Server
 
 **When a build or run fails without a clear message**
 - `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/doctor.ps1` checks SSIS versions, compiler, OLE DB driver and SQL Server.
@@ -18,9 +18,6 @@
 **Older SQL Server**: `build.ps1 -Target 2019` (or 2016/2017/2022) builds with that version's SSIS assemblies (they must be installed -
 `doctor.ps1` lists them); `run.ps1` then picks the matching dtexec and `-Dtproj` writes the matching `TargetServerVersion`.
 
-**Modifying an existing package**
-If the package was generated with the kit, change `Build.cs` and regenerate (IDs are new; that is fine for deployment).
-For a hand-made package: `var app = new Application(); var p = app.LoadPackage(path, null);`, find the task
-(`((TaskHost)p.Executables["DFT Load"]).InnerObject as MainPipe`), wrap it as `new Flow { Pipe = pipe, Task = th, Package = p }`,
-use the same helpers, then `app.SaveToXml(path, p, null)`, `build`-style validate (`p.Validate(...)`) and run with dtexec `/F`.
-Inspect it first with `inspect.py path.dtsx`.
+**Changing an existing package or project** (not generated from your `Build.cs`): `<kit>/ref/existing.md` - open it with
+`SsisProject.Open`, change it in place, keep package IDs and names. If the package was generated from your `Build.cs`, change
+`Build.cs` and regenerate instead.

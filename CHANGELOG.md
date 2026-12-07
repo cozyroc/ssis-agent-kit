@@ -17,4 +17,10 @@ After the low-effort benchmark round (2026-11-21):
   `proj.Odbc(name, server, database)` (newest installed SQL Server ODBC driver, `Encrypt=Yes`, a clear error when none is
   installed), which every kit run had written by hand;
   SKILL.md warns that `sqlcmd` can garble accented text and no longer suggests that `-Csc` is needed.
+- **From held-out set 1 (2026-12-07):** general gaps the held-out tasks exposed, fixed without anything task-specific
+  (`benchmarks/leakcheck.py` checks that no task's tables, packages or projects appear in the kit):
+  `SsisProject.Open` changes an existing project in place (keeps package and connection IDs, names and parameters), with
+  `p.Find`, `p.OpenFlow`, `f.Get`, `f.Unlink`, `f.MapColumn` (new module `ref/existing.md`); `f.Unpivot`; `container.OnEvent("OnError")`
+  event handlers; `localeId` on flat-file sources and destinations (decimal commas, `dd.MM.yyyy`); `MergeJoin` warns when text keys
+  are sorted by the database and rejects join keys of different types. Also removed a Delta table name from a doc comment.
 - **SKILL.md has a complete API reference.** Every model had been opening the 34 KB `SsisKit.cs` to find signatures. SKILL.md also has an opening that says what the kit contains and to keep going, compact `sqlcmd -W` schema output, the using directives for SSIS types, and flat-file facts (`DT_UI8` goes straight in; `DT_CY` drops trailing zeros).

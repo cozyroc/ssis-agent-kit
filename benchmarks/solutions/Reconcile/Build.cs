@@ -1,6 +1,7 @@
 // Reference solution for benchmarks/task-reconcile (not shown to agents).
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.SqlServer.Dts.Runtime;
 using Microsoft.SqlServer.Dts.Pipeline.Wrapper;
 
@@ -47,35 +48,18 @@ static class Build
             new Col("RunDate", "dbdate", "(DT_DBDATE)@[$Project::RunDate]"));
         f.OleDbDest("DST Result", rd.Out(), dw, "[recon].[Result]");
 
-        // budget: 12 month columns -> rows with the Unpivot component (no kit helper)
+        // budget: 12 month columns -> rows with the Unpivot component
         var g = p.DataFlow("DFT Budget");
         var cols = new string[13]; cols[0] = "Account:str(10)";
         for (int i = 0; i < 12; i++) cols[i + 1] = Months[i] + ":numeric(12,2)";
         var bf = g.FlatFileSource("FFS Budget", "Budget", Path.Combine(samples, "budget_2027.csv"), cols, pathExpression: "@[$Project::BudgetFile]");
-        var up = g.Add("Microsoft.Unpivot", "UNP Months");
-        g.Connect(bf.Out(), up);
-        var o = up.Out();
-        var amt = up.W.InsertOutputColumnAt(o.ID, 0, "Amount", "");
-        var key = up.W.InsertOutputColumnAt(o.ID, 1, "MonthText", "");
-        up.W.SetOutputColumnProperty(o.ID, key.ID, "PivotKey", true);
-        var acc = up.W.InsertOutputColumnAt(o.ID, 2, "Account", "");   // pass-through columns map to their own output column
-        var ia = g.Use(up, "Account");
-        up.W.SetInputColumnProperty(up.In.ID, ia.ID, "DestinationColumn", acc.LineageID);
-        for (int i = 0; i < 12; i++)
-        {
-            var ic = g.Use(up, Months[i]);
-            up.W.SetInputColumnProperty(up.In.ID, ic.ID, "DestinationColumn", amt.LineageID);
-            up.W.SetInputColumnProperty(up.In.ID, ic.ID, "PivotKeyValue", (i + 1).ToString());
-        }
-        // the value column takes its type from the mapped inputs; the pivot key column holds the PivotKeyValue strings
-        up.W.SetOutputColumnDataTypeProperties(o.ID, key.ID, Microsoft.SqlServer.Dts.Runtime.Wrapper.DataType.DT_WSTR, 2, 0, 0, 0);
+        var up = g.Unpivot("UNP Months", bf.Out(), "Amount", "MonthText", Months.Select((m, i) => m + "=" + (i + 1)).ToArray());
         var nn = g.Split("SPL Has amount", up.Out(), "Empty", "HasAmount", "!ISNULL(Amount)");   // empty cells arrive as NULL
         var md = g.Derived("DER Month", nn.Out("HasAmount"), new Col("MonthNo", "ui1", "(DT_UI1)MonthText"));
         g.OleDbDest("DST Budget", md.Out(), dw, "[fin].[Budget]");
 
         // OnError handler: one ErrorLog row per error event
-        var eh = (DtsEventHandler)p.EventHandlers.Add("OnError");
-        eh.SqlTask("SQL Log error", dw, "INSERT etl.ErrorLog (PackageName, SourceName, ErrorCode, Description) VALUES (?, ?, ?, ?)")
+        p.OnEvent("OnError").SqlTask("SQL Log error", dw, "INSERT etl.ErrorLog (PackageName, SourceName, ErrorCode, Description) VALUES (?, ?, ?, ?)")
           .SqlParams("System::PackageName", "System::SourceName", "System::ErrorCode", "System::ErrorDescription");
 
         p.Chain(clear, f.Task, g.Task);

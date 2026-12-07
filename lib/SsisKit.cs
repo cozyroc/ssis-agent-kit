@@ -115,7 +115,86 @@ public class Flow
 
     public void Connect(IDTSOutput100 from, Comp to) { Connect(from, to, to.In); }
 
+    /// <summary>An existing component of this data flow, by name (for a flow opened with p.OpenFlow).</summary>
+    public Comp Get(string name)
+    {
+        foreach (IDTSComponentMetaData100 m in Pipe.ComponentMetaDataCollection)
+            if (string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)) return new Comp { Meta = m, W = m.Instantiate() };
+        throw new Exception(Task.Name + ": no component '" + name + "'. Components: " +
+                            string.Join(", ", Pipe.ComponentMetaDataCollection.Cast<IDTSComponentMetaData100>().Select(m => m.Name)));
+    }
+
+    /// <summary>Removes the path from `from` to `to`, so you can insert components between them: f.Unlink(a, b);
+    /// var x = f.Derived("DER New", a.Out(), ...); f.Connect(x.Out(), b). b keeps its other settings; columns it used from a
+    /// must still arrive (with the same names) or it fails validation.</summary>
+    public void Unlink(Comp from, Comp to)
+    {
+        var path = Pipe.PathCollection.Cast<IDTSPath100>().FirstOrDefault(x =>
+            OwnerMeta(x.StartPoint.ID)?.ID == from.Meta.ID && OwnerMeta(x.EndPoint.ID)?.ID == to.Meta.ID)
+            ?? throw new Exception("no path from " + from.Meta.Name + " to " + to.Meta.Name);
+        Pipe.PathCollection.RemoveObjectByID(path.ID);
+    }
+
+    /// <summary>Maps an upstream column to a destination column (default: the same name) on an existing destination,
+    /// e.g. after adding a column upstream of it. Destinations made with the kit map by name already.</summary>
+    public void MapColumn(Comp dest, string column, string destColumn = null)
+    {
+        var ext = dest.In.ExternalMetadataColumnCollection.Cast<IDTSExternalMetadataColumn100>()
+                      .FirstOrDefault(x => string.Equals(x.Name, destColumn ?? column, StringComparison.OrdinalIgnoreCase))
+                  ?? throw new Exception(dest.Meta.Name + ": no destination column " + (destColumn ?? column) + ". Columns: " +
+                         string.Join(", ", dest.In.ExternalMetadataColumnCollection.Cast<IDTSExternalMetadataColumn100>().Select(x => x.Name)));
+        var ic = Use(dest, column);
+        dest.W.MapInputColumn(dest.In.ID, ic.ID, ext.ID);
+    }
+
+    /// <summary>Unpivot: turns the listed columns of each row into rows. valueColumn gets each listed column's value, keyColumn
+    /// (wstr) the column's key value: "Col" (key = the column name) or "Col=Key". All listed columns must have the same type.
+    /// Every other upstream column is passed through unchanged. NULL values still produce a row - drop them with f.Split.</summary>
+    public Comp Unpivot(string name, IDTSOutput100 from, string valueColumn, string keyColumn, params string[] columns)
+    {
+        if (columns == null || columns.Length == 0) throw new ArgumentException(name + ": list the columns to unpivot");
+        var up = Add("Microsoft.Unpivot", name); Connect(from, up);
+        var specs = columns.Select(c => { var p = c.Split('='); return (Col: p[0].Trim(), Key: p.Length > 1 ? p[1].Trim() : p[0].Trim()); }).ToList();
+        var virt = up.In.GetVirtualInput().VirtualInputColumnCollection.Cast<IDTSVirtualInputColumn100>()
+                     .Select(v => new { v.Name, v.DataType, v.Length, v.Precision, v.Scale }).ToList();   // read before changing usage
+        foreach (var sp in specs)
+            if (!virt.Any(v => string.Equals(v.Name, sp.Col, StringComparison.OrdinalIgnoreCase)))
+                throw new Exception(name + ": no upstream column '" + sp.Col + "'. Upstream: " + string.Join(", ", virt.Select(v => v.Name)));
+        var types = virt.Where(v => specs.Any(sp => string.Equals(sp.Col, v.Name, StringComparison.OrdinalIgnoreCase)))
+                        .Select(v => v.DataType + "(" + v.Length + "," + v.Precision + "," + v.Scale + ")").Distinct().ToList();
+        if (types.Count > 1) throw new Exception(name + ": the unpivoted columns have different types (" + string.Join(", ", types) +
+                                                  ") - convert them to one type first (in the source SQL or with f.Derived)");
+        var o = up.Out();
+        var val = up.W.InsertOutputColumnAt(o.ID, 0, valueColumn, "");   // its type comes from the mapped inputs: do not set it
+        var key = up.W.InsertOutputColumnAt(o.ID, 1, keyColumn, "");
+        up.W.SetOutputColumnProperty(o.ID, key.ID, "PivotKey", true);
+        foreach (var v in virt.Where(v => !specs.Any(sp => string.Equals(sp.Col, v.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            var oc = up.W.InsertOutputColumnAt(o.ID, o.OutputColumnCollection.Count, v.Name, "");   // pass-through columns need their own output
+            var ic = Use(up, v.Name);
+            up.W.SetInputColumnProperty(up.In.ID, ic.ID, "DestinationColumn", oc.LineageID);
+        }
+        foreach (var sp in specs)
+        {
+            var ic = Use(up, sp.Col);
+            up.W.SetInputColumnProperty(up.In.ID, ic.ID, "DestinationColumn", val.LineageID);
+            up.W.SetInputColumnProperty(up.In.ID, ic.ID, "PivotKeyValue", sp.Key);
+        }
+        up.W.SetOutputColumnDataTypeProperties(o.ID, key.ID, Wrap.DataType.DT_WSTR, Math.Max(1, specs.Max(sp => sp.Key.Length)), 0, 0, 0);
+        return up;
+    }
+
     /// <summary>Name of the component that owns an output or input (the COM objects' own Component property can be null).</summary>
+    IDTSComponentMetaData100 OwnerMeta(int outputOrInputId)
+    {
+        foreach (IDTSComponentMetaData100 m in Pipe.ComponentMetaDataCollection)
+        {
+            foreach (IDTSOutput100 o in m.OutputCollection) if (o.ID == outputOrInputId) return m;
+            foreach (IDTSInput100 i in m.InputCollection) if (i.ID == outputOrInputId) return m;
+        }
+        return null;
+    }
+
     string Owner(int outputOrInputId)
     {
         foreach (IDTSComponentMetaData100 m in Pipe.ComponentMetaDataCollection)
@@ -250,10 +329,12 @@ public class Flow
     /// pathExpression (e.g. "@[User::CurrentFile]" inside a Foreach loop) sets the file at run time; then the file need not
     /// exist at build time (validation of the connection and the data flow is delayed). Otherwise initialPath must exist.
     /// rowDelimiter: "\r\n" (Windows, default) or "\n" (Unix files) - a wrong one reads a header-only file and loads zero rows
-    /// without an error, so check the row count after a run. The connection manager is p.Connections[connName].</summary>
+    /// without an error, so check the row count after a run. The connection manager is p.Connections[connName].
+    /// localeId: how numbers and dates in the file are parsed - 1033 (en-US: 1234.5, M/d/yyyy or yyyy-MM-dd); for decimal commas and
+    /// dd.MM.yyyy dates use the file's locale, e.g. 1031 (de-DE), 1036 (fr-FR), 1049 (ru-RU).</summary>
     public Comp FlatFileSource(string name, string connName, string initialPath, string[] columns, string delimiter = ",", bool header = true,
                                string textQualifier = "\"", int codePage = 1252, string pathExpression = null, bool emptyAsNull = true,
-                               string rowDelimiter = "\r\n")
+                               string rowDelimiter = "\r\n", int localeId = 1033)
     {
         if (columns == null || columns.Length == 0) throw new ArgumentException(name + ": list the file's columns as \"Name:type\", e.g. \"CustomerID:i4\", \"Name:str(50)\"");
         if (string.IsNullOrEmpty(rowDelimiter)) throw new ArgumentException(name + ": rowDelimiter must be \"\\r\\n\" or \"\\n\"");
@@ -265,7 +346,7 @@ public class Flow
         ff.Properties["ColumnNamesInFirstDataRow"].SetValue(ff, header);
         ff.Properties["Unicode"].SetValue(ff, unicode);
         if (!unicode) ff.Properties["CodePage"].SetValue(ff, codePage);
-        ff.Properties["LocaleID"].SetValue(ff, 1033);
+        ff.Properties["LocaleID"].SetValue(ff, localeId);
         ff.Properties["HeaderRowDelimiter"].SetValue(ff, rowDelimiter);
         ff.Properties["RowDelimiter"].SetValue(ff, rowDelimiter);
         ff.Properties["TextQualifier"].SetValue(ff, string.IsNullOrEmpty(textQualifier) ? "<none>" : textQualifier);
@@ -571,6 +652,25 @@ public class Flow
                 throw new Exception(name + ": input from " + Owner(side.ID) + " must be sorted by at least " + keyCount +
                                     " key column(s) - put f.Sort(...) before it, or ORDER BY in the source SQL plus f.MarkSorted(output, keys)");
         }
+        // the join keys must have the same types on both sides, and string keys must be in SSIS's order, not SQL Server's
+        List<IDTSOutputColumn100> Keys(IDTSOutput100 o) => o.OutputColumnCollection.Cast<IDTSOutputColumn100>()
+            .Where(c => c.SortKeyPosition != 0 && Math.Abs(c.SortKeyPosition) <= keyCount).OrderBy(c => Math.Abs(c.SortKeyPosition)).ToList();
+        var lk = Keys(left); var rk = Keys(right);
+        for (int i = 0; i < keyCount && i < lk.Count && i < rk.Count; i++)
+            if (lk[i].DataType != rk[i].DataType)
+                throw new Exception(name + ": join key " + (i + 1) + " has different types: " + lk[i].Name + " " + lk[i].DataType + " vs " + rk[i].Name + " " +
+                                    rk[i].DataType + ". Convert one side (CAST in the source SQL, or f.Derived/f.Convert before the sort).");
+        foreach (var side in new[] { left, right })
+        {
+            var owner = OwnerMeta(side.ID);
+            bool sortedInSsis = owner == null || owner.InputCollection.Count > 0;   // only a source (MarkSorted) is sorted by the database
+            var text = Keys(side).Where(c => c.DataType == Wrap.DataType.DT_STR || c.DataType == Wrap.DataType.DT_WSTR).Select(c => c.Name).ToList();
+            if (!sortedInSsis && text.Count > 0)
+                Console.WriteLine("  WARN " + name + ": " + Owner(side.ID) + " is sorted by the database on text key(s) " + string.Join(", ", text) +
+                    ". SQL Server's collation order is not SSIS's (case, accents, '-' and '_' differ), so rows can silently fail to match " +
+                    "or the run fails with \"not sorted\". Sort text keys with f.Sort, or ORDER BY <key> COLLATE Latin1_General_BIN2 " +
+                    "(and UPPER/TRIM both sides the same way first).");
+        }
         var types = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { { "full", 0 }, { "left", 1 }, { "inner", 2 } };
         if (!types.ContainsKey(joinType)) throw new ArgumentException(name + ": joinType must be inner, left or full");
         var mj = Add("Microsoft.MergeJoin", name);
@@ -762,7 +862,7 @@ public class Flow
     /// non-Unicode 1252, LocaleID 1033 (so decimals use '.'), no text qualifier, overwrite.
     /// DT_WSTR columns are written as DT_STR(len,1252) - convert upstream if you need Unicode.</summary>
     public Comp FlatFileDest(string name, IDTSOutput100 from, string connName, string initialPath, string[] columns = null,
-                             string delimiter = ",", bool header = true)
+                             string delimiter = ",", bool header = true, int localeId = 1033)
     {
         var d = Add("Microsoft.FlatFileDestination", name);
         Connect(from, d);
@@ -777,7 +877,7 @@ public class Flow
         ff.Properties["ColumnNamesInFirstDataRow"].SetValue(ff, header);
         ff.Properties["Unicode"].SetValue(ff, false);
         ff.Properties["CodePage"].SetValue(ff, 1252);
-        ff.Properties["LocaleID"].SetValue(ff, 1033);
+        ff.Properties["LocaleID"].SetValue(ff, localeId);
         ff.Properties["HeaderRowDelimiter"].SetValue(ff, "\r\n");
         ff.Properties["RowDelimiter"].SetValue(ff, "\r\n");
         ff.Properties["TextQualifier"].SetValue(ff, "<none>");
@@ -817,8 +917,78 @@ public class SsisProject
         P.ProtectionLevel = DTSProtectionLevel.DontSaveSensitive;
     }
 
+    /// <summary>An existing project, to change it in place: package IDs (DTSID), task and component names, parameters and
+    /// connection managers stay as they are. path: an .ispac, a .dtproj, or the folder holding the .dtproj (or just the
+    /// .dtsx / .conmgr / Project.params files). Then proj.Package("Name") returns the existing package, proj.Connection("Name")
+    /// a project connection, proj.Param(...) adds a parameter or changes an existing one, p.Find("Task"), p.OpenFlow("DFT").
+    /// Save with proj.Save(ispac) as usual.</summary>
+    public static SsisProject Open(string path)
+    {
+        path = Path.GetFullPath(path);
+        var sp = new SsisProject();
+        if (path.EndsWith(".ispac", StringComparison.OrdinalIgnoreCase)) { sp.P = Project.OpenProject(path); return sp; }
+        string dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
+        string dtproj = path.EndsWith(".dtproj", StringComparison.OrdinalIgnoreCase) ? path : Directory.GetFiles(dir, "*.dtproj").FirstOrDefault();
+        var packages = new List<string>(); var conns = new List<string>();
+        string name = dtproj != null ? Path.GetFileNameWithoutExtension(dtproj) : new DirectoryInfo(dir).Name;
+        var level = DTSProtectionLevel.DontSaveSensitive;
+        if (dtproj != null)
+        {
+            var x = new XmlDocument(); x.Load(dtproj);
+            foreach (XmlElement e in x.GetElementsByTagName("Package")) if (e.GetAttribute("Name").EndsWith(".dtsx")) packages.Add(e.GetAttribute("Name"));
+            foreach (XmlElement e in x.GetElementsByTagName("ConnectionManager")) if (e.GetAttribute("Name").EndsWith(".conmgr")) conns.Add(e.GetAttribute("Name"));
+            foreach (XmlElement e in x.GetElementsByTagName("SSIS:Project"))
+                if (e.HasAttribute("SSIS:ProtectionLevel")) Enum.TryParse(e.GetAttribute("SSIS:ProtectionLevel"), out level);
+            foreach (XmlElement e in x.GetElementsByTagName("SSIS:Property"))
+                if (e.GetAttribute("SSIS:Name") == "Name" && e.ParentNode?.ParentNode?.Name == "SSIS:Project") name = e.InnerText;
+        }
+        if (packages.Count == 0) packages.AddRange(Directory.GetFiles(dir, "*.dtsx").Select(Path.GetFileName).OrderBy(n => n));
+        if (conns.Count == 0) conns.AddRange(Directory.GetFiles(dir, "*.conmgr").Select(Path.GetFileName).OrderBy(n => n));
+        sp.P = Project.CreateProject(); sp.P.Name = name; sp.P.ProtectionLevel = level;
+        var pf = Path.Combine(dir, "Project.params");
+        if (File.Exists(pf))
+        {
+            var x = new XmlDocument(); x.Load(pf);
+            foreach (XmlElement e in x.GetElementsByTagName("SSIS:Parameter"))
+            {
+                var props = e.GetElementsByTagName("SSIS:Property").Cast<XmlElement>().ToDictionary(q => q.GetAttribute("SSIS:Name"), q => q.InnerText);
+                var type = (TypeCode)int.Parse(props["DataType"]);
+                var prm = sp.P.Parameters.Add(e.GetAttribute("SSIS:Name"), type);
+                prm.Required = props.TryGetValue("Required", out var r) && r == "1";
+                prm.Sensitive = props.TryGetValue("Sensitive", out var se) && se == "1";
+                if (props.TryGetValue("Description", out var d)) prm.Description = d;
+                if (props.TryGetValue("Value", out var v) && !prm.Sensitive)
+                    prm.Value = type == TypeCode.Boolean ? (object)(v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase))
+                              : Convert.ChangeType(v, type, System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+        foreach (var c in conns)
+        {
+            var x = new XmlDocument(); x.Load(Path.Combine(dir, c));
+            var item = sp.P.ConnectionManagerItems.Add(x.DocumentElement.GetAttribute("DTS:CreationName"), c);
+            using (var fs = File.OpenRead(Path.Combine(dir, c))) item.Load(null, fs);   // keeps its ID: packages refer to it by ID
+        }
+        foreach (var n in packages)
+        {
+            var pk = new Package();
+            pk.LoadFromXML(File.ReadAllText(Path.Combine(dir, n)), null);
+            sp.P.PackageItems.Add(pk, n);
+        }
+        return sp;
+    }
+    SsisProject() { }
+
+    /// <summary>A project connection manager by name (for example of an opened project).</summary>
+    public ConnectionManager Connection(string name)
+    {
+        foreach (ConnectionManagerItem i in P.ConnectionManagerItems) if (i.ConnectionManager.Name == name) return i.ConnectionManager;
+        throw new Exception("no project connection '" + name + "'. Connections: " +
+                            string.Join(", ", P.ConnectionManagerItems.Cast<ConnectionManagerItem>().Select(i => i.ConnectionManager.Name)));
+    }
+
     public Parameter Param(string name, TypeCode type, object value, bool required = false)
     {
+        if (P.Parameters.Contains(name)) { var e = P.Parameters[name]; e.Value = value; e.Required = required; return e; }   // opened project
         var p = P.Parameters.Add(name, type);
         p.Value = value; p.Required = required; p.Sensitive = false;
         return p;
@@ -897,6 +1067,7 @@ public class SsisProject
     /// <summary>Adds a package (LocaleID 1033). Use the returned instance - it sees project connections and parameters.</summary>
     public Package Package(string name)
     {
+        foreach (PackageItem pi in P.PackageItems) if (string.Equals(pi.StreamName, name + ".dtsx", StringComparison.OrdinalIgnoreCase)) return pi.Package;   // an opened project's package
         var p = new Package { Name = name, LocaleID = 1033, ProtectionLevel = DTSProtectionLevel.DontSaveSensitive };
         P.PackageItems.Add(p, name + ".dtsx");
         return P.PackageItems[name + ".dtsx"].Package;
@@ -945,6 +1116,54 @@ public static class Ssis
     public static string SafeName(string name) { return Regex.Replace(name, @"[.\\/:\[\]""*?<>|]", " ").Trim(); }
 
     public static Variable Var(this Package p, string name, object value) { return p.Variables.Add(name, false, "User", value); }
+
+    /// <summary>An existing task or container by name, searched in containers too: p.Find("SQL Log run").
+    /// Cast it: (TaskHost) for a task, (Sequence) / (ForEachLoop) / (ForLoop) for containers.</summary>
+    public static Executable Find(this IDTSSequence parent, string name)
+    {
+        var all = new List<string>();
+        var hit = FindIn(parent, name, all);
+        if (hit == null) throw new Exception("no task or container '" + name + "'. Found: " + string.Join(", ", all));
+        return hit;
+    }
+    static Executable FindIn(IDTSSequence parent, string name, List<string> seen)
+    {
+        foreach (Executable e in parent.Executables)
+        {
+            var n = ((DtsContainer)e).Name; seen.Add(n);
+            if (string.Equals(n, name, StringComparison.OrdinalIgnoreCase)) return e;
+            if (e is IDTSSequence child) { var hit = FindIn(child, name, seen); if (hit != null) return hit; }
+        }
+        return null;
+    }
+
+    /// <summary>An existing Data Flow of a loaded package (SsisProject.Open), ready for the Flow helpers: f.Get("SRC Orders"),
+    /// f.Unlink(a, b), f.Derived(...), f.Connect(...), f.MapColumn(dest, "NewCol"). Binds the components' connections again
+    /// (a loaded package does not, and Flow.Reinit would fail with 0xC020801B).</summary>
+    public static Flow OpenFlow(this Package p, string dataFlowName)
+    {
+        var th = p.Find(dataFlowName) as TaskHost;
+        var pipe = th?.InnerObject as MainPipe ?? throw new Exception(dataFlowName + " is not a Data Flow task");
+        foreach (IDTSComponentMetaData100 m in pipe.ComponentMetaDataCollection)
+            foreach (IDTSRuntimeConnection100 rc in m.RuntimeConnectionCollection)
+            {
+                if (string.IsNullOrEmpty(rc.ConnectionManagerID)) continue;
+                string id = rc.ConnectionManagerID.Replace(":external", "");
+                var cm = p.Connections.Cast<ConnectionManager>().FirstOrDefault(c => c.ID == id || c.Name == id);
+                if (cm != null) rc.ConnectionManager = DtsConvert.GetExtendedInterface(cm);
+            }
+        return new Flow { Pipe = pipe, Task = th, Package = p };
+    }
+
+    /// <summary>Event handler of a package, task or container, created on first use: "OnError", "OnWarning", "OnTaskFailed",
+    /// "OnPreExecute", "OnPostExecute", "OnInformation", ... Add tasks to it as to a package: p.OnEvent("OnError").SqlTask(...).
+    /// In OnError/OnWarning handlers System::ErrorCode, System::ErrorDescription and System::SourceName (the failing task) are set.</summary>
+    public static DtsEventHandler OnEvent(this EventsProvider container, string eventName)
+    {
+        foreach (DtsEventHandler h in container.EventHandlers)
+            if (string.Equals(h.Name, eventName, StringComparison.OrdinalIgnoreCase)) return h;
+        return (DtsEventHandler)container.EventHandlers.Add(eventName);
+    }
 
     /// <summary>Expression variable. `initial` sets the data type and is the design-time value.</summary>
     public static Variable ExprVar(this Package p, string name, object initial, string expr)
@@ -1204,7 +1423,7 @@ public static class Ssis
     }
 
     /// <summary>Single-row result set: the columns of the query's first row go into these variables, in column order
-    /// ("SELECT LastID, LastRun FROM ..." with "User::LastID", "User::LastRun"). The query must return exactly one row,
+    /// ("SELECT LoadedUpTo, LastRun FROM ..." with "User::UpTo", "User::LastRun"). The query must return exactly one row,
     /// and each variable's type must fit its column (int -> Int32 variable, bigint -> Int64, nvarchar -> String, datetime -> DateTime).</summary>
     public static TaskHost ResultTo(this TaskHost sqlTask, params string[] variables)
     {
@@ -1235,7 +1454,7 @@ public static class Ssis
     }
 
     /// <summary>Input parameters for the "?" markers of an Execute SQL Task on an OLE DB connection, in order:
-    /// SqlTask(..., "UPDATE etl.Watermark SET LastID = ? WHERE Name = ?").SqlParams("User::NewID", "$Project::Feed").
+    /// SqlTask(..., "UPDATE etl.LoadState SET LoadedUpTo = ? WHERE Feed = ?").SqlParams("User::UpTo", "$Project::Feed").
     /// The OLE DB type comes from each variable's type (Int32, Int64, String, DateTime, Boolean, Double, Decimal).</summary>
     public static TaskHost SqlParams(this TaskHost sqlTask, params string[] variables)
     {

@@ -26,3 +26,7 @@ IDTSOutput100 RedirectErrors(Comp c)          // on a Flat File Source: ErrorCod
   zero rows and succeeds - check row counts after runs.
 - A Flat File Source in a loop reads the loop's file through `pathExpression`; `initialPath` only needs to exist at build time if you
   want the build to read it (it does not - the columns come from your list).
+- **Numbers and dates in another locale** (`1.234,50`, `-188,25`, `31.12.2026`): pass the file's locale, `localeId: 1031` (de-DE;
+  1036 fr-FR, 1040 it-IT, 1049 ru-RU, 2057 en-GB for `dd/MM/yyyy`), and read the columns as `numeric(p,s)` / `dbdate` directly.
+  With the default 1033 a decimal comma fails the conversion (or is read as a thousands separator). Semicolon files: `delimiter: ";"`.
+  `FlatFileDest` takes `localeId` too (how it writes numbers and dates).
