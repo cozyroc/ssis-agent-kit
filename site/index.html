@@ -5,49 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SSIS Agent Kit Benchmarks</title>
 <meta name="description" content="How AI coding agents do on three SSIS tasks with and without the SSIS Agent Kit: pass rate, time, tokens and cost.">
-<style>
-:root {
-  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --soft: #f6f8fa;
-  --accent: #0969da; --ok: #1a7f37; --bad: #cf222e; --hi: #fff8c5;
-}
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --soft: #151b23;
-          --accent: #4493f8; --ok: #3fb950; --bad: #f85149; --hi: #3a3214; }
-}
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg);
-  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
-main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 1.7rem; margin: 0 0 4px; }
-h2 { font-size: 1.2rem; margin: 36px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
-p { margin: 6px 0 10px; }
-.muted { color: var(--muted); }
-a { color: var(--accent); }
-.kpis { display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0 4px; }
-.kpi { flex: 1 1 180px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--soft); }
-.kpi b { display: block; font-size: 1.4rem; }
-.wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: left; }
-tr:last-child td { border-bottom: 0; }
-th { background: var(--soft); position: sticky; top: 0; cursor: pointer; user-select: none; font-weight: 600; }
-th.num, td.num { text-align: right; }
-th:hover { color: var(--accent); }
-th .arr { color: var(--muted); font-size: .8em; margin-left: 3px; }
-th.sorted .arr { color: var(--accent); }
-th.group { cursor: default; text-align: center; color: var(--muted); font-weight: 500; }
-td.sortcol { background: var(--hi); }
-.ok { color: var(--ok); font-weight: 600; }
-.bad { color: var(--bad); font-weight: 600; }
-.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 8px 0 10px; }
-select { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
-label { color: var(--muted); }
-sup { color: var(--muted); }
-ul { padding-left: 20px; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
+<nav><a class="here" href="./">Results</a><a href="tasks.html">The three tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
 <h1>SSIS Agent Kit benchmarks</h1>
 <p class="muted">AI coding agents building SQL Server Integration Services projects, with and without the
 <a href="https://github.com/cozyroc/ssis-agent-kit">SSIS Agent Kit</a>. Click any column heading to sort.</p>
@@ -76,7 +38,7 @@ Models marked <sup>¹</sup> ran through OpenCode with one run per task.</p>
 
 <h2>About the numbers</h2>
 <ul>
-  <li><b>Tasks:</b> CustomerSales (a new project from a spec), Ingest (files into staging tables) and Delta (incremental loads). A run passes when the acceptance tests pass on the agent's packages.</li>
+  <li><b>Tasks:</b> CustomerSales, Ingest and Delta, described on <a href="tasks.html">the tasks page</a>. A run passes when the task's acceptance test passes.</li>
   <li><b>Time</b> is wall-clock seconds for the whole agent session. <b>Tokens</b> are input tokens, most of them cached.</li>
   <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the GPT models at prices from third-party price lists, and the OpenCode models at OpenCode's prices.</li>
   <li>Without the kit the agents had 15 minutes per task; a failed run still counts the money it spent.</li>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark Tasks</title>
+<meta name="description" content="The three SSIS tasks the SSIS Agent Kit benchmarks give to coding agents: CustomerSales, Ingest and Delta.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<nav><a href="./">Results</a><a class="here" href="tasks.html">The three tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
+<h1>The three benchmark tasks</h1>
+<p class="muted">What the agents are asked to build in the <a href="./">benchmark results</a>.</p>
+
+<h2>How a run works</h2>
+<ul>
+  <li>One coding agent gets the task's written spec, a warehouse database and an empty working folder, and works on its own.</li>
+  <li>It must build a working SSIS project for SQL Server 2025 (SSIS 17, project deployment model): the packages, a built
+    <code>.ispac</code> and a <code>.dtproj</code>. It may not use Visual Studio, Script Tasks or Script Components.</li>
+  <li>The run passes when the task's acceptance test passes. The test checks the package structure, runs the packages
+    with <code>dtexec</code> and compares every table and file with results computed from the source data.</li>
+  <li>With the kit, the agent also has the SSIS Agent Kit. Without it, the agent has only the spec and its own knowledge,
+    with a 15-minute limit per task.</li>
+</ul>
+
+<section class="task" id="customersales">
+<h2>CustomerSales</h2>
+<p class="muted">A new two-package project from a spec · 33 checks</p>
+<p>A staging load and a monthly export from customer and order tables in a source database.</p>
+<h3>What the agent builds</h3>
+<ul>
+  <li><b>Project:</b> <code>CustomerSales</code> with project connection managers for the source and the warehouse, and
+    project parameters <code>LoadDate</code> and <code>ExportFolder</code>.</li>
+  <li><b>Stg_Customer.dtsx:</b> joins customers, people and emails; builds the full name, customer type and email domain
+    in SSIS expressions; a Conditional Split sends rows with no territory to a reject table; Row Counts feed a log row
+    whose SQL is a property expression.</li>
+  <li><b>Export_TerritorySales.dtsx:</b> reads the orders of the <code>LoadDate</code> month; a Lookup against the staged
+    customers (no-match rows counted and dropped); Aggregate, Derived Column and Sort; a CSV file whose name comes from
+    an expression (<code>TerritorySales_yyyyMM.csv</code>); a log row.</li>
+</ul>
+<h3>What the test does</h3>
+<p>Runs both packages from the <code>.ispac</code> with a <code>LoadDate</code> set on the command line, then the export
+again with the default date, and compares the staging tables, the reject table, the log and the CSV with the expected
+results.</p>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task/REQUIREMENTS-r2.md">spec</a> ·
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task/acceptance.py">acceptance test</a> ·
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="ingest">
+<h2>Ingest</h2>
+<p class="muted">Files, error rows, three kinds of connections and a child package · 29 checks</p>
+<p>An <code>OrderIngest</code> project that loads order files from a folder and copies customers through ADO.NET and ODBC.</p>
+<h3>What the agent builds</h3>
+<ul>
+  <li><b>Main.dtsx:</b> clears the tables; creates the archive folder; a Foreach Loop over every <code>*.csv</code>
+    (quoted commas, accented names into <code>nvarchar</code>, the file name as a column) with bad rows sent to an error
+    table with the raw line, then moves each file to the archive; copies <code>Sales.Customer</code> once with ADO.NET
+    source and destination and once with ODBC; a For Loop runs the child package three times with an Expression Task
+    keeping a total.</li>
+  <li><b>Batch.dtsx:</b> a child package with a <code>BatchNo</code> parameter, bound from the parent through Execute
+    Package.</li>
+</ul>
+<h3>What the test does</h3>
+<p>Checks that the required components are used, then runs <code>Main</code> twice with its own files and checks the
+loaded rows, the error rows, the copied customers, the batch log and which files were moved.</p>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-ingest/REQUIREMENTS.md">spec</a> ·
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-ingest/acceptance.py">acceptance test</a> ·
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-ingest/setup.sql">database setup</a></p>
+</section>
+
+<section class="task" id="delta">
+<h2>Delta</h2>
+<p class="muted">An incremental load with a watermark and branching · 20 checks</p>
+<p>An <code>OrderDelta</code> project with one package, <code>LoadOrders.dtsx</code>, that loads only the orders added
+since the last run.</p>
+<h3>What the agent builds</h3>
+<ul>
+  <li>Reads the watermark into a variable through a single-row result set and loads only newer orders.</li>
+  <li>Derives the date, month and size class in SSIS expressions; a Multicast sends every row to a fact table and,
+    aggregated by customer and month, to a staging table.</li>
+  <li>MERGEs the staging rows into a monthly summary and advances the watermark.</li>
+  <li>Logs <code>Loaded</code> or <code>NoData</code> through precedence constraint expressions on the row count, and
+    <code>Failed</code> through a failure constraint, in which case nothing is merged.</li>
+</ul>
+<h3>What the test does</h3>
+<p>Checks the package structure, resets the data, then runs the package three times: a normal load of 1000 new orders,
+a run with no new orders, and a run with the watermark set back so the load hits duplicate keys and must fail cleanly.</p>
+<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/REQUIREMENTS.md">spec</a> ·
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/acceptance.py">acceptance test</a> ·
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/setup.sql">database setup</a></p>
+</section>
+</main>
+</body>
+</html>

@@ -28,14 +28,8 @@ components, and third-party components.
 
 ## Benchmarks
 
-Each run gives one coding agent a written spec and an empty folder and lets it work, with no Visual Studio, until the task's
-acceptance test passes. The test runs the packages and checks every value against the source data. Three tasks:
-
-- **CustomerSales**: two packages with expressions, Conditional Split, Lookup, Aggregate, Sort, a dated CSV export and
-  project parameters (33 checks).
-- **Ingest**: a CSV file loop with bad rows to an error table, file moves, ADO.NET and ODBC, and a child package run from a
-  For Loop (29 checks).
-- **Delta**: an incremental load with a watermark, MERGE and branches on row count and failure.
+Each run gives one coding agent a written spec and an empty folder and lets it work, with no Visual Studio, until the
+task's acceptance test passes. There are three tasks: [CustomerSales, Ingest and Delta](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
 
 **Sortable results, per task and per run: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**
 

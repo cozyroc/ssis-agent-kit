@@ -6,6 +6,7 @@ the prompts, metrics for every run, each agent's own final report, and the code 
 
 Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)
 (built from `costs-r20-r40.csv` and `opencode-r26-r30.csv` by `site/index.html`).
+The three tasks (CustomerSales, Ingest, Delta) are described on [the tasks page](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
 
 **Main result (current kit, three tasks, low effort, GPT and Claude models):** with the kit 48 of 48 runs passed; without it 13 of 18.
 Where both passed, the kit saved **78% of the time (4.6× faster) and 86% of the input tokens**.
@@ -97,12 +98,8 @@ to save. With the tools at a few seconds per run, the rest is model time.
 
 ## Round 13: the Ingest task (2026-12-02)
 
-A second, harder task for the helpers added after kit v3 (`task-ingest/`): an `OrderIngest` project whose `Main` package loads
-every `*.csv` of a folder with a Flat File Source (quoted commas, accented names into `nvarchar`, file name as a column), sends
-bad rows to an error table with the raw line, moves each file to an archive folder, copies customers through ADO.NET and ODBC
-sources and destinations, and runs a child package three times from a For Loop (Execute Package with a parameter binding,
-Expression Task total). The acceptance test (29 checks) checks the components used, runs `Main` twice with its own files and
-checks tables and folders. Unattended runner (`run.ps1 -TaskName Ingest`), 180 s limit per run, low effort, the
+A second, harder task for the helpers added after kit v3: [Ingest](https://cozyroc.github.io/ssis-agent-kit/tasks.html#ingest)
+(`task-ingest/`, 29 checks). Unattended runner (`run.ps1 -TaskName Ingest`), 180 s limit per run, low effort, the
 `examples/Ingest` answer key hidden.
 
 | Model (low) | No kit | Skill | MCP |
@@ -192,8 +189,7 @@ runs), and the docs used the tasks' parameter and table names (`LoadDate`, `Expo
   conditional, failure and completion precedence (`When`, `OnFailure`, `OnCompletion`), a `ref/incremental.md` module
   (watermark, staging + MERGE, advance), `inspect.py` printing bindings and constraint conditions, multi-line SQL errors kept whole.
 
-The third task, **Delta** (`task-delta`: an incremental load with a watermark read into a variable, MERGE, and branches on
-row count and failure), needed reflection on the Execute SQL Task before the change. After it, the kit teaches exactly what
+The third task, **[Delta](https://cozyroc.github.io/ssis-agent-kit/tasks.html#delta)** (`task-delta`), needed reflection on the Execute SQL Task before the change. After it, the kit teaches exactly what
 Delta tests, so Delta is no longer an unseen task: its gain mostly measures the new helpers. CustomerSales and Ingest measure
 whether removing the leaked material cost anything.
 

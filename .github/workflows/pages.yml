@@ -1,4 +1,4 @@
-# Publishes the benchmark site (site/index.html plus the CSVs it reads) to GitHub Pages.
+# Publishes the benchmark site (site/ plus the CSVs it reads) to GitHub Pages.
 name: pages
 
 on:
@@ -27,7 +27,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp site/index.html _site/
+          cp site/*.html site/*.css _site/
           cp benchmarks/costs-r20-r40.csv benchmarks/opencode-r26-r30.csv _site/data/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
