@@ -1,0 +1,13 @@
+arm,task,round,tag,model,passed,seconds,input_tokens,cached_input_tokens,output_tokens,steps,cost_usd
+kit,CustomerSales,r53,r53-opus55low-skill,opus55low,True,65,392211,356365,4451,6,0.447
+kit,CustomerSales,r53,r53-sonnet55low-skill,sonnet55low,True,65,417031,371867,5542,12,0.273
+kit,Ingest,r54,r54-opus55low-skill,opus55low,True,65,312162,282590,3443,5,0.362
+kit,Ingest,r54,r54-sonnet55low-skill,sonnet55low,True,50,211306,176069,3659,11,0.195
+kit,Delta,r55,r55-opus55low-skill,opus55low,True,65,360717,331945,4255,7,0.382
+kit,Delta,r55,r55-sonnet55low-skill,sonnet55low,True,45,332953,296031,3792,12,0.215
+kit,Dimension,r56,r56-opus55low-skill,opus55low,True,65,362612,333170,4946,6,0.401
+kit,Dimension,r56,r56-sonnet55low-skill,sonnet55low,True,50,345515,306161,5160,11,0.24
+kit,Reconcile,r57,r57-opus55low-skill,opus55low,True,60,402992,365538,4423,7,0.461
+kit,Reconcile,r57,r57-sonnet55low-skill,sonnet55low,True,55,299233,254648,5622,15,0.26
+kit,Change,r58,r58-opus55low-skill,opus55low,True,55,451777,425069,3471,8,0.368
+kit,Change,r58,r58-sonnet55low-skill,sonnet55low,True,50,606917,545292,4770,14,0.349

@@ -45,6 +45,8 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `results.csv` | Metrics per run (from `tools/metrics.py`, see below). Round 3 Luna Low has two rows: the run and its retry. |
 | `nokit-r23-r40.csv`, `opencode-r26-r30.csv`, `luna-r35-r37.csv` | The no-kit runs of rounds 23-25, 31 and 38-40, the OpenCode Go kit runs of rounds 26-30 and the Luna 6 low kit runs of rounds 35-37. |
 | `heldout-r47-r52.csv` | The held-out runs of rounds 47-52 (Opus 5.5 and Sonnet 5.5, with and without the kit), same columns as `costs-r20-r40.csv`. |
+| `regress-r53-r58.csv` | Rounds 53-58: every task of the development set and held-out set 1 again with the kit after the set-1 kit changes (Opus 5.5 and Sonnet 5.5). |
+| `task-regions`, `task-widereport`, `task-restart` | Held-out set 2, written after set 1 and not used to change the kit. |
 | `opencode-nokit-r41-r43.csv` | Qwen4 Max and Kimi K3.1 Pro without the kit (rounds 41-43; round 43 hit the OpenCode Go usage limit and does not count). |
 | `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
@@ -335,6 +337,21 @@ existing two-package project given only as `.dtproj`/`.dtsx`, keeping package ID
 - The transcripts show no agent read anything outside its folder, the task copy and (with the kit) the kit snapshot.
   The round queue started 11 minutes early, next to OpenCode round 43; the installed kit skill was moved aside whenever a
   Claude session started.
+
+## Rounds 53-58: regression check after the set-1 kit changes (2026-12-07)
+
+After the kit gained `SsisProject.Open`, `Unpivot`, `OnEvent`, flat-file `localeId` and the Merge Join checks (all from gaps that
+held-out set 1 exposed), Opus 5.5 and Sonnet 5.5 (low effort, one run each) ran all six tasks again with the kit.
+
+| Tasks | Before | After |
+|---|---|---|
+| Development (CustomerSales, Ingest, Delta) | 36/36 passed (r20-r21, 3 runs each); Opus about $0.36-0.46 and Sonnet $0.17-0.30 a run | 6/6 passed; Opus $0.36-0.45, Sonnet $0.20-0.27 |
+| Set 1 (Dimension, Reconcile, Change) | 6/6 passed (r47, r49, r51): 495 s, $2.73 in all | 6/6 passed: 335 s, $2.08 in all |
+
+- No regression on the development tasks: pass rate, time and cost are within the earlier spread.
+- Set 1 got cheaper, mostly on Change (Opus $0.67 -> $0.37, Sonnet $0.61 -> $0.35) where Sonnet read the new `ref/existing.md`.
+  **This is not a held-out result any more**: the kit was changed because of these tasks. Held-out set 2 is the next fair test.
+- The agents read only their run folder, the task and the kit snapshot (checked in the transcripts).
 
 ## Cost (rounds 20-40)
 
