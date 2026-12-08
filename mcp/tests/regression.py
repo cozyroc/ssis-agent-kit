@@ -80,6 +80,8 @@ names = zipfile.ZipFile(ispac).namelist()
 print("   entries:", names)
 t, e = call("ssis_inspect", path=ispac, package="Make Folder")
 check("inspect logical name", "=== Make Folder.dtsx" in t, t)
+dtsid = re.search(r"DTSID=\"(\{[0-9A-Fa-f-]+\})\"", zipfile.ZipFile(ispac).read("Make%20Folder.dtsx").decode("utf-8-sig"))
+check("inspect shows the package DTSID", dtsid and ("=== Make Folder.dtsx  DTSID " + dtsid.group(1)) in t, t)
 proj = os.path.join(W, "space", "proj")
 t, e = call("ssis_write_dtproj", ispac=ispac, folder=proj)
 check("dtproj consistent", "CONSISTENT" in t and "INCONSISTENT" not in t and os.path.exists(os.path.join(proj, "Make Folder.dtsx")) and not e, t)
@@ -90,6 +92,7 @@ g = lambda f: re.search(r'"(\{[0-9A-F-]+\})"', open(f, encoding="utf-8-sig").rea
 check("sln GUID parity", g(os.path.join(proj, "Spacey.sln")) == g(os.path.join(pyproj, "Spacey.sln")))
 r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "scripts", "inspect.py"), ispac, "Make Folder"], capture_output=True, text=True)
 check("inspect.py logical name", "=== Make Folder.dtsx" in r.stdout, r.stdout + r.stderr)
+check("inspect.py shows the package DTSID", dtsid and ("=== Make Folder.dtsx  DTSID " + dtsid.group(1)) in r.stdout, r.stdout + r.stderr)
 
 # 6 stale files: an .ispac missing a package must not be CONSISTENT just because an older copy is on disk
 bad = os.path.join(W, "space", "missing.ispac")
@@ -281,6 +284,17 @@ check("doctor reports SSIS 17 and SQL Server", "SSIS 17 (SQL Server 2025)" in t 
 t, e = call("ssis_run", ispac=csi, package="Stg_Customer", parameters={"NoSuchParam": "1"})
 check("failure isError + raw output", e and "RESULT" in t, t)
 print("   ", t.strip().splitlines()[-3:])
+
+# 8b the guide: the skill's text adapted to tools, workflow routing, and the kit's source on request
+t, e = call("ssis_guide")
+check("guide names no skill scripts", not e and not re.search(r"build\.ps1|run\.ps1|inspect\.py|review\.py|dtproj\.py|doctor\.ps1|<kit>", t),
+      "; ".join(t[max(0, m.start() - 60):m.end() + 20] for m in re.finditer(r"build\.ps1|run\.ps1|inspect\.py|review\.py|dtproj\.py|doctor\.ps1|<kit>", t)))
+check("guide routes create/change/diagnose/deploy", all(x in t for x in ("## Pick the workflow", "**Create**", "**Change**", "**Diagnose**", "**Deploy**", "## Checking a run", "**Expected failures**")), t[:400])
+check("guide does not run every package by default", '[""*""]' not in t and 'run_packages` = [\"*\"]' not in t and "use it only when each package is independent" in t, t[:400])
+t, e = call("ssis_guide", section="source Open")
+check("guide source <Name>", not e and "public static SsisProject Open(" in t and "SsisKit.cs line" in t, t[:400])
+t, e = call("ssis_guide", section="source NoSuchHelper")
+check("guide source unknown name", "No declaration named 'NoSuchHelper'" in t, t[:400])
 
 # 9 sql_query guard
 for q in ["SELECT 1 x; COMMIT", "IF @@TRANCOUNT > 0 COMMIT TRAN", "BACKUP DATABASE x TO DISK='nul'", "EXEC('SEL'+'ECT 1')", "EXEC master..xp_cmdshell 'dir'", "CREATE DATABASE x1"]:

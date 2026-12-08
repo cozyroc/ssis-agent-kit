@@ -66,10 +66,11 @@ namespace SsisKit.Mcp
         }
 
         [McpServerTool(Name = "ssis_guide", ReadOnly = true, Idempotent = true)]
-        [Description("Read this first. How to build SSIS projects (SQL Server 2016-2025) in C# with the kit's helpers (compiled by ssis_build): " +
-                     "workflow, cheat sheet, complete API reference, recipes, and the gotchas seen in practice. " +
-                     "section: 'all' (default, everything you need, ~27 KB), 'workflow', 'api', 'recipes', 'gotchas', or an example name for a full Build.cs.")]
-        public static string Guide([Description("all | workflow | api | recipes | gotchas | <example name>")] string section = "all")
+        [Description("Read this first. How to create, change, diagnose and deploy SSIS projects (SQL Server 2016-2025) in C# with the kit's helpers " +
+                     "(compiled by ssis_build): which workflow fits, cheat sheet, complete API reference, recipes, and the gotchas seen in practice. " +
+                     "section: 'all' (default, everything you need, ~43 KB), 'workflow', 'api', 'recipes', 'gotchas', an example name for a full Build.cs, " +
+                     "or 'source <Name>' for the kit's own code of one helper when the guide does not answer a question.")]
+        public static string Guide([Description("all | workflow | api | recipes | gotchas | <example name> | source <Name>")] string section = "all")
         {
             if (section != null && section.Equals("gotchas", StringComparison.OrdinalIgnoreCase)) section = "Rules that break";
             if (section != null && section.Equals("api", StringComparison.OrdinalIgnoreCase)) section = "API";
@@ -91,7 +92,8 @@ namespace SsisKit.Mcp
         public static CallToolResult Build(
             [Description("Absolute path of your Build.cs")] string source_path,
             [Description("Command-line arguments passed to your program's Main")] string[] args = null,
-            [Description("After a successful build, run these packages in order (names with or without .dtsx); [\"*\"] = every package in project order")] string[] run_packages = null,
+            [Description("After a successful build, run these packages in order (names with or without .dtsx): the entry points, not children their parents run. " +
+                         "[\"*\"] = every package in project order - only when each package is independent and safe to run again")] string[] run_packages = null,
             [Description("Project parameter values for those runs, e.g. {\"RunDate\": \"2025-03-15\", \"OutputFolder\": \"C:\\\\out\"}")] Dictionary<string, string> parameters = null,
             [Description("After a successful build, also write the Visual Studio project into this folder")] string dtproj_folder = null,
             [Description("SQL Server version to build for: 2025 (default), 2022, 2019, 2017 or 2016 - needs that SSIS version installed (ssis_doctor)")] string target = "2025",

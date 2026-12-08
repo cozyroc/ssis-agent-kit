@@ -13,7 +13,7 @@ def short(s): return re.sub(r"#\{[^}]*\.Columns\[([^\]]+)\]\}", r"[\1]", s or ""
 
 def package(name, xml):
     root = ET.fromstring(xml)
-    print(f"\n=== {name}")
+    print(f"\n=== {name}  DTSID {a(root, 'DTSID')}")   # the package ID: compare before/after an in-place change
     for v in root.iter(D + "Variable"):
         if a(v, "Namespace") != "User": continue
         val = v.find(D + "VariableValue")

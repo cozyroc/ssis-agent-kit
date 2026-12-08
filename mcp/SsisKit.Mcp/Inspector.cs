@@ -80,7 +80,7 @@ namespace SsisKit.Mcp
         {
             XElement root;
             using (var ms = new MemoryStream(xml)) root = XDocument.Load(ms).Root;
-            o.AppendLine().AppendLine("=== " + name);
+            o.AppendLine().AppendLine("=== " + name + "  DTSID " + A(root, "DTSID"));   // the package ID: compare before/after an in-place change
             foreach (var v in root.Descendants(D + "Variable"))
             {
                 if (A(v, "Namespace") != "User") continue;

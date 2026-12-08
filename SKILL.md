@@ -5,12 +5,30 @@ description: Create, change, run and debug SQL Server Integration Services (SSIS
 
 # SSIS Agent Kit
 
-Build SSIS projects **in C#** with the kit's helper library `<kit>/lib/SsisKit.cs` (`<kit>` = this skill's folder). One `Build.cs`
-per project is the source of truth; regenerate instead of editing `.dtsx` XML. **Never open or run Visual Studio / devenv.**
-Targets SQL Server 2025 (SSIS 17) by default; for 2016, 2017, 2019 or 2022 add `-Target <year>` to `build.ps1`.
-Do not read `README.md`, `SsisKit.cs` or the scripts' source: this file and `<kit>/ref/` cover them. There is no example of *your*
-project - write it from an example and the API below: one ~100-line `Build.cs` and a few build/run cycles of seconds. Keep going
-until every package has run successfully; if command output is cut off, re-run it narrower instead of stopping.
+Build and change SSIS projects **in C#** with the kit's helper library `<kit>/lib/SsisKit.cs` (`<kit>` = this skill's folder), thin
+helpers over Microsoft's SSIS object model. **Never open or run Visual Studio / devenv.** Targets SQL Server 2025 (SSIS 17) by
+default; for 2016, 2017, 2019 or 2022 add `-Target <year>` to `build.ps1`. This file and `<kit>/ref/` cover the API, so start there.
+When they do not answer something (a signature, what a helper sets, a component without a helper), search `SsisKit.cs` for that
+method rather than reading it whole, or call the object model directly in your program. If command output is cut off, re-run it
+narrower instead of stopping.
+
+## Pick the workflow
+
+Know before you start: server and databases, SQL Server version, which packages are **entry points** (started by a job or a
+person) and which are children run by Execute Package, the parameter values to test with, what each package changes outside SSIS
+(files moved or deleted, tables truncated, processes started), and whether existing IDs and names must stay. If the task does not
+say and a guess could change files or data you were not asked to touch, ask.
+
+- **Create** a project: one `Build.cs` (see Workflow) is the source of truth; change it and rebuild.
+- **Change** a project: generated from a `Build.cs` you have -> edit it and rebuild. Made elsewhere (Visual Studio, another tool,
+  another person) -> `<kit>/ref/existing.md`: open it with `SsisProject.Open`, change only what was asked, keep IDs and names;
+  do not regenerate it from scratch.
+- **Diagnose** a failing package: reproduce before changing anything. Run the entry point with the failing parameter values
+  (`run.ps1`), read the first error rather than the last, look at the package with `inspect.py`, then `<kit>/ref/troubleshooting.md`.
+  Fix the cause, then show that the same run succeeds.
+- **Deploy** to an SSISDB catalog only when asked, to the server named. The `.ispac` is what gets deployed:
+  `ISDeploymentWizard.exe /Silent /SourcePath:X.ispac /DestinationServer:<server> /DestinationPath:/SSISDB/<folder>/<project>`
+  (next to dtexec). Then start an entry point from the catalog and check `SSISDB.catalog.executions` and `catalog.event_messages`.
 
 **Read the modules your task needs in one turn, together with the schemas and the example:**
 - `<kit>/ref/dataflow.md` - Lookup, Aggregate, flat-file output, sources filtered by a parameter, audit rows, expressions, all signatures
@@ -24,6 +42,9 @@ until every package has run successfully; if command output is cut off, re-run i
 
 ## Workflow
 
+There is no example of *your* project: write it from an example and the API below, typically one ~100-line `Build.cs` and a few
+build/run cycles of seconds.
+
 1. **Schemas**: `sqlcmd -S <server> -E -W -s "|" -d <db> -Q "SELECT TABLE_SCHEMA,TABLE_NAME,COLUMN_NAME,DATA_TYPE,CHARACTER_MAXIMUM_LENGTH,IS_NULLABLE FROM INFORMATION_SCHEMA.COLUMNS WHERE ..."`.
    Destination types decide your column types (nvarchar -> `wstr(n)`, varchar -> `str(n)`, date -> `dbdate`, money -> `cy`, bigint -> `i8`).
 2. **Copy `<kit>/examples/Starter/Build.cs`** to your folder and adapt it (params, connections, Execute SQL with an expression,
@@ -33,19 +54,33 @@ until every package has run successfully; if command output is cut off, re-run i
    results and parameters, MERGE, conditional and failure paths). They run on a demo shop database (`examples/setup.sql`): take the
    calls from them, and the tables, names and rules from your task.
 3. **Build, validate, run and write the project in one call**:
-   `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/build.ps1 -Source Build.cs [program args] -Run * -Param "RunDate=2025-03-15,OutputFolder=C:\out" -Dtproj <projectFolder>`
-   compiles your program with the kit and runs it (validates every package, saves the `.ispac`), then runs every package in project
-   order with those parameters (stops at the first failure) and writes the `.dtproj`. It takes 15-30 s: give the command that long
+   `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/build.ps1 -Source Build.cs [program args] -Run Main -Param "RunDate=2025-03-15,OutputFolder=C:\out" -Dtproj <projectFolder>`
+   compiles your program with the kit and runs it (validates every package, saves the `.ispac`), then runs the listed packages in
+   order with those parameters (stops at the first failure) and writes the `.dtproj`. List the **entry points** (`-Run Main,Export`);
+   `-Run *` runs every package in project order and fits only when each one is independent: a child run on its own gets no values
+   from its parent, and a package that moves files or truncates tables does that again on every run. Leave `-Run` out while you fix
+   compile and validation errors. It takes 15-30 s: give the command that long
    (e.g. Codex `yield_time_ms: 60000`) instead of returning early and polling it. Success = exit 0 and a `SAVED` line.
    Read every `WARN` line (unmapped or mismatched destination columns). `VALIDATE x: Failure (n errors)` lists the errors above it;
    compile errors on kit calls print a `HINT:`. One package again: `<kit>/scripts/run.ps1 -Ispac X.ispac -Package Name -Param "..."`.
-4. **Check the data** with sqlcmd and the output files - validation does not catch mapping, truncation or data errors.
-   sqlcmd may print accented text garbled: `SELECT UNICODE(SUBSTRING(Name, 4, 1))` shows what is really stored.
+4. **Check the data** with sqlcmd and the output files, as in "Checking a run" below - validation does not catch mapping,
+   truncation or data errors.
 5. **Review**: `python -I <kit>/scripts/review.py X.ispac [requirements.md]` - rows dropped by unconnected outputs, unmapped columns,
    tasks starting in parallel, and a checklist of the spec's lines. `python -I <kit>/scripts/inspect.py X.ispac [Package]` shows what you built.
 
 Run the commands from PowerShell (Git Bash drops the backslashes). `-Dtproj` (or `python -I <kit>/scripts/dtproj.py X.ispac <folder>`)
 writes a VS 2026/SSDT `.dtproj`, `.sln` and the packages; if a deliverable must be "the .ispac built from the .dtproj", ship the generated `.ispac`.
+
+## Checking a run
+
+- Run the **entry points** with the parameter values the task cares about; children run through their parent.
+- Check the data: row counts against the source, no duplicate keys, no NULLs in required columns, totals that should match;
+  output files byte for byte where the format matters (header, delimiter, decimal separator, encoding).
+- Know what a run changed before the next one: restore moved files and reset tables, or expect the difference.
+  Incremental or restartable loads: run twice and check that the second run adds no duplicates.
+- **Expected failures**: when the task says what happens on bad input or a failed step (error rows, OnError logging, a failure
+  path, a restart from a checkpoint), cause it on purpose (a bad file, a failing parameter value), check the result, restore the input.
+- sqlcmd may print accented text garbled: `SELECT UNICODE(SUBSTRING(Name, 4, 1))` shows what is really stored.
 
 ## API
 
@@ -100,6 +135,9 @@ Expression helpers return SSIS expression text: `Ssis.Str("x")` (the only one th
 
 ## Done checklist
 - `build.ps1` exits 0, prints `SAVED`, and has no `WARN` lines you have not consciously accepted.
-- Every package ran with `run.ps1` using the parameter values the task cares about (and the defaults), and the data/file contents were checked.
+- Every entry point ran with `run.ps1` using the parameter values the task cares about (and the defaults), children through
+  their parents; the data/file contents were checked, and each failure behavior the task describes was triggered once and checked.
+- Changing an existing project: the package IDs (`DTSID` on each `===` line of `inspect.py`) and the names that existed before are
+  unchanged, and only what was asked differs (compare `inspect.py` before and after).
 - `dtproj.py` printed `CONSISTENT` if a Visual Studio project is part of the deliverable.
 - `review.py` shows no `WARN` you have not consciously accepted, and every requirement line it lists is met.

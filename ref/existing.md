@@ -2,7 +2,9 @@
 
 Use this when the project was **not** generated from your own `Build.cs` (made in Visual Studio, or by someone else) and package
 IDs, task and component names must stay - deployments, logging and monitoring often key on them. Open the project, change what
-the request asks for, save a new `.ispac`. Everything you do not touch stays as it was.
+the request asks for, save a new `.ispac`. What you do not touch keeps its IDs and names (check it with the
+preservation check at the end). As for any task, know the entry points and what a run changes before
+the first run.
 
 ```csharp
 var proj = SsisProject.Open(@"C:\work\Shop");                     // folder with the .dtproj, or the .dtproj, or an .ispac
@@ -36,10 +38,16 @@ void      f.Unlink(Comp from, Comp to)        // remove the path between them
 void      f.MapColumn(Comp destination, string column, string destColumn = null)
 ```
 
-- Inspect first: `python -I <kit>/scripts/inspect.py <folder or .dtsx or .ispac>` lists tasks, components, columns and expressions,
-  so you know the exact names to `Find`/`Get`.
+- Inspect first: `python -I <kit>/scripts/inspect.py <.dtsx or .ispac>` lists tasks, components, columns and expressions,
+  so you know the exact names to `Find`/`Get`. Save that output: it is the "before" for the preservation check below.
 - Change components through their properties: `c.W.SetComponentProperty(name, value)` for component properties, and for a
   Derived Column expression the output column's `CustomPropertyCollection["Expression"]` **and** `["FriendlyExpression"]`.
   Components inserted with the Flow helpers get new IDs - that is expected; existing ones keep theirs.
 - Renaming a source column breaks the components that use it: add columns (or alias new ones) instead of changing existing names.
-- Never edit the `.dtsx` XML by hand and never rebuild the project from scratch: both lose IDs or settings you were not asked to change.
+- Do not rebuild the project from scratch: new packages and tasks get new IDs, and settings you did not know about are lost.
+- Prefer the object model (this module) to editing `.dtsx` XML. Editing XML does not by itself change IDs, but nothing checks it
+  until a run, and data-flow XML is easy to break: columns, lineage IDs and paths must agree with each other. Change XML by hand only
+  when the API cannot reach a property, keep the edit minimal (one attribute or value), and never restructure a data flow that way.
+  Afterwards open the project with `SsisProject.Open` and save it (that validates every package), then run it.
+- **Preservation check** when done: `inspect.py` on the new `.ispac` shows the same `DTSID` for every package that existed
+  before, the same task and component names, and no differences beyond what was asked (compare it with the "before" output).

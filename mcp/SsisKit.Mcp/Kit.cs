@@ -33,21 +33,23 @@ namespace SsisKit.Mcp
                 .ToDictionary(x => x.name, x => Resource(x.n), StringComparer.OrdinalIgnoreCase);
 
         public const string Instructions =
-@"ssis-agent-kit: build SSIS projects in C# with the kit's helpers - SQL Server 2025 (SSIS 17) by default, 2016-2022 with ssis_build target;
-no Visual Studio, no hand-written .dtsx XML.
-Workflow: 1) ssis_guide (once; API, recipes, gotchas)  2) sql_query to read the schemas you touch
-3) write one Build.cs (C# console program, static int Main) in your working folder - start from an example in ssis_guide
-4) ssis_build until it exits 0 with a SAVED line  5) ssis_run every package with real parameter values and check the data with sql_query
-6) ssis_write_dtproj if a Visual Studio project is needed. Never open or run Visual Studio / devenv.";
+@"ssis-agent-kit: create, change, diagnose and deploy SSIS projects in C# with the kit's helpers over the SSIS object model -
+SQL Server 2025 (SSIS 17) by default, 2016-2022 with ssis_build target. Never open or run Visual Studio / devenv.
+Start with ssis_guide (once): it says which workflow fits (new project, change a generated or an existing project, diagnose a
+failure, deploy) and what to know first. New project: sql_query for the schemas you touch, one Build.cs (C# console program,
+static int Main) from an example, ssis_build until it exits 0 with a SAVED line, ssis_run the entry-point packages with real
+parameter values, check the data with sql_query, ssis_write_dtproj if a Visual Studio project is needed.";
 
         static readonly string Workflow =
 @"# SSIS authoring with the ssis-agent-kit MCP tools
 
-You build SSIS projects **in C#** with the managed object model, using the kit's helpers, which `ssis_build` compiles
-together with your `Build.cs`. One `Build.cs` per project is the source of truth; regenerate instead of editing `.dtsx` XML.
-**Do not open or run Visual Studio / devenv.** The tools cover validation, running and project files.
-A typical two-package project takes one `Build.cs` of ~100 lines and a few build/run cycles of seconds each;
-keep going until every package has run successfully.
+You build and change SSIS projects **in C#** with the managed object model, using the kit's helpers, which `ssis_build`
+compiles together with your `Build.cs`. **Do not open or run Visual Studio / devenv.** The tools cover validation, running and
+project files. The ""Pick the workflow"" section below says which path fits the task (create, change, diagnose, deploy) and what
+to know before you start. For a new project, one `Build.cs` is the source of truth: change it and rebuild. A typical two-package
+project takes one `Build.cs` of ~100 lines and a few build/run cycles of seconds each; keep going until the entry-point packages
+have run successfully. When this guide does not answer something (a signature, what a helper sets), `ssis_guide` with section
+""source <Name>"" shows that helper's code; for a component without a helper, call the object model directly in `Build.cs`.
 
 ## Workflow (tools)
 
@@ -59,17 +61,20 @@ keep going until every package has run successfully.
    runs your program, which validates every package and saves the `.ispac`. Success = exit 0 + a `SAVED` line.
    Compile errors come back as `Build.cs(line,col): error ...`. Read every `WARN` line - unmapped or mismatched destination columns
    appear there. `VALIDATE x: Failure (n errors)` lists the errors just above it.
-4. **Run each package for real** with `ssis_run` (ispac, package, parameters as an object, e.g. {""RunDate"":""2025-03-15""}).
-   Validation does not catch parameter-mapping, truncation or data errors. Then check the data with `sql_query` / the output files.
+4. **Run the entry-point packages for real** with `ssis_run` (ispac, package, parameters as an object, e.g. {""RunDate"":""2025-03-15""});
+   children run through their parent. Validation does not catch parameter-mapping, truncation or data errors. Then check the
+   data with `sql_query` / the output files: ""Checking a run"" below lists the data checks and the expected-failure tests.
 5. **Review** what you built: `ssis_inspect` (tasks, expressions, components, paths) and `ssis_review` (read-only: rows dropped by
    unconnected outputs, unmapped destination columns, flat files without locale 1033, tasks starting in parallel, plus a checklist
    of the spec's requirement lines when you pass `spec_path`).
 6. **Project for Visual Studio users**: `ssis_write_dtproj` writes the `.dtproj` (VS 2026/SSDT layout, manifest copied from the .ispac),
    `.database`, `.sln` and unpacks the packages. If a deliverable must be ""the .ispac built from the .dtproj"", ship the generated `.ispac`.
 
-Iterate on steps 3-4 only; they take seconds. **Do steps 3, 4 and 6 in one call**: `ssis_build` with `run_packages` = [""*""]
-(every package, in project order) and `parameters` runs each package after a successful build, and `dtproj_folder` writes the
-project files too - one round trip instead of four. It stops at the first failure and says which step failed.
+Iterate on steps 3-4 only; they take seconds. **Do steps 3, 4 and 6 in one call**: `ssis_build` with `run_packages` = the entry
+points in order (e.g. [""Main""]) and `parameters` runs them after a successful build, and `dtproj_folder` writes the project files
+too - one round trip instead of four. It stops at the first failure and says which step failed. [""*""] runs every package in
+project order: use it only when each package is independent - a child run on its own gets no values from its parent, and a
+package that moves files or truncates tables does that again on every run. Leave `run_packages` out while fixing build errors.
 Compile errors on kit calls come with a `HINT:` saying where the method is defined and what to call it on.
 Older SQL Server: `ssis_build` with `target` ""2019"" (or 2016/2017/2022) builds with that SSIS version; `ssis_run` picks the matching dtexec.
 New machine, or failures with no visible cause: `ssis_doctor`.
@@ -116,11 +121,53 @@ Tool arguments (exact names):
                  .Replace("`run.ps1` then picks", "`ssis_run` then picks")
                  .Replace("`doctor.ps1` lists them", "`ssis_doctor` lists them")
                  .Replace("`-Dtproj` writes", "`ssis_write_dtproj` writes")
-                 .Replace("(`run.ps1` picks", "(`ssis_run` picks");
+                 .Replace("(`run.ps1` picks", "(`ssis_run` picks")
+                 .Replace("(`run.ps1`)", "(`ssis_run`)")
+                 .Replace("(`run.ps1` marks them)", "(`ssis_run` marks them)")
+                 .Replace("`inspect.py` prints", "`ssis_inspect` prints")
+                 .Replace("// then -Dtproj / dtproj.py for the project files", "// then ssis_write_dtproj for the project files")
+                 .Replace("with `inspect.py`", "with `ssis_inspect`")
+                 .Replace("`inspect.py` on the new", "`ssis_inspect` on the new")
+                 .Replace("line of `inspect.py`", "line of `ssis_inspect`")
+                 .Replace("(compare `inspect.py` before", "(compare `ssis_inspect` before")
+                 .Replace("`python -I <kit>/scripts/inspect.py <.dtsx or .ispac>` lists", "`ssis_inspect` (a .dtsx or .ispac) lists");
             // the skill's pointers to its ref/ modules: in the guide those are the "Module: ..." sections
             s = Regex.Replace(s, @"`?(<kit>/)?ref/[a-z-]+\.md`?", "the matching \"Module\" section");
             s = Regex.Replace(s, @"`<kit>/examples/(\w+)/Build\.cs`", "the `$1` example (ssis_guide section \"$1\")");
             return s;
+        }
+
+        /// <summary>The kit's own code for one helper: every declaration of that name in SsisKit.cs with its doc comment and body.</summary>
+        public static string Source(string name)
+        {
+            if (!Regex.IsMatch(name ?? "", @"^[A-Za-z_]\w*$"))
+                return "Use section \"source <Name>\" with one helper, type or method name, e.g. \"source Lookup\" or \"source Open\".";
+            var src = (KitSource ?? "").Replace("\r\n", "\n").Split('\n');
+            var decl = new Regex(@"^\s*(public|internal|static|protected|private)\b[^;=]*?\b" + name + @"\b\s*(\(|<|$|\{|:)");
+            var sb = new StringBuilder();
+            int found = 0;
+            for (int i = 0; i < src.Length && found < 8; i++)
+            {
+                if (!decl.IsMatch(src[i])) continue;
+                int start = i;
+                while (start > 0 && src[start - 1].TrimStart().StartsWith("///")) start--;
+                int depth = 0, end = i; bool opened = false;
+                for (int j = i; j < src.Length; j++)
+                {
+                    foreach (char ch in src[j]) { if (ch == '{') { depth++; opened = true; } else if (ch == '}') depth--; }
+                    end = j;
+                    if (opened && depth <= 0) break;
+                    if (!opened && src[j].TrimEnd().EndsWith(";")) break;   // expression-bodied member
+                }
+                bool cut = end - start > 120;
+                if (cut) end = start + 120;
+                sb.Append("// SsisKit.cs line ").Append(start + 1).Append('\n');
+                for (int j = start; j <= end; j++) sb.Append(src[j]).Append('\n');
+                if (cut) sb.Append("// ... (cut at 120 lines; ask for a member of it by name)\n");
+                sb.Append('\n');
+                found++; i = end;
+            }
+            return found > 0 ? sb.ToString() : "No declaration named '" + name + "' in SsisKit.cs. The API section lists the helpers.";
         }
 
         public static string Guide(string section)
@@ -137,6 +184,7 @@ Tool arguments (exact names):
                 return sb.ToString();
             }
             if (section.Equals("workflow", StringComparison.OrdinalIgnoreCase)) return workflow;
+            if (section.StartsWith("source", StringComparison.OrdinalIgnoreCase)) return Source(section.Substring(6).Trim());
             string ex;
             if (examples.TryGetValue(section, out ex))
                 return "// example " + section + "/Build.cs\n" +
