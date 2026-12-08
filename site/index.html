@@ -14,13 +14,16 @@
 <p class="muted">AI coding agents building SQL Server Integration Services projects, with and without the
 <a href="https://github.com/cozyroc/ssis-agent-kit">SSIS Agent Kit</a>. Click any column heading to sort.</p>
 
-<h2 id="heldout">Tasks the kit was not trained on</h2>
-<p class="muted">The fair test: tasks never used to build or tune the kit, described on <a href="tasks.html#heldout">the tasks page</a>.
-<b>Set 2</b> (Regions, WideReport, Restart; three runs per model, task and arm) was written after the kit's last changes; the
-figures below are for set 2. <b>Set 1</b> (Dimension, Reconcile, Change; one run each) was held out when it ran (time saved 36%,
-cost 23%) and was used to improve the kit afterwards. On Change the kit was slower then: it had no support for editing an
-existing project, and the agents took detours. After the kit gained it, Change ran again ("Change, after the fix": no longer a
-held-out result, one run each). Low effort; times and costs in the table are medians.</p>
+<h2 id="heldout">Held-out tasks</h2>
+<p class="muted">Tasks not used to develop or tune the kit version they measured, described on <a href="tasks.html#heldout">the tasks page</a>.
+<b>Set 2</b> (Regions, WideReport, Restart) was written after the kit's last changes: 36 runs, 3 tasks × 2 models (Opus 5.5 and
+Sonnet 5.5) × with and without the kit × 3 repeats. Every run passed either way, so set 2 shows an efficiency gain for these two
+strong models, not a higher success rate; weaker models have not run it. The figures just below are set 2 <b>totals</b> over all
+runs of an arm; the table shows the <b>median</b> of each model, task and arm. The runs used the kit as of commit 5e413d2.
+<b>Set 1</b> (Dimension, Reconcile, Change; one run each) was held out when it ran (time saved 36%, cost 23%) and was used to
+improve the kit afterwards. On Change the kit was slower then: it had no support for editing an existing project, and the agents
+took detours. After the kit gained it, Change ran again ("Change, after the fix": no longer a held-out result, one run each).
+Low effort throughout.</p>
 <div class="kpis" id="hkpis"></div>
 <div class="wrap"><table id="heldout-table"></table></div>
 
@@ -29,7 +32,7 @@ held-out result, one run each). Low effort; times and costs in the table are med
 <p class="muted">CustomerSales, Ingest and Delta: the kit was built and tuned on these. More models ran them, including weaker ones.</p>
 <div class="kpis" id="kpis"></div>
 <p class="note"><b>These savings are overstated.</b> The kit was developed on these three tasks, so they flatter it.
-See <a href="#heldout">the tasks it was not trained on</a> above for a fair comparison.</p>
+See <a href="#heldout">the held-out tasks</a> above for a fairer comparison.</p>
 
 <h3>Models</h3>
 <p class="muted">Each figure is the sum of the per-task medians. Cost is at API list prices.
@@ -173,8 +176,8 @@ loadHeldout().then(runs => {
   document.getElementById("hkpis").innerHTML = [
     [passed("kit"), "set 2 runs passed with the kit"],
     [passed("nokit"), "set 2 runs passed without it"],
-    [pct(1 - sum("kit", "seconds") / sum("nokit", "seconds")), "less time with the kit (set 2)"],
-    [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower cost with the kit (set 2)"],
+    [pct(1 - sum("kit", "seconds") / sum("nokit", "seconds")), "less total time with the kit (set 2)"],
+    [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower total cost with the kit (set 2)"],
   ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
 }).catch(e => { document.getElementById("hkpis").textContent = "Could not load the held-out data: " + e; });
 </script>

@@ -1,16 +1,43 @@
 # Benchmarks: building an SSIS project with and without SSIS Agent Kit
 
-Agent runs from 2026-11-20 to 2026-12-07 that shaped the kit, and a first held-out test of it. Each run asked one coding agent to build an SSIS project
-from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for future analysis: the tasks,
-the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
+Agent runs from 2026-11-20 to 2026-12-07 that shaped the kit, and two held-out tests of it. Each run asked one coding agent to
+build (or change) an SSIS project from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for
+future analysis: the tasks, the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
 Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)
-(built from `costs-r20-r40.csv`, `opencode-*.csv` and `heldout-r47-r52.csv` by `site/index.html`).
+(built from `costs-r20-r40.csv`, `opencode-*.csv` and `heldout-*.csv` by `site/index.html`).
 All tasks are described on [the tasks page](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
 
-**Read the main result with this in mind:** CustomerSales, Ingest and Delta are the kit's *development* tasks. Most kit changes
-were made after a failure on one of them, so the savings below are overstated. On three held-out tasks (rounds 47-52, below)
-the kit saved 36% of the time and 23% of the cost for Opus 5.5 and Sonnet 5.5, against 78% and 71% here.
+## Headline: held-out set 2 (rounds 59-76)
+
+Regions, WideReport and Restart: three tasks not used to develop or tune the kit version they measured. Opus 5.5 and Sonnet 5.5
+at low effort, 36 runs in all: 3 tasks × 2 models × 2 arms (with and without the kit) × 3 repeats. Details and the per-task
+table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
+
+- **All 36 runs passed, with and without the kit.** This measures an efficiency gain for two strong models, not a higher
+  success rate: on these tasks they did not need the kit to pass. Weaker models have not run set 2.
+- **Time -43%, cost -27%** with the kit (Opus -45% and -33%, Sonnet -38% and -12%). These are **totals**: the sum over all 18
+  runs of an arm (kit 1882 s and $8.77, no kit 3280 s and $12.08). The site's held-out table shows the **median** of the three
+  runs per model, task and arm instead; the sums of those six medians per arm (kit 631 s and $2.89, no kit 1113 s and $3.94)
+  happen to give the same 43% and 27%.
+- Per model and task (medians) the kit saved 6-57% of the time and 2-41% of the cost. The smallest gains (Sonnet on Restart:
+  6% time, 2% cost) are within the run-to-run spread; the three no-kit Opus runs on Regions took 196, 436 and 536 s.
+- **Kit version measured:** the kit files (`SKILL.md`, `ref/`, `lib/`, `scripts/`, `examples/`, `mcp/`) as of commit
+  `5e413d2`, unchanged through `a2a6f42`, the commit that recorded these results. The changes in release 1.1.0 after that
+  (workflow routing in `SKILL.md` and the MCP guide, `ref/existing.md`, the inspector's `DTSID` line) were not benchmarked.
+- Agent memory was not switched off for these runs (see Caveats).
+
+## Earlier results, by category
+
+| Category | Rounds | Runs | Result | Kit version |
+|---|---|---|---|---|
+| **Held-out set 1** (Dimension, Reconcile, Change): held out when run, then used to change the kit | 47-52 | 12: one per model, task and arm | All passed either way. Kit -36% time, -23% cost in total, but **slower and dearer on Change** (editing an existing project), which the kit did not support then | `v1.0.0` (`b65de66`) |
+| **After the set-1 fixes**, not held out: all six tasks with the kit | 53-58 | 12: one per model and task | 12/12 passed; no regression on the development tasks | `5e413d2` |
+| **Change after the fix**, not held out | 77-78 | 4: one per model and arm | Kit -25-29% time, -36-45% cost | `5e413d2` |
+| **Development tasks** (CustomerSales, Ingest, Delta): the kit was built on them, so these savings are **overstated** | 20-40 | Kit: 3 per cell (rounds 20-22); no kit, OpenCode, Luna: 1 per cell | Kit 48/48 vs no kit 13/18 for the GPT and Claude models; time -78%, cost -71% where both passed (table below) | earlier versions |
+
+**The development-task result below, read with this in mind:** CustomerSales, Ingest and Delta are the kit's *development*
+tasks. Most kit changes were made after a failure on one of them, so the savings below are overstated.
 
 **Main result (current kit, three tasks, low effort, GPT and Claude models):** with the kit 48 of 48 runs passed; without it 13 of 18.
 Where both passed, the kit saved **78% of the time (4.6× faster) and 86% of the input tokens**.
@@ -63,7 +90,7 @@ Local paths in copied files are rewritten to placeholders: `<bench>` is the benc
 
 - Windows 11 with a non-English locale (decimal commas, which matters for CSV output), SQL Server 2025 + SSIS 17 on localhost.
 - Each run: an empty working folder, its own empty warehouse database from `task/setup.sql`, read-only `SsisCmp_Source`.
-- Each agent started fresh, with no history, through its own harness (OpenAI models through Codex, Anthropic models
+- Each agent started fresh, with no conversation history (agent memory: see Caveats), through its own harness (OpenAI models through Codex, Anthropic models
   through Claude Code, other models through OpenCode with an OpenCode Go subscription). Runs of a round started in parallel.
 - Arms:
   - **none** - no kit; "choose any approach with what is installed" (hand-written XML, the SSIS object model from C#/PowerShell, ...).
@@ -311,7 +338,7 @@ was queued but got no answer either and was stopped; it has not run without the 
 
 ## Rounds 47-52: held-out tasks (2026-12-07)
 
-Three tasks written after the kit was frozen and never used to change it: **Dimension** (SCD history built for SQL Server 2019),
+Three tasks written after the kit was frozen and not used to change it before these runs (they were afterwards, see rounds 53-58): **Dimension** (SCD history built for SQL Server 2019),
 **Reconcile** (a semicolon/decimal-comma statement against the ledger, Unpivot, an OnError event handler) and **Change** (editing an
 existing two-package project given only as `.dtproj`/`.dtsx`, keeping package IDs and names). Each has a reference solution in
 `solutions/` that passes its test. Opus 5.5 and Sonnet 5.5 at low effort, one run per cell, 15-minute limit for both arms.
@@ -415,13 +442,20 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 
 ## Caveats
 
-- One run per cell: differences of 10-20 s are within run-to-run variation.
+- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and held-out set 2 (rounds 59-76). One run
+  per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode, Luna, held-out set 1 (47-52), rounds 53-58 and 77-78. With one run,
+  differences of 10-20 s, and often more, are within run-to-run variation: three repeats of one cell in set 2 spread by up to 340 s.
+- Totals and medians: the set 2 percentages are totals over all runs of an arm; the site's tables show per-cell medians
+  (and, for the development tasks, sums of per-task medians). Both are stated where they are used.
 - Times are wall-clock from the first to the last log record and include tool execution; runs shared one machine.
 - Token counts are not comparable across providers (Claude counts cache reads; Codex reports its own totals).
 - `buildfail` is a heuristic (failure text in the output of a build command) and has false positives when an agent prints
   the kit's docs or scripts in the same command (e.g. r4 Sol). `acc` counts outputs that contain ALL PASSED / n FAILED,
   so an agent's partial or repeated runs can be counted (r6 Sonnet: 8 by count, 6 by its own report).
-- Codex memories were enabled on the test machine; they may carry knowledge between runs.
+- **Agent memory was not switched off for any run in this folder.** Codex memories were enabled on the test machine and may
+  carry knowledge between runs; Claude Code's auto memory was on by default (it is kept per working folder, and each run had its
+  own folder, but reruns reused theirs). Since release 1.1.0 (2026-12-08) `run.ps1` switches memory off for every Claude Code and
+  Codex run (see Reproducing); no round has run that way yet.
 
 ## Reproducing
 
@@ -433,6 +467,18 @@ stops runs at `-TimeLimit` seconds (default 180), re-checks every result with th
 
     powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks\run.ps1 -Round r12 -Bench C:\bench `
       -Arms skill,mcp -Models codex:gpt-6.2-astra:low,claude:claude-sonnet-5-5:low
+
+**Agent memory is off in every run** unless `-KeepAgentMemory` is given, and only for the agent's own process (no global
+config file is edited, no memory is deleted): Claude Code gets `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` and
+`CLAUDE_CODE_DISABLE_ORG_MEMORY=1` in its environment, `CLAUDE_MEMORY_STORES` removed, and `--settings <round>-claude-settings.json`
+with `autoMemoryEnabled: false`; Codex gets `--disable memories -c memories.use_memories=false -c memories.generate_memories=false`.
+`CLAUDE.md` / `AGENTS.md` instruction files still load. The results CSV and `runs.json` have a `memory` column (`off`,
+`as configured`, `n/a` for OpenCode). The session logs are still written for `tools/metrics.py`, so a later Codex session with
+memories on might still summarize a benchmark session. The switches were checked against Claude Code 2.1.337 and codex-cli
+0.174.0; `tools/agent-launch.ps1` documents them, and `tests/agent-launch.tests.ps1` checks them without starting an agent
+(fake CLIs record what they receive; the installed `codex` reports its effective feature flags):
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks\tests\agent-launch.tests.ps1
 
 By hand:
 

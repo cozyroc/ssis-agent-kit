@@ -25,7 +25,7 @@ New-Item -ItemType Directory $stage | Out-Null
 try {
   # 1. the kit: tracked files only
   Push-Location $repo
-  try { $files = @(& git ls-files -- SKILL.md ref README.md LICENSE licenses lib scripts examples) } finally { Pop-Location }
+  try { $files = @(& git ls-files -- SKILL.md ref README.md CHANGELOG.md LICENSE licenses lib scripts examples) } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0 -or $files.Count -eq 0) { throw 'git ls-files failed - run from a git checkout' }
   foreach ($f in $files) {
     $to = Join-Path $stage $f

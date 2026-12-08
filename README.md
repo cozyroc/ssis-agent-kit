@@ -14,11 +14,12 @@ with `dtexec` or in SSISDB. The kit generates **project deployment model** proje
 |---|---|
 | **Project** | Project parameters (typed, required or not); project-level OLE DB (MSOLEDBSQL), ADO.NET (SqlClient) and ODBC connection managers; several packages per project; `DontSaveSensitive` protection; target SQL Server 2016, 2017, 2019, 2022 or 2025 |
 | **Package** | Variables; expression variables; package parameters; property expressions on any task, container or connection (file names, connection strings, SQL text) |
-| **Control flow** | Execute SQL Task; File System Task (create folder, copy, move, rename, delete files and folders); Execute Package Task (project reference, child parameters bound to parent variables); Expression Task; Data Flow Task; Sequence Container; For Loop; Foreach Loop with the File Enumerator (folder, file mask, recursion, file-name variable); success precedence chains |
-| **Data flow sources** | OLE DB Source from SQL text, from a variable, or with `?` parameters mapped to variables; ADO.NET Source; ODBC Source; Flat File Source (delimited, header, text qualifier, code page, path from a variable for file loops) |
-| **Transformations** | Derived Column; Data Conversion; Conditional Split; Lookup (full cache, join and return columns, redirect / ignore / fail on no match); Aggregate (group by, count, count all, count distinct, sum, avg, min, max with the output types SSIS requires); Sort (with duplicate removal); Multicast; Union All; Merge Join (inner, left, full; sorted-input flags set for you); Row Count; OLE DB Command (parameterized SQL per row); Slowly Changing Dimension (business key, Type 1 changing, Type 2 historical and fixed attributes) |
-| **Destinations** | OLE DB Destination (fast load, columns mapped by name, unmapped columns reported); Flat File Destination with its own connection manager (delimiter, header, column order, US locale for numbers); ADO.NET Destination (bulk insert); ODBC Destination (batch insert) |
+| **Control flow** | Execute SQL Task; File System Task (create folder, copy, move, rename, delete files and folders); Execute Package Task (project reference, child parameters bound to parent variables); Expression Task; Data Flow Task; Sequence Container; For Loop; Foreach Loop with the File Enumerator (folder, file mask, recursion, file-name variable); success, failure, completion and expression precedence; event handlers (e.g. OnError logging) |
+| **Data flow sources** | OLE DB Source from SQL text, from a variable, or with `?` parameters mapped to variables; ADO.NET Source; ODBC Source; Flat File Source (delimited, header, text qualifier, code page, locale such as decimal commas, path from a variable for file loops) |
+| **Transformations** | Derived Column; Data Conversion; Conditional Split; Lookup (full cache, join and return columns, redirect / ignore / fail on no match); Aggregate (group by, count, count all, count distinct, sum, avg, min, max with the output types SSIS requires); Sort (with duplicate removal); Multicast; Union All; Merge Join (inner, left, full; sorted-input flags set for you); Row Count; Unpivot; OLE DB Command (parameterized SQL per row); Slowly Changing Dimension (business key, Type 1 changing, Type 2 historical and fixed attributes) |
+| **Destinations** | OLE DB Destination (fast load, columns mapped by name, unmapped columns reported); Flat File Destination with its own connection manager (delimiter, header, column order, US locale for numbers by default); ADO.NET Destination (bulk insert); ODBC Destination (batch insert) |
 | **Error handling** | Lookup no-match output (redirect, ignore or fail); data errors fail the component by default, so bad rows never vanish silently; one call redirects any component's bad rows to an error output (error code and column) for an error table |
+| **Existing projects** | Open an `.ispac`, `.dtproj` or project folder made elsewhere and change it in place: package and connection IDs, names and parameters stay; find tasks and components by name, insert steps into a data flow, map new columns |
 | **Expressions** | Helpers that build SSIS expression strings (quoting, concatenation, paths, `yyyyMM` and ISO dates), so agents never hand-escape `\"` or `\\` |
 
 **Outside the helpers**, an agent can still use the full object model in the same `Build.cs`: `Flow.Add(classId, name)` adds
@@ -30,14 +31,26 @@ components, and third-party components.
 
 Coding agents built SSIS projects from a written spec, with no Visual Studio ([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)).
 
-**On tasks the kit was not trained on**, Opus 5.5 and Sonnet 5.5 passed all 36 runs with and without the kit, and the kit cut
-time by **43%** and cost by **27%** (Opus 45% and 33%, Sonnet 38% and 12%). The three tasks: a parent package looping over
-regions with a child package and a lookup cache file, a Pivot into a byte-exact fixed-width file, and a package that restarts
-from its failed step with checkpoints. Three runs per model, task and arm. Weaker models have not run them yet.
+**Held-out set 2: three tasks not used to develop or tune this kit version.** A parent package looping over regions with a
+child package and a lookup cache file, a Pivot into a byte-exact fixed-width file, and a package that restarts from its failed
+step with checkpoints. 36 runs: 3 tasks × 2 models (Opus 5.5 and Sonnet 5.5, low effort) × with and without the kit × 3 repeats.
 
-Briefly, the rest: an earlier held-out set gave similar savings (36% and 23%) before it was used to improve the kit. On the
-three development tasks the kit was built on, every kit run passed (63 of 63, 11 models) against 59% without it, and the
-savings there (78% time, 71% cost) are overstated.
+- **Every run passed, with and without the kit.** For these two strong models the result is an efficiency gain, not a higher
+  success rate: they did not need the kit to pass.
+- The kit cut total time by **43%** and total cost by **27%** (Opus 45% and 33%, Sonnet 38% and 12%). These are totals over all
+  18 runs of each arm; the per-cell medians on the results site add up to the same percentages. Per model and task the medians
+  saved 6-57% of the time and 2-41% of the cost.
+- Weaker models have not run these tasks. The runs used the kit as of commit `5e413d2`; the workflow and documentation changes
+  of release 1.1.0 were not measured. Agent memory was not switched off for these runs (the runner does that since 1.1.0).
+
+Earlier results, kept with their history:
+
+- **Held-out set 1** (one run per cell, held out when it ran, then used to improve the kit): all 12 runs passed either way;
+  the kit saved 36% of the time and 23% of the cost overall but was **slower and dearer on Change**, the task that edits an
+  existing project, because the kit could only regenerate projects then. After in-place editing was added, Change ran again
+  (no longer held out, one run per model and arm): 25-29% less time, 36-45% lower cost.
+- **Development tasks** (CustomerSales, Ingest, Delta; the kit was built on them, so these savings are overstated): every kit
+  run passed (63 of 63, 11 models) against 59% without it; 78% less time and 71% lower cost where both passed.
 
 Results by model, task and run: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, logs and history: [`benchmarks/`](benchmarks/README.md).
@@ -87,10 +100,10 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 
 | Path | What it is |
 |---|---|
-| `SKILL.md` | The skill's core (~10 KB): workflow, API of the common components, the rules that break builds and runs, and which `ref/` module to read for what. Agents read this first. |
-| `ref/*.md` | Skill modules an agent reads only when its task needs them: data-flow details and recipes, file sources and error rows, control flow (loops, File System, Execute Package), incremental loads (Execute SQL results and parameters, conditional and failure paths), ADO.NET/ODBC, advanced transforms, troubleshooting. Keeps the always-read part small. |
-| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL (with result and parameter bindings), conditional/failure/completion precedence, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Slowly Changing Dimension, Data Conversion, Flat File source and destination). |
-| `scripts/build.ps1` | Compiles your `Build.cs` with the kit (Roslyn, x64, SSIS assemblies of `-Target`), runs it, validates every package and saves the `.ispac`; with `-Run * -Param ... -Dtproj` it also runs every package and writes the project in the same call. Compile errors on kit calls get a `HINT:` line. |
+| `SKILL.md` | The skill's core (~14 KB): which workflow fits (create, change, diagnose, deploy) and what to know first, the build workflow, how to check a run, API of the common components, the rules that break builds and runs, and which `ref/` module to read for what. Agents read this first. |
+| `ref/*.md` | Skill modules an agent reads only when its task needs them: data-flow details and recipes, file sources and error rows, control flow (loops, File System, Execute Package, event handlers), incremental loads (Execute SQL results and parameters, conditional and failure paths), ADO.NET/ODBC, advanced transforms, changing an existing project in place, troubleshooting. Keeps the always-read part small. |
+| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL (with result and parameter bindings), conditional/failure/completion precedence, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Unpivot, Slowly Changing Dimension, Data Conversion, Flat File source and destination), event handlers, and `SsisProject.Open` to change an existing project in place (keeps package IDs and names). |
+| `scripts/build.ps1` | Compiles your `Build.cs` with the kit (Roslyn, x64, SSIS assemblies of `-Target`), runs it, validates every package and saves the `.ispac`; with `-Run <packages> -Param ... -Dtproj` it also runs those packages (the entry points; `*` = every package) and writes the project in the same call. Compile errors on kit calls get a `HINT:` line. |
 | `scripts/run.ps1` | Runs or validates a package from an `.ispac` with the matching dtexec, setting project parameters (`/Set` syntax), and prints only errors (known-harmless warnings are marked). |
 | `scripts/inspect.py` | Readable outline of an `.ispac`/`.dtsx`: parameters, connections, variables, tasks, expressions, components, paths. |
 | `scripts/review.py` | Read-only review of an `.ispac`: what validation misses (dropped rows, unmapped columns, locale, parallel tasks, ...) plus a checklist of the spec's lines. |
@@ -112,7 +125,7 @@ Running it again re-points the registrations at that copy; `-Uninstall` removes 
 From comparing agent runs on the same SSIS task:
 
 - **Helpers, not patterns.** A fixed-pattern generator (SSIS Copilot Toolkit) made the agent extend the generator before doing the work. Here the agent writes the package logic, and each component is one call.
-- **Fast feedback.** Build plus validate takes seconds, and a real run takes seconds more. Validation does not catch parameter-mapping or conversion errors, so the workflow always runs every package.
+- **Fast feedback.** Build plus validate takes seconds, and a real run takes seconds more. Validation does not catch parameter-mapping or conversion errors, so the workflow runs the entry-point packages for real after a build and checks the data.
 - **No Visual Studio.** `devenv /build` hangs, and checking the designer cost the agents 3–10 minutes per run. `dtproj.py` writes the project file in the layout VS saves.
 - **Known traps are built in.** These include locale 1033, Aggregate output types, Lookup types taken from the reference query, the `/Set` syntax, and resetting component names after `ProvideComponentProperties`.
 

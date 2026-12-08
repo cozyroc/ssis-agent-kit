@@ -1,5 +1,39 @@
 # Changes
 
+## 1.1.0 (2026-12-08)
+
+Everything since 1.0.0 (`b65de66`, 2026-12-03).
+
+**Kit**
+- **Change existing projects in place** (from held-out set 1, commit `5e413d2`): `SsisProject.Open` on an `.ispac`, `.dtproj` or
+  project folder keeps package and connection IDs, names and parameters; `p.Find`, `p.OpenFlow`, `f.Get`, `f.Unlink`,
+  `f.MapColumn`; new module `ref/existing.md`. Also `f.Unpivot`, `container.OnEvent("OnError")` event handlers, `localeId` on
+  flat-file sources and destinations, and Merge Join checks for database-sorted text keys and mismatched key types.
+- **Workflow by task** (`SKILL.md` and the MCP guide): create, change, diagnose and deploy, and what to know before starting
+  (entry points, parent/child packages, side effects, parameters, IDs to keep). The one-call build now runs the entry points
+  (`-Run Main`, `run_packages: ["Main"]`) where the docs used to suggest every package; `*` is for projects whose packages are
+  independent.
+  New "Checking a run" section: data checks, resetting what a run changed, reruns of incremental loads, and triggering the
+  failure behavior a task describes. Diagnosing starts by reproducing the failure, not by rebuilding.
+- **Reading the kit's code is allowed when the docs do not answer**: `SKILL.md` no longer forbids it; the MCP server serves one
+  helper's source with `ssis_guide` section `source <Name>`.
+- `ref/existing.md` no longer says every hand edit of `.dtsx` XML loses IDs: it prefers the object model, allows a minimal XML edit
+  where the API cannot reach a property, and adds a preservation check. `inspect.py` and `ssis_inspect` print each package's
+  `DTSID` for that check.
+- The MCP server's instructions and tool descriptions follow the same workflow.
+
+**Benchmarks** (not part of the release zip)
+- Held-out set 2 (rounds 59-76) and the Change rerun (77-78) recorded. These runs measured the kit as of `5e413d2`; the workflow
+  and documentation changes above were not benchmarked.
+- Claims narrowed: "not used to develop or tune this kit version" instead of "not trained on"; set 2 is an efficiency result for
+  two strong models (every run passed with and without the kit), with totals and per-cell medians explained; run counts per round
+  corrected; raw results unchanged.
+- `benchmarks/run.ps1` switches Claude Code and Codex memory off for every run, per process (`-KeepAgentMemory` to keep it), and
+  records it in a `memory` column; `benchmarks/tests/agent-launch.tests.ps1` checks this without starting an agent. Earlier runs
+  had memory on.
+
+## Development log before 1.1.0
+
 After the low-effort benchmark round (2026-11-21):
 
 - **Parallel builds are safe.** `build.ps1` no longer stops every process named `Build`, so builds in different folders don't kill each other's generators.
