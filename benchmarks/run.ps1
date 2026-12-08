@@ -16,6 +16,8 @@
   Arms: skill (prompt points to a kit snapshot without the answer key), mcp (the kit's MCP server only, answer key
   hidden), none (no kit, MCP off). Installed skill links are moved aside for every arm (they point at the full repo).
   Claude runs get only the MCP servers their arm allows (--strict-mcp-config); Codex runs get per-run -c overrides.
+  Agent memory is off for every Claude and Codex run (per process: environment, --settings file, -c overrides; see
+  tools\agent-launch.ps1); -KeepAgentMemory leaves it as configured. No global config is edited for this.
   On failure or interrupt every agent still running is stopped and the skill links are put back.
   Needs: SQL Server (Windows auth) with room for one small database per run, the SSIS kit installed (scripts\install.ps1).
 #>
@@ -29,9 +31,12 @@ param(
   [int]$TimeLimit = 180,                                # seconds; a run still going is stopped and counted as a dead end
   [string]$Server = 'localhost',
   [ValidateSet('all', 'setup', 'run', 'verify')][string]$Step = 'all',
-  [ValidateSet('CustomerSales', 'Ingest', 'Delta', 'Dimension', 'Reconcile', 'Change', 'Regions', 'WideReport', 'Restart')][string]$TaskName = 'CustomerSales'
+  [ValidateSet('CustomerSales', 'Ingest', 'Delta', 'Dimension', 'Reconcile', 'Change', 'Regions', 'WideReport', 'Restart')][string]$TaskName = 'CustomerSales',
+  [switch]$KeepAgentMemory                              # leave Claude/Codex memory as configured (runs before 2026-12-08 did)
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'tools\agent-launch.ps1')   # Q, Get-AgentLaunch, Invoke-WithAgentEnv, memory switches
+$memoryOff = -not $KeepAgentMemory
 # powershell -File passes 'a,b' as one string: split comma lists
 $Arms = @($Arms | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $Models = @($Models | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -51,7 +56,6 @@ function Sql([string]$db, [string]$query) {
   $cn = New-Object System.Data.SqlClient.SqlConnection("Data Source=$Server;Initial Catalog=$db;Integrated Security=SSPI")
   $cn.Open(); try { foreach ($batch in ($query -split '(?m)^\s*GO\s*$')) { if ($batch.Trim()) { $c = $cn.CreateCommand(); $c.CommandTimeout = 300; $c.CommandText = $batch; [void]$c.ExecuteNonQuery() } } } finally { $cn.Close() }
 }
-function Q([string[]]$a) { ($a | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ' }   # Windows argument quoting
 function Short($m) {   # gpt-6.2-astra -> astra62, claude-sonnet-5-5 -> sonnet55
   $m = ($m -split '/')[-1]   # opencode-go/glm-5.4 -> glm-5.4
   $parts = $m -split '[-_.]' | Where-Object { $_ -and $_ -notin 'gpt', 'claude' }
@@ -161,6 +165,7 @@ if ($Step -in 'all', 'run') {
     # installed skill links point at the full repo (with the CustomerSales answer key): hide them for every arm -
     # the skill arm's prompt points at the sanitized snapshot instead
     Park
+    $claudeSettings = if ($memoryOff -and ($runs | Where-Object Provider -eq 'claude')) { Write-ClaudeMemorySettings (Join-Path $Bench "$Round-claude-settings.json") }
     foreach ($arm in $Arms) {
       # MCP servers this arm may see (Claude: only these; Codex: ssis-agent-kit switched per run)
       $mcpCfg = Join-Path $Bench "$Round-$arm-mcp.json"
@@ -171,47 +176,29 @@ if ($Step -in 'all', 'run') {
         $dir = Join-Path $Bench $r.Tag
         $pf = Join-Path $Bench "$($r.Tag).prompt.txt"; Prompt $r | Set-Content $pf -Encoding utf8
         $log = Join-Path $Bench "$($r.Tag).log"
-        if ($r.Provider -eq 'claude') {
-          $argv = @('-p', '--model', $r.Model, '--effort', $r.Effort, '--dangerously-skip-permissions', '--strict-mcp-config', '--mcp-config', $mcpCfg,
-                    '--add-dir', $task, '--output-format', 'json')
-          if ($arm -eq 'skill') { $argv += @('--add-dir', $kitSnap) }
-          $p = Start-Process -FilePath (Get-Command claude.cmd).Source -ArgumentList (Q $argv) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
-        } elseif ($r.Provider -eq 'codex') {
-          $argv = @('exec', '-m', $r.Model, '-c', "model_reasoning_effort='$($r.Effort)'", '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check', '-C', $dir,
-                    '-o', (Join-Path $Bench "$($r.Tag).last.txt"))
-          if ($arm -eq 'mcp') { $argv += @('-c', 'mcp_servers.ssis-agent-kit.args=[]', '-c', 'mcp_servers.ssis-agent-kit.enabled=true') }
-          else { $argv += @('-c', 'mcp_servers.ssis-agent-kit.enabled=false') }
-          $argv += '-'   # prompt from stdin
-          $p = Start-Process -FilePath (Get-Command codex.cmd).Source -ArgumentList (Q $argv) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow
-        } elseif ($r.Provider -eq 'opencode') {
-          # model as provider/model (e.g. opencode-go/glm-5.4); effort 'default' = no --variant. The ssis-agent-kit MCP server
-          # from the global config is switched on only for the mcp arm; --pure skips external plugins.
-          $argv = @('run', '-m', $r.Model, '--pure', '--dangerously-skip-permissions', '--format', 'json', '--dir', $dir)
-          if ($r.Effort -ne 'default') { $argv += @('--variant', $r.Effort) }
-          $env:OPENCODE_CONFIG_CONTENT = (@{ mcp = @{ 'ssis-agent-kit' = @{ type = 'local'; command = @($mcpExe); enabled = ($arm -eq 'mcp') } } } | ConvertTo-Json -Depth 5 -Compress)
-          $oc = (Get-Command opencode-cli.exe, opencode.cmd, opencode.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
-          if (-not $oc) { $oc = Join-Path $env:LOCALAPPDATA 'OpenCode\opencode-cli.exe' }
-          try { $p = Start-Process -FilePath $oc -ArgumentList (Q $argv) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow }
-          finally { Remove-Item Env:OPENCODE_CONFIG_CONTENT -ErrorAction SilentlyContinue }
-        } else { throw "Unknown provider $($r.Provider) (claude, codex or opencode)" }
-        $procs += [pscustomobject]@{ Run = $r; P = $p; Start = Get-Date }; $launched += $p
+        # command line and environment per provider, memory switched off unless -KeepAgentMemory (see tools\agent-launch.ps1)
+        $l = Get-AgentLaunch -Run $r -Arm $arm -Dir $dir -Task $task -KitSnap $kitSnap -McpCfg $mcpCfg -McpExe $mcpExe `
+                             -LastMessage (Join-Path $Bench "$($r.Tag).last.txt") -MemoryOff $memoryOff -ClaudeSettings $claudeSettings
+        $p = Invoke-WithAgentEnv $l.Env {
+          Start-Process -FilePath $l.File -ArgumentList (Q $l.Args) -WorkingDirectory $dir -RedirectStandardInput $pf -RedirectStandardOutput $log -RedirectStandardError "$log.err" -PassThru -NoNewWindow }
+        $procs += [pscustomobject]@{ Run = $r; P = $p; Start = Get-Date; Memory = $l.Memory }; $launched += $p
         Write-Host "started $($r.Tag) ($($r.Provider) $($r.Model) $($r.Effort))"
       }
       while ($procs | Where-Object { -not $_.P.HasExited }) {
         Start-Sleep -Seconds 5
         foreach ($x in $procs | Where-Object { $_.P.HasExited -and -not $results.ContainsKey($_.Run.Tag) }) {   # record each run's own time
-          $results[$x.Run.Tag] = @{ status = 'finished'; seconds = [int]((Get-Date) - $x.Start).TotalSeconds }
+          $results[$x.Run.Tag] = @{ status = 'finished'; seconds = [int]((Get-Date) - $x.Start).TotalSeconds; memory = $x.Memory }
         }
         foreach ($x in $procs | Where-Object { -not $_.P.HasExited }) {
           if (((Get-Date) - $x.Start).TotalSeconds -gt $TimeLimit) {
             & taskkill /T /F /PID $x.P.Id 2>&1 | Out-Null
-            $results[$x.Run.Tag] = @{ status = 'timeout'; seconds = $TimeLimit }
+            $results[$x.Run.Tag] = @{ status = 'timeout'; seconds = $TimeLimit; memory = $x.Memory }
             Write-Host "stopped $($x.Run.Tag) at the $TimeLimit s limit"
           }
         }
       }
       foreach ($x in $procs) {
-        if (-not $results.ContainsKey($x.Run.Tag)) { $results[$x.Run.Tag] = @{ status = 'finished'; seconds = [int]((Get-Date) - $x.Start).TotalSeconds } }   # exited between polls
+        if (-not $results.ContainsKey($x.Run.Tag)) { $results[$x.Run.Tag] = @{ status = 'finished'; seconds = [int]((Get-Date) - $x.Start).TotalSeconds; memory = $x.Memory } }   # exited between polls
         Write-Host ("finished {0}: {1} after {2} s" -f $x.Run.Tag, $results[$x.Run.Tag].status, $results[$x.Run.Tag].seconds)
       }
     }
@@ -235,12 +222,13 @@ if ($Step -in 'all', 'verify') {
     $acc = if ($ispac -and $dtproj) { (& python -I -X utf8 (Join-Path $task 'acceptance.py') --ispac $ispac.FullName --dtproj $dtproj.FullName --warehouse $r.Db $(if ($TaskName -ne 'CustomerSales') { '--work-folder' } else { '--export-folder' }) (Join-Path $dir 'verify-out') 2>&1 | Select-Object -Last 1) } else { 'no .ispac/.dtproj' }
     $st = $status[$r.Tag]
     [pscustomobject]@{ round = $Round; arm = $r.Arm; provider = $r.Provider; model = $r.Model; effort = $r.Effort; tag = $r.Tag
-                       status = $(if ($st) { $st.status } else { '?' }); seconds = $(if ($st) { $st.seconds } else { '' }); acceptance = "$acc".Trim() }
+                       status = $(if ($st) { $st.status } else { '?' }); seconds = $(if ($st) { $st.seconds } else { '' })
+                       memory = $(if ($st -and $st.memory) { $st.memory } else { '?' }); acceptance = "$acc".Trim() }
   }
   $rows | Export-Csv (Join-Path $Bench "$Round-results.csv") -NoTypeInformation -Encoding UTF8
-  $rows | Format-Table arm, model, effort, status, seconds, acceptance -AutoSize | Out-String -Width 200 | Write-Host
+  $rows | Format-Table arm, model, effort, status, seconds, memory, acceptance -AutoSize | Out-String -Width 200 | Write-Host
   # entries for tools/metrics.py (it reads the agents' own logs for steps, tokens, build failures)
-  $rows | ForEach-Object { @{ round = $Round; arm = $_.arm; model = $_.model; model_id = $_.model; effort = $_.effort; tag = $_.tag } } |
+  $rows | ForEach-Object { @{ round = $Round; arm = $_.arm; model = $_.model; model_id = $_.model; effort = $_.effort; tag = $_.tag; memory = $_.memory } } |
     ConvertTo-Json | Set-Content (Join-Path $Bench "$Round-runs.json") -Encoding utf8
   Write-Host "results: $(Join-Path $Bench "$Round-results.csv")"
 }
