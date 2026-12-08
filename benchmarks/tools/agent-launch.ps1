@@ -15,8 +15,8 @@
     effective state without a model call (the tests use it). AGENTS.md instruction files still load.
   - OpenCode: has no memory feature to switch off; unchanged.
   The agents' session logs are still written (tools\metrics.py reads them). Codex keeps a per-thread memory mode for later
-  memory extraction; whether a thread started with these switches is excluded from it was not verified, so a later Codex
-  session with memories on might still summarize a benchmark rollout. Archive those sessions if that matters.
+  memory extraction. In codex-cli 0.174.0, generate_memories=false marks new rollouts disabled and extraction selects only
+  enabled threads (verified in that version's source, not a live model run). Recheck this behavior when upgrading Codex.
 #>
 
 function Q([string[]]$a) { ($a | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' ' }   # Windows argument quoting
@@ -80,7 +80,10 @@ function Get-AgentLaunch {
       $file = (Get-Command codex.cmd).Source
       $argv = @('exec', '-m', $Run.Model, '-c', "model_reasoning_effort='$($Run.Effort)'", '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check', '-C', $Dir,
                 '-o', $LastMessage)
-      if ($Arm -eq 'mcp') { $argv += @('-c', 'mcp_servers.ssis-agent-kit.args=[]', '-c', 'mcp_servers.ssis-agent-kit.enabled=true') }
+      if ($Arm -eq 'mcp') {
+        if (-not $McpExe -or $McpExe.Contains("'")) { throw 'McpExe is required and must not contain a single quote' }
+        $argv += @('-c', "mcp_servers.ssis-agent-kit.command='$McpExe'", '-c', 'mcp_servers.ssis-agent-kit.args=[]', '-c', 'mcp_servers.ssis-agent-kit.enabled=true')
+      }
       else { $argv += @('-c', 'mcp_servers.ssis-agent-kit.enabled=false') }
       $argv += Get-AgentMemoryArgs 'codex' $MemoryOff
       $argv += '-'   # prompt from stdin

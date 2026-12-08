@@ -161,6 +161,12 @@ function Unpark { foreach ($p in $script:parked) { $h, $s = $p.Split('|'); Move-
 
 if ($Step -in 'all', 'run') {
   $results = @{}; $launched = @()
+  if ($Arms -contains 'mcp') {
+    $build = Get-Item -LiteralPath $mcpExe -ErrorAction Stop
+    [ordered]@{ path = $build.FullName; sha256 = (Get-FileHash -LiteralPath $mcpExe -Algorithm SHA256).Hash
+                version = $build.VersionInfo.FileVersion } |
+      ConvertTo-Json | Set-Content (Join-Path $Bench "$Round-mcp-build.json") -Encoding utf8
+  }
   try {
     # installed skill links point at the full repo (with the CustomerSales answer key): hide them for every arm -
     # the skill arm's prompt points at the sanitized snapshot instead
@@ -223,12 +229,13 @@ if ($Step -in 'all', 'verify') {
     $st = $status[$r.Tag]
     [pscustomobject]@{ round = $Round; arm = $r.Arm; provider = $r.Provider; model = $r.Model; effort = $r.Effort; tag = $r.Tag
                        status = $(if ($st) { $st.status } else { '?' }); seconds = $(if ($st) { $st.seconds } else { '' })
-                       memory = $(if ($st -and $st.memory) { $st.memory } else { '?' }); acceptance = "$acc".Trim() }
+                       memory = $(if ($st -and $st.memory) { $st.memory } else { '?' })
+                       mcp_build = $(if ($r.Arm -eq 'mcp') { "$Round-mcp-build.json" } else { '' }); acceptance = "$acc".Trim() }
   }
   $rows | Export-Csv (Join-Path $Bench "$Round-results.csv") -NoTypeInformation -Encoding UTF8
   $rows | Format-Table arm, model, effort, status, seconds, memory, acceptance -AutoSize | Out-String -Width 200 | Write-Host
   # entries for tools/metrics.py (it reads the agents' own logs for steps, tokens, build failures)
-  $rows | ForEach-Object { @{ round = $Round; arm = $_.arm; model = $_.model; model_id = $_.model; effort = $_.effort; tag = $_.tag; memory = $_.memory } } |
+  $rows | ForEach-Object { @{ round = $Round; arm = $_.arm; model = $_.model; model_id = $_.model; effort = $_.effort; tag = $_.tag; memory = $_.memory; mcp_build = $_.mcp_build } } |
     ConvertTo-Json | Set-Content (Join-Path $Bench "$Round-runs.json") -Encoding utf8
   Write-Host "results: $(Join-Path $Bench "$Round-results.csv")"
 }

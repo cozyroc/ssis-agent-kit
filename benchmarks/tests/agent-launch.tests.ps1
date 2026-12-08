@@ -72,6 +72,7 @@ try {
         Check "$tag`: no memory switches" ($got -notmatch '--settings' -and $got -match 'AUTO=\[\]' -and $got -match 'STORES=\[parent-store\]') $got
       }
     } else {
+      Check "$tag`: MCP command overrides the registered executable" ($l.Args -contains "mcp_servers.ssis-agent-kit.command='x.exe'") ($l.Args -join ' ')
       $sw = '--disable memories -c memories.use_memories=false -c memories.generate_memories=false'
       if ($case.Off) { Check "$tag`: memory flags before the stdin prompt" ($got -match [regex]::Escape("$sw -")) $got }
       else { Check "$tag`: no memory flags" ($got -notmatch 'memories') $got }

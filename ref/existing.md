@@ -49,5 +49,8 @@ void      f.MapColumn(Comp destination, string column, string destColumn = null)
   until a run, and data-flow XML is easy to break: columns, lineage IDs and paths must agree with each other. Change XML by hand only
   when the API cannot reach a property, keep the edit minimal (one attribute or value), and never restructure a data flow that way.
   Afterwards open the project with `SsisProject.Open` and save it (that validates every package), then run it.
-- **Preservation check** when done: `inspect.py` on the new `.ispac` shows the same `DTSID` for every package that existed
-  before, the same task and component names, and no differences beyond what was asked (compare it with the "before" output).
+- **Preservation check** when done: `inspect.py` on the new `.ispac` should show the same package `DTSID` values and task and
+  component names except for requested changes (compare with the "before" output). This checks only fields the inspector
+  reports, not all project metadata. Compare the project manifest and other required settings separately. In particular,
+  opening a `.dtproj` currently reconstructs the project without copying its `SSIS:EntryPoint` flags; use the original
+  `.ispac` when those flags must be retained, or explicitly restore and verify them before delivery.

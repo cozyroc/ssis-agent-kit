@@ -473,12 +473,20 @@ config file is edited, no memory is deleted): Claude Code gets `CLAUDE_CODE_DISA
 `CLAUDE_CODE_DISABLE_ORG_MEMORY=1` in its environment, `CLAUDE_MEMORY_STORES` removed, and `--settings <round>-claude-settings.json`
 with `autoMemoryEnabled: false`; Codex gets `--disable memories -c memories.use_memories=false -c memories.generate_memories=false`.
 `CLAUDE.md` / `AGENTS.md` instruction files still load. The results CSV and `runs.json` have a `memory` column (`off`,
-`as configured`, `n/a` for OpenCode). The session logs are still written for `tools/metrics.py`, so a later Codex session with
-memories on might still summarize a benchmark session. The switches were checked against Claude Code 2.1.337 and codex-cli
+`as configured`, `n/a` for OpenCode). Session logs are still written for `tools/metrics.py`. In Codex 0.174.0, the
+[rollout recorder](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/rollout/src/recorder.rs) marks new threads
+memory-disabled when `generate_memories=false`, and the
+[extraction filter](https://github.com/openai/codex/blob/rust-v0.174.0/codex-rs/state/src/runtime/memories.rs) selects enabled
+threads only. This is source-verified for that version, not tested with a live model; recheck it on upgrades. It does not
+change older experiments' eligibility. The switches were checked against Claude Code 2.1.337 and codex-cli
 0.174.0; `tools/agent-launch.ps1` documents them, and `tests/agent-launch.tests.ps1` checks them without starting an agent
 (fake CLIs record what they receive; the installed `codex` reports its effective feature flags):
 
     powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks\tests\agent-launch.tests.ps1
+
+All providers in the MCP arm use the same explicit executable path. Before launching, the runner records its path,
+file version and SHA-256 in `<round>-mcp-build.json`, referenced by the results and run manifest. Build the intended kit
+version first; the runner does not rebuild a server held open by another session.
 
 By hand:
 

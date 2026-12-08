@@ -143,7 +143,7 @@ Tool arguments (exact names):
             if (!Regex.IsMatch(name ?? "", @"^[A-Za-z_]\w*$"))
                 return "Use section \"source <Name>\" with one helper, type or method name, e.g. \"source Lookup\" or \"source Open\".";
             var src = (KitSource ?? "").Replace("\r\n", "\n").Split('\n');
-            var decl = new Regex(@"^\s*(public|internal|static|protected|private)\b[^;=]*?\b" + name + @"\b\s*(\(|<|$|\{|:)");
+            var decl = new Regex(@"^\s*(public|internal|static|protected|private)\b[^;={}()]*?\b" + name + @"\b\s*(\(|<|$|\{|:)");
             var sb = new StringBuilder();
             int found = 0;
             for (int i = 0; i < src.Length && found < 8; i++)

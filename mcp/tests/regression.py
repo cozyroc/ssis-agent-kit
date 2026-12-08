@@ -293,6 +293,9 @@ check("guide routes create/change/diagnose/deploy", all(x in t for x in ("## Pic
 check("guide does not run every package by default", '[""*""]' not in t and 'run_packages` = [\"*\"]' not in t and "use it only when each package is independent" in t, t[:400])
 t, e = call("ssis_guide", section="source Open")
 check("guide source <Name>", not e and "public static SsisProject Open(" in t and "SsisKit.cs line" in t, t[:400])
+t, e = call("ssis_guide", section="source Out")
+check("guide source Out returns exactly its two overloads, not callers", not e and t.count("// SsisKit.cs line") == 2
+      and len(re.findall(r"public\s+IDTSOutput100\s+Out\(", t)) == 2 and " Match " not in t and " NoMatch " not in t, t)
 t, e = call("ssis_guide", section="source NoSuchHelper")
 check("guide source unknown name", "No declaration named 'NoSuchHelper'" in t, t[:400])
 
