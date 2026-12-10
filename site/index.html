@@ -39,10 +39,11 @@ without it, one run per task. Medians per cell.</p>
 
 <h2 id="gemini">Google Gemini: Gemini 4 Neon and Gemini 4 Hydrogen</h2>
 <p class="muted">Through Antigravity, low effort, on all nine tasks, one run per task and arm, kit release 1.1.0.
-Every run was re-checked by running its acceptance test again. Antigravity reports no tokens, so this section shows
-<b>time only</b>, measured from start to the agent's final report. Set 1 had already been used to improve the kit before these runs.
-Antigravity has no setting to switch agent memory off: each run was a fresh session told not to use memory. "Acceptance runs" is
-how many times the agent ran the acceptance test, as it reported (blank where it did not say). Gemini 4 Argon ran through OpenCode,
+Every run was re-checked by running its acceptance test again. Time runs from the start to the agent's final report. Tokens
+come from each run's Antigravity transcript; cost is what those tokens would cost at Google's API list prices (Antigravity itself
+is not billed per token). Set 1 had already been used to improve the kit before these runs.
+Antigravity has no setting to switch agent memory off: each run was a fresh session told not to use memory, and the transcripts
+show no memory reads. "Acceptance runs" is how many times the agent ran the acceptance test, counted from its transcript. Gemini 4 Argon ran through OpenCode,
 <a href="#opencode">below</a>.</p>
 <div class="kpis" id="gkpis"></div>
 <div class="wrap"><table id="gemini-table"></table></div>
@@ -55,7 +56,7 @@ OpenCode's prices. Only Qwen4 Max and Kimi K3.1 Pro ran without the kit.</p>
 <div class="wrap"><table id="opencode-table"></table></div>
 
 <h2 id="all">All models compared on the development tasks</h2>
-<p class="muted">The only tasks every model with cost logs ran. Each figure is the sum of the per-task medians; cost is at API list prices.
+<p class="muted">The rounds through Claude Code, Codex and OpenCode (Gemini 4 Neon and Hydrogen are in <a href="#gemini">their own section</a>). Each figure is the sum of the per-task medians; cost is at API list prices.
 Models marked <sup>¹</sup> ran through OpenCode. Every single run, with cached and output tokens: <a href="runs.html">all runs</a>.</p>
 <div class="kpis" id="kpis"></div>
 <div class="wrap"><table id="models"></table></div>
@@ -193,7 +194,7 @@ Promise.all([load(), loadHeldout()]).then(([dev, held]) => {
     .replace("runs passed without it", `runs passed without it (${mn} models)`);
 }).catch(e => { document.getElementById("akpis").textContent = "Could not load the data: " + e; });
 
-// ---- Gemini on all nine tasks: time only
+// ---- Gemini on all nine tasks
 loadGemini().then(runs => {
   const get = (m, arm, t) => runs.find(r => r.model === m && r.arm === arm && r.task === t);
   const models = [...new Set(runs.map(r => r.model))];
@@ -201,9 +202,10 @@ loadGemini().then(runs => {
   for (const m of models) ALL_TASKS.forEach(([t, kind], i) => {
     const k = get(m, "kit", t), n = get(m, "nokit", t);
     if (!k && !n) return;
-    rows.push({ order: i, kind, task: t, model: name(m), kp: k ? (k.passed ? "✓" : "✗") : "", ksec: k && k.seconds, kacc: k && k.accept,
-      np: n ? (n.passed ? "✓" : "✗") : "", nsec: n && n.seconds, nacc: n && n.accept,
-      tsave: k && n && k.passed && n.passed ? 1 - k.seconds / n.seconds : null });
+    const both = k && n && k.passed && n.passed;
+    rows.push({ order: i, kind, task: t, model: name(m), kp: k ? (k.passed ? "✓" : "✗") : "", ksec: k && k.seconds, kcost: k && k.cost, kacc: k && k.accept,
+      np: n ? (n.passed ? "✓" : "✗") : "", nsec: n && n.seconds, ncost: n && n.cost, nacc: n && n.accept,
+      tsave: both ? 1 - k.seconds / n.seconds : null, save: both ? 1 - k.cost / n.cost : null });
   });
   const mark = p => p === "✓" ? '<span class="ok">✓</span>' : p === "✗" ? '<span class="bad">✗</span>' : "";
   sortable(document.getElementById("gemini-table"), [
@@ -212,17 +214,20 @@ loadGemini().then(runs => {
     { key: "model", label: "Model" },
     { key: "kp", label: "Passed", html: r => mark(r.kp) },
     { key: "ksec", label: "Time", num: 1, fmt: secs },
+    { key: "kcost", label: "Cost", num: 1, fmt: usd },
     { key: "kacc", label: "Acceptance runs", num: 1 },
     { key: "np", label: "Passed", html: r => mark(r.np) },
     { key: "nsec", label: "Time", num: 1, fmt: secs },
+    { key: "ncost", label: "Cost", num: 1, fmt: usd },
     { key: "nacc", label: "Acceptance runs", num: 1 },
     { key: "tsave", label: "Time saved", num: 1, html: r => saved(r.tsave) },
-  ], rows, "order", true, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 1]]);
-  const tot = (m, kinds) => {
+    { key: "save", label: "Cost saved", num: 1, html: r => saved(r.save) },
+  ], rows, "order", true, [["", 3], ["With the kit", 4], ["Without the kit", 4], ["", 2]]);
+  const tot = (m, kinds, f = "seconds") => {
     let k = 0, n = 0;
     for (const [t, kind] of ALL_TASKS) if (kinds.includes(kind)) {
       const a = get(m, "kit", t), b = get(m, "nokit", t);
-      if (a && b && a.passed && b.passed) { k += a.seconds; n += b.seconds; }
+      if (a && b && a.passed && b.passed) { k += a[f]; n += b[f]; }
     }
     return n ? 1 - k / n : null;
   };
@@ -230,8 +235,8 @@ loadGemini().then(runs => {
   document.getElementById("gkpis").innerHTML = kpiHtml([
     [passed("kit"), "runs passed with the kit"],
     [passed("nokit"), "runs passed without it"],
-    ...models.map(m => [pct(tot(m, ["Set 2"])), `less total time, ${name(m)}, held-out set 2`]),
-    ...models.map(m => [pct(tot(m, ["Dev"])), `less total time, ${name(m)}, development tasks`]),
+    ...models.map(m => [`${pct(tot(m, ["Set 2"]))} · ${pct(tot(m, ["Set 2"], "cost"))}`, `less time · lower cost, ${name(m)}, held-out set 2`]),
+    ...models.map(m => [`${pct(tot(m, ["Dev"]))} · ${pct(tot(m, ["Dev"], "cost"))}`, `less time · lower cost, ${name(m)}, development tasks`]),
   ]);
 }).catch(e => { document.getElementById("gkpis").textContent = "Could not load the Gemini data: " + e; });
 </script>

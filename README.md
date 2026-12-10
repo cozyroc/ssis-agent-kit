@@ -36,11 +36,11 @@ used to develop or tune the kit.
 | Tasks | Models | Passed with the kit | Passed without | Time saved | Cost saved |
 |---|---|---|---|---|---|
 | Held-out set 2 | Opus 5.5, Sonnet 5.5 (3 repeats) | 18/18 | 18/18 | 43% | 27% |
-| Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen | 6/6 | 6/6 | 7% (Neon), 22% (Hydrogen) | not measured |
+| Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen | 6/6 | 6/6 | 7% (Neon), 22% (Hydrogen) | 18% (Neon), 48% (Hydrogen) |
 | Development tasks (overstated) | 11 models | 63/63 | 59% | 78% | 71% |
 
 - **Strong models pass without the kit; the kit makes them faster and cheaper.** In the Gemini runs most of the gain came from
-  fewer retries: 9 of 13 kit runs passed on the first try, against 2 of 15 without.
+  fewer retries: 13 of 18 kit runs passed the acceptance test on the first try, against 2 of 18 without.
 - **The gain is smaller where the kit has no helper** for a component: Gemini 4 Neon was 11% slower with the kit on one set 2 task.
 - **Smaller and cheaper models often fail without it:** on the development tasks every kit run passed, against 59% without.
 - Development-task savings are overstated, because the kit was built on those tasks.

@@ -10,5 +10,15 @@
   "reported_acceptance_runs": 3,
   "audit": "self-report; activity not itemised",
   "memory": "agent reports none injected; no provider enforcement available",
-  "cost_usd": null
+  "cost_usd": 0.2484,
+  "input_tokens": 594290,
+  "cached_input_tokens": 520194,
+  "output_tokens": 13102,
+  "model_calls": 22,
+  "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
+  "antigravity_conversation": "efbfb0b5-2074-4bf4-a51d-afd62ec410d7",
+  "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
+  "acceptance_commands": 3,
+  "memory_tool_calls": 0,
+  "acceptance_commands_note": "tool calls in the transcript whose command line invokes acceptance.py; a few chained it after a build step that could fail, so this is an upper bound on acceptance runs"
 }

@@ -66,14 +66,15 @@ async function loadHeldout() {
   })));
 }
 
-// Gemini 4 Neon and Hydrogen through Antigravity on all nine tasks: time only (no token or cost log).
+// Gemini 4 Neon and Hydrogen through Antigravity on all nine tasks. Tokens from the Antigravity transcripts, cost at Google list prices.
 const GEMINI_FILE = "gemini-g121001-g121009.csv";
 const ALL_TASKS = [["CustomerSales", "Dev"], ["Ingest", "Dev"], ["Delta", "Dev"], ["Dimension", "Set 1"], ["Reconcile", "Set 1"],
                    ["Change", "Set 1"], ["Regions", "Set 2"], ["WideReport", "Set 2"], ["Restart", "Set 2"]];
 async function loadGemini() {
   const text = await fetch("data/" + GEMINI_FILE).then(r => r.text());
   return parseCsv(text).map(r => ({ arm: r.arm, task: r.task, model: r.model, passed: r.passed === "True",
-    seconds: +r.seconds, accept: r.acceptance_runs === "" ? null : +r.acceptance_runs }));
+    seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens, steps: +r.steps,
+    cost: +r.cost_usd, accept: r.acceptance_runs === "" ? null : +r.acceptance_runs }));
 }
 
 async function load() {

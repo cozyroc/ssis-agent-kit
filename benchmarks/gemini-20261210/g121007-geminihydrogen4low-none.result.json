@@ -10,5 +10,16 @@
   "reported_acceptance_runs": 13,
   "audit": "self-report; timing ends at the agent's reported UTC end (12:53:29), not harness completion (13:12:55), because a stray background command held the session open 19 minutes after the final acceptance pass",
   "memory": "agent reports none injected; no provider enforcement available",
-  "cost_usd": null
+  "cost_usd": 0.919,
+  "input_tokens": 3310389,
+  "cached_input_tokens": 3124889,
+  "output_tokens": 54189,
+  "model_calls": 55,
+  "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
+  "antigravity_conversation": "a9c8ab22-853b-4f4b-a959-4da3d406a7d1",
+  "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
+  "token_cutoff": "2026-12-10T12:53:29Z (model calls after the final report excluded)",
+  "acceptance_commands": 13,
+  "memory_tool_calls": 0,
+  "acceptance_commands_note": "tool calls in the transcript whose command line invokes acceptance.py; a few chained it after a build step that could fail, so this is an upper bound on acceptance runs"
 }
