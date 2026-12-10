@@ -15,7 +15,7 @@
 <a href="https://github.com/cozyroc/ssis-agent-kit">SSIS Agent Kit</a>. Results are grouped by model provider, because each
 group ran a different set of tasks through a different harness. Click any column heading to sort.</p>
 <p><a href="#anthropic">Anthropic</a> · <a href="#openai">OpenAI</a> · <a href="#gemini">Google Gemini</a> ·
-<a href="#opencode">Models through OpenCode</a> · <a href="#all">All models compared</a></p>
+<a href="#opencode">Models through OpenCode</a> · <a href="#all">Development tasks compared</a></p>
 <p class="note"><b>Task kinds.</b> <b>Dev</b> tasks (CustomerSales, Ingest, Delta) are the ones the kit was built and tuned on,
 so their savings are overstated. <b>Set 1</b> (Dimension, Reconcile, Change) was held out when it first ran, then used to improve
 the kit. <b>Set 2</b> (Regions, WideReport, Restart) was never used to change the kit: it is the fairest comparison.
@@ -39,11 +39,14 @@ without it, one run per task. Medians per cell.</p>
 
 <h2 id="gemini">Google Gemini: Gemini 4 Neon and Gemini 4 Hydrogen</h2>
 <p class="muted">Through Antigravity, low effort, on all nine tasks, one run per task and arm, kit release 1.1.0.
-Every run was re-checked by running its acceptance test again. Time runs from the start to the agent's final report. Tokens
-come from each run's Antigravity transcript; cost is what those tokens would cost at Google's API list prices (Antigravity itself
-is not billed per token). Set 1 had already been used to improve the kit before these runs.
-Antigravity has no setting to switch agent memory off: each run was a fresh session told not to use memory, and the transcripts
-show no memory reads. "Acceptance runs" is how many times the agent ran the acceptance test, counted from its transcript. Gemini 4 Argon ran through OpenCode,
+Every run was re-checked by running its acceptance test again. Time runs from the delegated task's start to its completion
+(one run ends at its final report instead, because a stray background command kept it open; see
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10">benchmarks/README.md</a>).
+Both arms had a 20-minute budget, stated in the prompt. Up to four runs shared the machine. Tokens come from each run's
+Antigravity transcript; <b>cost is an estimate</b>: those tokens at Google's API list prices (the runs used an Antigravity plan),
+and it may be understated if the logged output excludes thinking tokens. Set 1 had already been used to improve the kit before these runs.
+T3 Code's Antigravity delegation has no switch for Antigravity's history or knowledge features: each run was a fresh session
+told not to use memory, and the visible transcripts show no memory content or reads (Antigravity's system prompt is not logged). "Acceptance runs" is how many times the agent ran the acceptance test, counted from its transcript. Gemini 4 Argon ran through OpenCode,
 <a href="#opencode">below</a>.</p>
 <div class="kpis" id="gkpis"></div>
 <div class="wrap"><table id="gemini-table"></table></div>
@@ -55,7 +58,7 @@ OpenCode's prices. Only Qwen4 Max and Kimi K3.1 Pro ran without the kit.</p>
 <p class="note"><b>Development tasks only.</b> These savings are overstated.</p>
 <div class="wrap"><table id="opencode-table"></table></div>
 
-<h2 id="all">All models compared on the development tasks</h2>
+<h2 id="all">Claude Code, Codex and OpenCode models compared on the development tasks</h2>
 <p class="muted">The rounds through Claude Code, Codex and OpenCode (Gemini 4 Neon and Hydrogen are in <a href="#gemini">their own section</a>). Each figure is the sum of the per-task medians; cost is at API list prices.
 Models marked <sup>¹</sup> ran through OpenCode. Every single run, with cached and output tokens: <a href="runs.html">all runs</a>.</p>
 <div class="kpis" id="kpis"></div>
@@ -65,9 +68,9 @@ Models marked <sup>¹</sup> ran through OpenCode. Every single run, with cached 
 <ul>
   <li><b>Tasks:</b> CustomerSales, Ingest and Delta, the development tasks the kit was built and tuned on, and the held-out tasks
     Dimension, Reconcile and Change (set 1) and Regions, WideReport and Restart (set 2), all described on <a href="tasks.html">the tasks page</a>. A run passes when the task's acceptance test passes.</li>
-  <li><b>Time</b> is wall-clock seconds for the whole agent session. <b>Tokens</b> are input tokens, most of them cached.</li>
-  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the OpenAI models at prices from third-party price lists, and the OpenCode models at OpenCode's prices.</li>
-  <li>Without the kit the agents had 15 minutes per task (30 on held-out set 2); a failed run still counts the money it spent.</li>
+  <li><b>Time</b> is wall-clock seconds for the whole agent session (Gemini: the delegated task's start to its completion). <b>Tokens</b> are input tokens, most of them cached.</li>
+  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the OpenAI models at prices from third-party price lists, the OpenCode models at OpenCode's prices, and Gemini 4 Neon and Hydrogen at Google's API list prices (an estimate: those runs used an Antigravity plan).</li>
+  <li>Without the kit the agents had 15 minutes per task (30 on held-out set 2); the Gemini runs had 20 minutes in both arms, stated in the prompt and not enforced. A failed run still counts the money it spent.</li>
   <li>Raw data: <a href="https://github.com/cozyroc/ssis-agent-kit/tree/main/benchmarks">benchmarks/</a>; method and history in <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md">benchmarks/README.md</a>.</li>
 </ul>
 <p class="muted" id="updated"></p>

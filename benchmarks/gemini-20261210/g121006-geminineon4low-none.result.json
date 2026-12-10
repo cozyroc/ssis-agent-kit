@@ -18,8 +18,13 @@
   "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
   "antigravity_conversation": "b62635aa-10a6-419b-8968-d82d19e9b852",
   "pricing": "Google AI Studio list price, gemini-4-neon, standard tier (USD per 1M: input 3, cached input 0.15, output 15)",
-  "acceptance_commands": 1,
   "memory_tool_calls": 0,
   "acceptance_runs": 1,
-  "acceptance_note": "acceptance_runs: commands invoking acceptance.py whose output shows the test ran (a verdict line, FAIL lines or a traceback from acceptance.py); acceptance_commands also counts commands that failed before reaching it"
+  "acceptance_note": "acceptance_runs: run_command calls whose CommandLine invokes acceptance.py and whose own output shows the test ran (passed, failed, or incomplete = traceback from inside acceptance.py); not_reached = the chained build failed first",
+  "acceptance_outcomes": {
+    "passed": 1,
+    "failed": 0,
+    "incomplete": 0,
+    "not_reached": 0
+  }
 }

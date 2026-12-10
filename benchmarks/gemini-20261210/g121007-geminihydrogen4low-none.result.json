@@ -19,8 +19,13 @@
   "antigravity_conversation": "a9c8ab22-853b-4f4b-a959-4da3d406a7d1",
   "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
   "token_cutoff": "2026-12-10T12:53:29Z (model calls after the final report excluded)",
-  "acceptance_commands": 13,
   "memory_tool_calls": 0,
   "acceptance_runs": 13,
-  "acceptance_note": "acceptance_runs: commands invoking acceptance.py whose output shows the test ran (a verdict line, FAIL lines or a traceback from acceptance.py); acceptance_commands also counts commands that failed before reaching it"
+  "acceptance_note": "acceptance_runs: run_command calls whose CommandLine invokes acceptance.py and whose own output shows the test ran (passed, failed, or incomplete = traceback from inside acceptance.py); not_reached = the chained build failed first",
+  "acceptance_outcomes": {
+    "passed": 1,
+    "failed": 12,
+    "incomplete": 0,
+    "not_reached": 0
+  }
 }

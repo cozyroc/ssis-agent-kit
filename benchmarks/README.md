@@ -430,18 +430,21 @@ Opus 5.5 and Sonnet 5.5, low effort, three runs per task and arm, kit and no-kit
 
 Gemini 4 Neon and Gemini 4 Hydrogen at low effort, through Antigravity (a T3 Code delegated task per run, a fresh session each
 time), on the three development tasks and both held-out sets, with and without the kit: 36 runs, one per model, task and arm.
-Kit: release 1.1.0 (`35e86c5`), a snapshot per round. Same prompts, fixtures and acceptance tests as the other rounds, the same
-20-minute budget for both arms (given in the prompt, not enforced by the runner). Up to four runs shared the machine at a time.
+Kit: release 1.1.0 (`35e86c5`), a snapshot per round. Same task specs, fixtures and acceptance tests as the other rounds (the
+prompt wording differs: `gemini-20261210/prompt-*-example.txt`), and a 20-minute budget for both arms, given in the prompt and not
+enforced (the other rounds had 15 or 30 minutes without the kit). Up to four runs shared the machine at a time, except
+Hydrogen's no-kit WideReport run, which ran alone after the others had finished.
 
 - **Every run passed, with and without the kit**, and every pass was re-checked by running the acceptance test again.
-- **Time** runs from the task's start to the agent's final report. One exception: the no-kit Hydrogen run on Regions left a
-  background command running for 19 minutes after its final acceptance pass; its time ends at the agent's own reported end
-  (445 s instead of 1611 s), and the one model call it made when that command finished is not counted in its tokens.
+- **Time** runs from the delegated task's request to its completion, as T3 Code recorded them (`record.py`). One exception:
+  the no-kit Hydrogen run on Regions left a background command running for 19 minutes after its final acceptance pass; its time
+  ends at the agent's own reported end (445 s instead of 1611 s), and the one model call it made when that command finished is
+  not counted in its tokens.
 - **Tokens and cost** come from each run's Antigravity transcript (`brain/<conversation>/.system_generated/logs/transcript_full.jsonl`),
   which logs uncached input, cache-read and output tokens for every model call (`gemini-20261210/tokens.py`). Cost is at Google
   AI Studio list prices, standard tier, per 1M tokens: Neon $3 input, $0.15 cached input, $15 output; Hydrogen $1.50, $0.075
-  and $7.50. Antigravity itself is not billed per token, so this is what the same tokens would cost through the API. Whether the
-  logged output tokens include thinking tokens is not documented.
+  and $7.50. These are **estimates**: the runs used an Antigravity plan, not per-token API billing. Google bills thinking tokens
+  as output; whether Antigravity's logged output tokens include them is not documented, so the costs may be understated.
 
 | Task | Kind | Neon with the kit | Neon without | Neon saved (time, cost) | Hydrogen with the kit | Hydrogen without | Hydrogen saved (time, cost) |
 |---|---|---|---|---|---|---|---|
@@ -461,20 +464,22 @@ Kit: release 1.1.0 (`35e86c5`), a snapshot per round. Same prompts, fixtures and
 - **The fair comparison is set 2, and the gain there is small:** 7% and 22% of the time, 18% and 48% of the cost. Neon was
   11% slower with the kit on Regions at the same cost, and Hydrogen 4% slower on WideReport, within one run's noise. Set 1 and
   the development tasks flatter the kit, as before.
-- **Cost falls more than time** because the no-kit agents wrote much more output (the dearest tokens): on set 2 the kit cut
-  output tokens by 45% (Neon) and 61% (Hydrogen). Neon's set 2 kit runs read 15% *more* input tokens than its no-kit runs.
-- **Fewer retries.** Counted from the transcripts (commands whose output shows that `acceptance.py` ran), 13 of 18 kit runs
-  passed on the first try against 2 of 18 without; 23 acceptance runs in all against 88. The agents' own reports undercounted
-  three no-kit runs by one or two, and nine runs did not report a count. The no-kit runs kept tripping over the same SSIS object-model details: `ProvideComponentProperties()`
+- **Cost fell more than time.** The no-kit agents wrote much more output (the dearest tokens): on set 2 the kit runs wrote
+  45% (Neon) and 61% (Hydrogen) fewer output tokens. Neon's set 2 kit runs read 15% *more* input tokens than its no-kit runs.
+- **Fewer retries.** Counted from the transcripts (each `run_command` that invoked `acceptance.py` and whose own output shows
+  the test ran, `tokens.py`), 13 of 18 kit runs passed on the first try against 2 of 18 without; 23 acceptance runs in all
+  against 88. The agents' own reports undercounted four no-kit Hydrogen runs by one or two. How much of the time difference the
+  retries account for was not measured. The no-kit runs kept tripping over the same SSIS object-model details: `ProvideComponentProperties()`
   resetting component names, hand-zipped `.ispac` files that `dtexec` rejects, the machine's decimal comma, Merge Join and
   Unpivot settings. The worst: Hydrogen needed 13 acceptance runs on Reconcile and on Regions without the kit, against 1 with
   it on both.
-- **Where the kit did not help:** Regions and WideReport use the Cache Transform, cache Lookup, Foreach ADO loop and Pivot,
-  which the kit has no helpers for. The kit agents wired those through the object model too; these were the slowest kit runs
-  (229-307 s against 63-140 s on the other tasks).
-- **Memory:** Antigravity has no setting to switch agent memory off. Each run was a fresh session, told not to read or write
-  memory. The transcripts show no memory or knowledge content in the prompts and no tool call into a memory or agent
-  configuration folder (`.gemini`, `.claude`, `.codex`); Antigravity's own system prompt is not in the transcript.
+- **Where the kit helped least:** Regions and WideReport use the Cache Transform, cache Lookup, Foreach ADO loop and Pivot,
+  which the kit has no helpers for, and these were the slowest kit runs (229-307 s against 63-140 s on the other tasks). The
+  missing helpers are a likely reason, not a measured one: with one run per cell this cannot be separated from task size or noise.
+- **Memory:** T3 Code's Antigravity delegation exposes no switch for Antigravity's conversation history or knowledge features.
+  Each run was a fresh session, told not to read or write memory. The visible transcripts show no memory or knowledge content in
+  the prompts and no tool call into a memory or agent configuration folder (`.gemini`, `.claude`, `.codex`); Antigravity's own
+  system prompt is not in the transcript, so injected context cannot be ruled out.
 - **One run per cell.** Differences of a few tens of seconds are within run-to-run variation (see Caveats).
 
 ## Cost (rounds 20-40)
@@ -510,7 +515,7 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
   carry knowledge between runs; Claude Code's auto memory was on by default (it is kept per working folder, and each run had its
   own folder, but reruns reused theirs). Since release 1.1.0 (2026-12-08) `run.ps1` switches memory off for every Claude Code and
   Codex run (see Reproducing); no Claude or Codex round has run that way yet. The Gemini runs went through Antigravity, which has
-  no memory setting: each was a fresh session told not to use memory, and the transcripts show no memory content or memory reads.
+  no memory switch through T3 Code: each was a fresh session told not to use memory, and the visible transcripts show no memory content or memory reads.
 
 ## Reproducing
 

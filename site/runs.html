@@ -11,8 +11,9 @@
 <main>
 <nav><a href="./">Results</a><a class="here" href="runs.html">All runs</a><a href="tasks.html">Tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
 <h1>All benchmark runs</h1>
-<p class="muted">One row per run. The <a href="./">results page</a> sums the per-task medians of these runs.
-Click any column heading to sort. Models marked <sup>¹</sup> ran through OpenCode.</p>
+<p class="muted">One row per run: the development tasks, both held-out sets and the Gemini 4 Neon and Hydrogen runs. The
+<a href="./">results page</a> shows the per-task medians of these runs. Click any column heading to sort. Models marked <sup>¹</sup>
+ran through OpenCode. Gemini 4 Neon and Hydrogen costs are estimates from their logged tokens at Google's API list prices.</p>
 <div class="controls">
   <span><label for="farm">Kit</label> <select id="farm"><option value="">all</option><option value="kit">with the kit</option><option value="nokit">without the kit</option></select></span>
   <span><label for="ftask">Task</label> <select id="ftask"></select></span>
@@ -24,19 +25,23 @@ Click any column heading to sort. Models marked <sup>¹</sup> ran through OpenCo
 
 <script src="bench.js"></script>
 <script>
-load().then(runs => {
+Promise.all([load(), loadHeldout(), loadGemini()]).then(([dev, held, gem]) => {
+  const runs = [...dev, ...held, ...gem.map(r => ({ ...r, oc: false }))];
+  const KINDS = Object.fromEntries(ALL_TASKS); KINDS["Change, after the fix"] = "Set 1";
+  const tasks = [...ALL_TASKS.map(t => t[0]), "Change, after the fix"];
   const models = [...new Set(runs.map(r => r.model))];
   const label = labeller(runs);
   const ftask = document.getElementById("ftask"), fmodel = document.getElementById("fmodel"), farm = document.getElementById("farm");
-  ftask.innerHTML = '<option value="">all</option>' + TASKS.map(t => `<option>${t}</option>`).join("");
+  ftask.innerHTML = '<option value="">all</option>' + tasks.map(t => `<option>${t}</option>`).join("");
   fmodel.innerHTML = '<option value="">all</option>' + models.map(m => `<option value="${m}">${name(m)}</option>`).join("");
   const rrows = () => runs.filter(r => (!farm.value || r.arm === farm.value) && (!ftask.value || r.task === ftask.value) && (!fmodel.value || r.model === fmodel.value))
-    .map(r => ({ ...r, mname: name(r.model), armL: r.arm === "kit" ? "with" : "without", res: +r.passed, rnum: parseInt(r.round.slice(1)) }));
+    .map(r => ({ ...r, mname: name(r.model), armL: r.arm === "kit" ? "with" : "without", res: +r.passed, kind: KINDS[r.task] || "", rnum: parseInt(r.round.replace(/^\D+/, "")) }));
   const rt = sortable(document.getElementById("runs"), [
     { key: "rnum", label: "Round", num: 1, html: r => r.round },
     { key: "mname", label: "Model", html: r => label(r.model) },
     { key: "armL", label: "Kit" },
     { key: "task", label: "Task" },
+    { key: "kind", label: "Kind" },
     { key: "res", label: "Passed", html: r => r.passed ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>' },
     { key: "cost", label: "Cost", num: 1, fmt: usd },
     { key: "seconds", label: "Time", num: 1, fmt: secs },
