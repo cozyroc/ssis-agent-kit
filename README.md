@@ -29,38 +29,24 @@ components, and third-party components.
 
 ## Benchmarks
 
-Coding agents built SSIS projects from a written spec, with no Visual Studio ([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)).
+Coding agents built SSIS projects from a written spec, with no Visual Studio, with and without the kit
+([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)). The fairest test is **held-out set 2**: tasks that were never
+used to develop or tune the kit.
 
-**Held-out set 2: three tasks not used to develop or tune this kit version.** A parent package looping over regions with a
-child package and a lookup cache file, a Pivot into a byte-exact fixed-width file, and a package that restarts from its failed
-step with checkpoints. 36 runs: 3 tasks × 2 models (Opus 5.5 and Sonnet 5.5, low effort) × with and without the kit × 3 repeats.
+| Tasks | Models | Passed with the kit | Passed without | Time saved | Cost saved |
+|---|---|---|---|---|---|
+| Held-out set 2 | Opus 5.5, Sonnet 5.5 (3 repeats) | 18/18 | 18/18 | 43% | 27% |
+| Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen | 6/6 | 6/6 | 7% (Neon), 22% (Hydrogen) | not measured |
+| Development tasks (overstated) | 11 models | 63/63 | 59% | 78% | 71% |
 
-- **Every run passed, with and without the kit.** For these two strong models the result is an efficiency gain, not a higher
-  success rate: they did not need the kit to pass.
-- The kit cut total time by **43%** and total cost by **27%** (Opus 45% and 33%, Sonnet 38% and 12%). These are totals over all
-  18 runs of each arm; the per-cell medians on the results site add up to the same percentages. Per model and task the medians
-  saved 6-57% of the time and 2-41% of the cost.
-- The runs used the kit as of commit `5e413d2`; the workflow and documentation changes of release 1.1.0 were not measured
-  here (the Gemini runs below used 1.1.0). Agent memory was not switched off for these runs (the runner does that since 1.1.0).
+- **Strong models pass without the kit; the kit makes them faster and cheaper.** In the Gemini runs most of the gain came from
+  fewer retries: 9 of 13 kit runs passed on the first try, against 2 of 15 without.
+- **The gain is smaller where the kit has no helper** for a component: Gemini 4 Neon was 11% slower with the kit on one set 2 task.
+- **Smaller and cheaper models often fail without it:** on the development tasks every kit run passed, against 59% without.
+- Development-task savings are overstated, because the kit was built on those tasks.
 
-**Gemini 4 Neon and Gemini 4 Hydrogen on all nine tasks** (low effort, one run per task and arm, release 1.1.0, through
-Antigravity, which reports no tokens, so time only). All 36 runs passed, with and without the kit. On held-out set 2 the kit cut
-total time by only **7% (Neon) and 22% (Hydrogen)**, and Neon was 11% slower with it on Regions. On set 1, which had been used to
-improve the kit, it cut time by 58% and 77%; on the development tasks by 70% and 73%. Most of the gain came from fewer retries:
-of the runs that reported how many times they ran the acceptance test, 9 of 13 kit runs passed on the first try, against 2 of 15
-without the kit (17 acceptance runs in all against 69).
-
-Earlier results, kept with their history:
-
-- **Held-out set 1** (one run per cell, held out when it ran, then used to improve the kit): all 12 runs passed either way;
-  the kit saved 36% of the time and 23% of the cost overall but was **slower and dearer on Change**, the task that edits an
-  existing project, because the kit could only regenerate projects then. After in-place editing was added, Change ran again
-  (no longer held out, one run per model and arm): 25-29% less time, 36-45% lower cost.
-- **Development tasks** (CustomerSales, Ingest, Delta; the kit was built on them, so these savings are overstated): every kit
-  run passed (63 of 63, 11 models) against 59% without it; 78% less time and 71% lower cost where both passed.
-
-Results by model, task and run: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
-Method, logs and history: [`benchmarks/`](benchmarks/README.md).
+Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
+Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).
 
 ## Requirements
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SSIS Agent Kit Benchmarks</title>
-<meta name="description" content="How AI coding agents do on three SSIS tasks with and without the SSIS Agent Kit: pass rate, time, tokens and cost.">
+<meta name="description" content="How AI coding agents do on nine SSIS tasks with and without the SSIS Agent Kit: pass rate, time, tokens and cost.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,56 +12,60 @@
 <nav><a class="here" href="./">Results</a><a href="runs.html">All runs</a><a href="tasks.html">Tasks</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
 <h1>SSIS Agent Kit benchmarks</h1>
 <p class="muted">AI coding agents building SQL Server Integration Services projects, with and without the
-<a href="https://github.com/cozyroc/ssis-agent-kit">SSIS Agent Kit</a>. Click any column heading to sort.</p>
+<a href="https://github.com/cozyroc/ssis-agent-kit">SSIS Agent Kit</a>. Results are grouped by model provider, because each
+group ran a different set of tasks through a different harness. Click any column heading to sort.</p>
+<p><a href="#anthropic">Anthropic</a> · <a href="#openai">OpenAI</a> · <a href="#gemini">Google Gemini</a> ·
+<a href="#opencode">Models through OpenCode</a> · <a href="#all">All models compared</a></p>
+<p class="note"><b>Task kinds.</b> <b>Dev</b> tasks (CustomerSales, Ingest, Delta) are the ones the kit was built and tuned on,
+so their savings are overstated. <b>Set 1</b> (Dimension, Reconcile, Change) was held out when it first ran, then used to improve
+the kit. <b>Set 2</b> (Regions, WideReport, Restart) was never used to change the kit: it is the fairest comparison.
+The tasks are described on <a href="tasks.html">the tasks page</a>.</p>
 
-<h2 id="heldout">Held-out tasks</h2>
-<p class="muted">Tasks not used to develop or tune the kit version they measured, described on <a href="tasks.html#heldout">the tasks page</a>.
-<b>Set 2</b> (Regions, WideReport, Restart) was written after the kit's last changes: 36 runs, 3 tasks × 2 models (Opus 5.5 and
-Sonnet 5.5) × with and without the kit × 3 repeats. Every run passed either way, so set 2 shows an efficiency gain for these two
-strong models, not a higher success rate; weaker models have not run it. The figures just below are set 2 <b>totals</b> over all
-runs of an arm; the table shows the <b>median</b> of each model, task and arm. The runs used the kit as of commit 5e413d2.
-<b>Set 1</b> (Dimension, Reconcile, Change; one run each) was held out when it ran (time saved 36%, cost 23%) and was used to
-improve the kit afterwards. On Change the kit was slower then: it had no support for editing an existing project, and the agents
-took detours. After the kit gained it, Change ran again ("Change, after the fix": no longer a held-out result, one run each).
-Low effort throughout.</p>
-<div class="kpis" id="hkpis"></div>
-<div class="wrap"><table id="heldout-table"></table></div>
+<h2 id="anthropic">Anthropic: Opus 5.5 and Sonnet 5.5</h2>
+<p class="muted">Through Claude Code, low effort, on all three task kinds. Set 2 ran 3 repeats per cell with the kit as of commit
+5e413d2. The figures just below are set 2 <b>totals</b> over all runs of an arm; the table shows the <b>median</b> of each model,
+task and arm. Every set 2 run passed either way, so for these two models the kit is an efficiency gain, not a higher success rate.
+On set 1 the kit was first slower on Change, because it could not edit an existing project; "Change, after the fix" is the rerun
+after that was added (no longer held out).</p>
+<div class="kpis" id="akpis"></div>
+<div class="wrap"><table id="anthropic-table"></table></div>
 
-<h2 id="gemini">Gemini models on all nine tasks</h2>
-<p class="muted">Gemini 4 Neon and Gemini 4 Hydrogen (low effort) through Antigravity, one run per task and arm, kit release 1.1.0.
+<h2 id="openai">OpenAI: Luna 6, Terra 6.1, Sol 6.2 and Astra 6.2</h2>
+<p class="muted">Through Codex, on the development tasks only. With the kit: 3 runs per task for Terra, Sol and Astra, one for Luna;
+without it, one run per task. Medians per cell.</p>
+<div class="kpis" id="okpis"></div>
+<p class="note"><b>Development tasks only.</b> These savings are overstated; no OpenAI model has run the held-out tasks yet.</p>
+<div class="wrap"><table id="openai-table"></table></div>
+
+<h2 id="gemini">Google Gemini: Gemini 4 Neon and Gemini 4 Hydrogen</h2>
+<p class="muted">Through Antigravity, low effort, on all nine tasks, one run per task and arm, kit release 1.1.0.
 Every run was re-checked by running its acceptance test again. Antigravity reports no tokens, so this section shows
-<b>time only</b>, measured from start to the agent's final report. "Dev" tasks are the ones the kit was built on, so their savings
-are overstated; sets 1 and 2 are the held-out tasks, though set 1 was used to improve the kit before this run. Antigravity has
-no setting to switch agent memory off: each run was a fresh session told not to use memory. "Acceptance runs" is how many times
-the agent ran the acceptance test, as it reported (blank where it did not say).</p>
+<b>time only</b>, measured from start to the agent's final report. Set 1 had already been used to improve the kit before these runs.
+Antigravity has no setting to switch agent memory off: each run was a fresh session told not to use memory. "Acceptance runs" is
+how many times the agent ran the acceptance test, as it reported (blank where it did not say). Gemini 4 Argon ran through OpenCode,
+<a href="#opencode">below</a>.</p>
 <div class="kpis" id="gkpis"></div>
 <div class="wrap"><table id="gemini-table"></table></div>
 
+<h2 id="opencode">Models through OpenCode</h2>
+<p class="muted">Qwen4 Max, Kimi K3.1 Pro, Gemini 4 Argon, GLM 5.4 and Grok 4.7 on the development tasks, one run per task, costed at
+OpenCode's prices. Only Qwen4 Max and Kimi K3.1 Pro ran without the kit.</p>
+<div class="kpis" id="ockpis"></div>
+<p class="note"><b>Development tasks only.</b> These savings are overstated.</p>
+<div class="wrap"><table id="opencode-table"></table></div>
 
-<h2 id="dev">Development tasks</h2>
-<p class="muted">CustomerSales, Ingest and Delta: the kit was built and tuned on these. More models ran them, including weaker ones.</p>
+<h2 id="all">All models compared on the development tasks</h2>
+<p class="muted">The only tasks every model with cost logs ran. Each figure is the sum of the per-task medians; cost is at API list prices.
+Models marked <sup>¹</sup> ran through OpenCode. Every single run, with cached and output tokens: <a href="runs.html">all runs</a>.</p>
 <div class="kpis" id="kpis"></div>
-<p class="note"><b>These savings are overstated.</b> The kit was developed on these three tasks, so they flatter it.
-See <a href="#heldout">the held-out tasks</a> above for a fairer comparison.</p>
-
-<h3>Models</h3>
-<p class="muted">Each figure is the sum of the per-task medians. Cost is at API list prices.
-Models marked <sup>¹</sup> ran through OpenCode with one run per task.</p>
 <div class="wrap"><table id="models"></table></div>
-
-<h3>Per task</h3>
-<div class="controls">
-  <span><label for="ptask">Task</label> <select id="ptask"></select></span>
-</div>
-<div class="wrap"><table id="tasks"></table></div>
-<p class="muted">Every single run, with cached and output tokens: <a href="runs.html">all runs</a>.</p>
 
 <h2>About the numbers</h2>
 <ul>
   <li><b>Tasks:</b> CustomerSales, Ingest and Delta, the development tasks the kit was built and tuned on, and the held-out tasks
     Dimension, Reconcile and Change (set 1) and Regions, WideReport and Restart (set 2), all described on <a href="tasks.html">the tasks page</a>. A run passes when the task's acceptance test passes.</li>
   <li><b>Time</b> is wall-clock seconds for the whole agent session. <b>Tokens</b> are input tokens, most of them cached.</li>
-  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the GPT models at prices from third-party price lists, and the OpenCode models at OpenCode's prices.</li>
+  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the OpenAI models at prices from third-party price lists, and the OpenCode models at OpenCode's prices.</li>
   <li>Without the kit the agents had 15 minutes per task (30 on held-out set 2); a failed run still counts the money it spent.</li>
   <li>Raw data: <a href="https://github.com/cozyroc/ssis-agent-kit/tree/main/benchmarks">benchmarks/</a>; method and history in <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md">benchmarks/README.md</a>.</li>
 </ul>
@@ -71,19 +75,96 @@ Models marked <sup>¹</sup> ran through OpenCode with one run per task.</p>
 
 <script src="bench.js"></script>
 <script>
-load().then(runs => {
-  const models = [...new Set(runs.map(r => r.model))];
-  const label = labeller(runs);
+const ANTHROPIC = ["opus55", "sonnet55"];
+const kpiHtml = list => list.map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
+const saved = v => v == null ? "" : `<span class="${v < 0 ? "bad" : "ok"}">${pct(v)}</span>`;
+const KIND = Object.fromEntries(ALL_TASKS);
+KIND["Change, after the fix"] = "Set 1";
+const ORDER = ALL_TASKS.map(t => t[0]);
+ORDER.splice(ORDER.indexOf("Change") + 1, 0, "Change, after the fix");
+
+// One row per model and task, kit and no kit side by side (medians of repeats).
+function armTable(el, runs, label) {
+  const grp = (m, arm, t) => runs.filter(r => r.model === m && r.arm === arm && r.task === t);
+  const rows = [];
+  for (const m of [...new Set(runs.map(r => r.model))]) for (const t of ORDER) {
+    const k = grp(m, "kit", t), n = grp(m, "nokit", t);
+    if (!k.length && !n.length) continue;
+    const c = v => v.length ? { p: v.filter(r => r.passed).length, n: v.length, sec: median(v.map(r => r.seconds)), cost: median(v.map(r => r.cost)) } : null;
+    const a = c(k), b = c(n), ok = a && b && a.p === a.n && b.p === b.n;
+    rows.push({ order: ORDER.indexOf(t), task: t, kind: KIND[t], model: name(m), label: label ? label(m) : name(m), a, b,
+      kp: a && a.p / a.n, ksec: a && a.sec, kcost: a && a.cost, np: b && b.p / b.n, nsec: b && b.sec, ncost: b && b.cost,
+      tsave: ok ? 1 - a.sec / b.sec : null, save: ok ? 1 - a.cost / b.cost : null, fails: b && b.p < b.n });
+  }
+  const pass = c => c == null ? '<span class="muted">not run</span>' : `<span class="${c.p === c.n ? "ok" : "bad"}">${c.p === c.n ? "✓" : "✗"} ${c.p}/${c.n}</span>`;
+  sortable(el, [
+    { key: "order", label: "Task", num: 1, html: r => r.task },
+    { key: "kind", label: "Kind" },
+    { key: "model", label: "Model", html: r => r.label },
+    { key: "kp", label: "Passed", num: 1, html: r => pass(r.a) },
+    { key: "ksec", label: "Time", num: 1, fmt: secs },
+    { key: "kcost", label: "Cost", num: 1, fmt: usd },
+    { key: "np", label: "Passed", num: 1, html: r => pass(r.b) },
+    { key: "nsec", label: "Time", num: 1, fmt: secs },
+    { key: "ncost", label: "Cost", num: 1, html: r => r.ncost == null ? "" : usd(r.ncost) + (r.fails ? ' <span class="muted">spent</span>' : "") },
+    { key: "tsave", label: "Time saved", num: 1, html: r => saved(r.tsave) },
+    { key: "save", label: "Cost saved", num: 1, html: r => r.save != null ? saved(r.save) : (r.fails ? '<span class="bad">fails without</span>' : "") },
+  ], rows, "order", true, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 2]]);
+}
+
+// Pass rates per arm, and time and cost saved over model/task cells where both arms passed.
+function devKpis(runs) {
+  const arm = a => runs.filter(r => r.arm === a);
+  const rate = a => `${pct(arm(a).filter(r => r.passed).length / arm(a).length)} <small>of ${arm(a).length}</small>`;
+  let ks = 0, ns = 0, kc = 0, nc = 0;
+  for (const m of new Set(runs.map(r => r.model))) for (const t of TASKS) {
+    const k = cell(runs.filter(r => r.model === m && r.arm === "kit" && r.task === t));
+    const n = cell(runs.filter(r => r.model === m && r.arm === "nokit" && r.task === t));
+    if (k && n && k.pass && n.pass) { ks += k.seconds; ns += n.seconds; kc += k.cost; nc += n.cost; }
+  }
+  return kpiHtml([
+    [rate("kit"), "runs passed with the kit"],
+    [rate("nokit"), "runs passed without it"],
+    ...(ns ? [[pct(1 - ks / ns), "less time where both passed"], [pct(1 - kc / nc), "lower cost where both passed"]]
+           : [["–", "no task passed without the kit, so there is no time or cost comparison"]]),
+  ]);
+}
+
+Promise.all([load(), loadHeldout()]).then(([dev, held]) => {
+  const label = labeller(dev);
+
+  // ---- Anthropic: development tasks plus both held-out sets
+  const anth = [...dev.filter(r => ANTHROPIC.includes(r.model)), ...held];
+  armTable(document.getElementById("anthropic-table"), anth);
+  const s2 = held.filter(r => r.set === 2);
+  const sum = (a, k) => s2.filter(r => r.arm === a).reduce((s, r) => s + r[k], 0);
+  const passed = a => pct(s2.filter(r => r.arm === a && r.passed).length / s2.filter(r => r.arm === a).length) +
+    ` <small>of ${s2.filter(r => r.arm === a).length}</small>`;
+  document.getElementById("akpis").innerHTML = kpiHtml([
+    [passed("kit"), "set 2 runs passed with the kit"],
+    [passed("nokit"), "set 2 runs passed without it"],
+    [pct(1 - sum("kit", "seconds") / sum("nokit", "seconds")), "less total time with the kit (set 2)"],
+    [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower total cost with the kit (set 2)"],
+  ]);
+
+  // ---- OpenAI and OpenCode: development tasks only
+  const openai = dev.filter(r => !r.oc && !ANTHROPIC.includes(r.model));
+  armTable(document.getElementById("openai-table"), openai);
+  document.getElementById("okpis").innerHTML = devKpis(openai);
+  const oc = dev.filter(r => r.oc);
+  armTable(document.getElementById("opencode-table"), oc);
+  document.getElementById("ockpis").innerHTML = devKpis(oc);
+
+  // ---- all models on the development tasks
+  const models = [...new Set(dev.map(r => r.model))];
   const cells = {};
   for (const m of models) for (const arm of ["kit", "nokit"]) for (const t of TASKS)
-    cells[[m, arm, t]] = cell(runs.filter(r => r.model === m && r.arm === arm && r.task === t));
-
-  // ---- model totals
+    cells[[m, arm, t]] = cell(dev.filter(r => r.model === m && r.arm === arm && r.task === t));
   const total = (m, arm) => {
     const cs = TASKS.map(t => cells[[m, arm, t]]).filter(Boolean);
     if (!cs.length) return null;
-    const sum = k => cs.reduce((s, c) => s + c[k], 0);
-    return { passed: cs.filter(c => c.pass).length, n: cs.length, seconds: sum("seconds"), tokens: sum("tokens"), cost: sum("cost") };
+    const s = k => cs.reduce((a, c) => a + c[k], 0);
+    return { passed: cs.filter(c => c.pass).length, n: cs.length, seconds: s("seconds"), tokens: s("tokens"), cost: s("cost") };
   };
   const mrows = models.map(m => {
     const k = total(m, "kit"), n = total(m, "nokit");
@@ -104,92 +185,13 @@ load().then(runs => {
     { key: "ncost", label: "Cost", num: 1, html: r => r.ncost == null ? "" : usd(r.ncost) + (r.npass < r.nn ? ' <span class="muted">spent</span>' : "") },
     { key: "nsec", label: "Time", num: 1, html: r => r.nsec == null ? (r.npass != null ? '<span class="muted">–</span>' : "") : secs(r.nsec) },
     { key: "ntok", label: "Input tokens", num: 1, fmt: mtok },
-    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? `<span class="${r.save < 0 ? "bad" : "ok"}">${pct(r.save)}</span> of cost` : (r.npass != null ? '<span class="bad">fails without</span>' : "") },
+    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? `${saved(r.save)} of cost` : (r.npass != null ? '<span class="bad">fails without</span>' : "") },
   ], mrows, "kcost", true, [["", 1], ["With the kit", 4], ["Without the kit", 4], ["", 1]]);
-
-  // ---- KPIs
-  let nk = 0, pk = 0, nn = 0, pn = 0, bothK = 0, bothN = 0, bothKs = 0, bothNs = 0, bothKt = 0, bothNt = 0;
-  for (const r of runs) {
-    if (r.arm === "kit") { nk++; pk += r.passed; } else { nn++; pn += r.passed; }
-  }
-  for (const m of models) for (const t of TASKS) {
-    const k = cells[[m, "kit", t]], n = cells[[m, "nokit", t]];
-    if (k && n && k.pass && n.pass) { bothK += k.cost; bothN += n.cost; bothKs += k.seconds; bothNs += n.seconds; bothKt += k.tokens; bothNt += n.tokens; }
-  }
-  const mk = new Set(runs.filter(r => r.arm === "kit").map(r => r.model)).size;
-  const mn = new Set(runs.filter(r => r.arm === "nokit").map(r => r.model)).size;
-  document.getElementById("kpis").innerHTML = [
-    [pct(pk / nk), `of runs passed with the kit (${nk} runs, ${mk} models)`],
-    [pct(pn / nn), `of runs passed without it (${nn} runs, ${mn} models)`],
-    [pct(1 - bothKs / bothNs), "less time where both passed"],
-    [pct(1 - bothKt / bothNt), "fewer input tokens"],
-    [pct(1 - bothK / bothN), "lower cost"],
-  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
-
-  // ---- per task
-  const ptask = document.getElementById("ptask");
-  ptask.innerHTML = TASKS.map(t => `<option>${t}</option>`).join("");
-  const res = c => c == null ? "" : c.pass ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>';
-  const trows = t => models.map(m => {
-    const k = cells[[m, "kit", t]], n = cells[[m, "nokit", t]];
-    return { model: name(m), label: label(m),
-      kpass: k && +k.pass, kcost: k && k.cost, ksec: k && k.seconds, ktok: k && k.tokens, ksteps: k && k.steps, kn: k && k.n,
-      npass: n ? +n.pass : null, ncost: n && n.cost, nsec: n && n.seconds, ntok: n && n.tokens, nsteps: n && n.steps,
-      save: k && n && n.pass ? 1 - k.cost / n.cost : null, _k: k, _n: n };
-  });
-  const tt = sortable(document.getElementById("tasks"), [
-    { key: "model", label: "Model", html: r => r.label },
-    { key: "kcost", label: "Cost", num: 1, html: r => res(r._k) + " " + usd(r.kcost) },
-    { key: "ksec", label: "Time", num: 1, fmt: secs },
-    { key: "ktok", label: "Input tokens", num: 1, fmt: mtok },
-    { key: "ksteps", label: "Steps", num: 1 },
-    { key: "kn", label: "Runs", num: 1 },
-    { key: "ncost", label: "Cost", num: 1, html: r => r._n ? res(r._n) + " " + usd(r.ncost) : '<span class="muted">not run</span>' },
-    { key: "nsec", label: "Time", num: 1, fmt: secs },
-    { key: "ntok", label: "Input tokens", num: 1, fmt: mtok },
-    { key: "nsteps", label: "Steps", num: 1 },
-    { key: "save", label: "Kit saves", num: 1, html: r => r.save != null ? `<span class="${r.save < 0 ? "bad" : "ok"}">${pct(r.save)}</span> of cost` : (r._n ? '<span class="bad">fails without</span>' : "") },
-  ], trows(TASKS[0]), "kcost", true, [["", 1], ["With the kit (median)", 5], ["Without the kit", 4], ["", 1]]);
-  ptask.onchange = () => tt.set(trows(ptask.value));
-
-}).catch(e => { document.getElementById("kpis").textContent = "Could not load the data: " + e; });
-
-// ---- held-out tasks: one row per model and task, kit vs no kit side by side
-loadHeldout().then(runs => {
-  const med = (m, arm, t, k) => { const v = runs.filter(r => r.model === m && r.arm === arm && r.task === t).map(r => r[k]); return v.length ? median(v) : null; };
-  const pass = (m, arm, t) => { const v = runs.filter(r => r.model === m && r.arm === arm && r.task === t); return v.length ? v.filter(r => r.passed).length + "/" + v.length : ""; };
-  const rows = [];
-  for (const m of [...new Set(runs.map(r => r.model))]) for (const t of HELDOUT_TASKS) {
-    const set = (runs.find(r => r.task === t) || {}).set;
-    const kc = med(m, "kit", t, "cost"), ks = med(m, "kit", t, "seconds"), nc = med(m, "nokit", t, "cost"), ns = med(m, "nokit", t, "seconds");
-    if (kc == null && nc == null) continue;
-    rows.push({ set, model: name(m), task: t, kp: pass(m, "kit", t), kcost: kc, ksec: ks, np: pass(m, "nokit", t), ncost: nc, nsec: ns,
-      save: kc != null && nc ? 1 - kc / nc : null, tsave: ks != null && ns ? 1 - ks / ns : null });
-  }
-  sortable(document.getElementById("heldout-table"), [
-    { key: "set", label: "Set", num: 1 },
-    { key: "task", label: "Task" },
-    { key: "model", label: "Model" },
-    { key: "kp", label: "Passed" },
-    { key: "kcost", label: "Cost", num: 1, fmt: usd },
-    { key: "ksec", label: "Time", num: 1, fmt: secs },
-    { key: "np", label: "Passed" },
-    { key: "ncost", label: "Cost", num: 1, fmt: usd },
-    { key: "nsec", label: "Time", num: 1, fmt: secs },
-    { key: "tsave", label: "Time saved", num: 1, html: r => r.tsave == null ? "" : `<span class="${r.tsave < 0 ? "bad" : "ok"}">${pct(r.tsave)}</span>` },
-    { key: "save", label: "Cost saved", num: 1, html: r => r.save == null ? "" : `<span class="${r.save < 0 ? "bad" : "ok"}">${pct(r.save)}</span>` },
-  ], rows, "set", false, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 2]]);
-  const s2 = runs.filter(r => r.set === 2);
-  const sum = (arm, k) => s2.filter(r => r.arm === arm).reduce((s, r) => s + r[k], 0);
-  const passed = arm => pct(s2.filter(r => r.arm === arm && r.passed).length / s2.filter(r => r.arm === arm).length) +
-    ` <small>of ${s2.filter(r => r.arm === arm).length}</small>`;
-  document.getElementById("hkpis").innerHTML = [
-    [passed("kit"), "set 2 runs passed with the kit"],
-    [passed("nokit"), "set 2 runs passed without it"],
-    [pct(1 - sum("kit", "seconds") / sum("nokit", "seconds")), "less total time with the kit (set 2)"],
-    [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower total cost with the kit (set 2)"],
-  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
-}).catch(e => { document.getElementById("hkpis").textContent = "Could not load the held-out data: " + e; });
+  const mk = new Set(dev.filter(r => r.arm === "kit").map(r => r.model)).size;
+  const mn = new Set(dev.filter(r => r.arm === "nokit").map(r => r.model)).size;
+  document.getElementById("kpis").innerHTML = devKpis(dev).replace("runs passed with the kit", `runs passed with the kit (${mk} models)`)
+    .replace("runs passed without it", `runs passed without it (${mn} models)`);
+}).catch(e => { document.getElementById("akpis").textContent = "Could not load the data: " + e; });
 
 // ---- Gemini on all nine tasks: time only
 loadGemini().then(runs => {
@@ -214,7 +216,7 @@ loadGemini().then(runs => {
     { key: "np", label: "Passed", html: r => mark(r.np) },
     { key: "nsec", label: "Time", num: 1, fmt: secs },
     { key: "nacc", label: "Acceptance runs", num: 1 },
-    { key: "tsave", label: "Time saved", num: 1, html: r => r.tsave == null ? "" : `<span class="${r.tsave < 0 ? "bad" : "ok"}">${pct(r.tsave)}</span>` },
+    { key: "tsave", label: "Time saved", num: 1, html: r => saved(r.tsave) },
   ], rows, "order", true, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 1]]);
   const tot = (m, kinds) => {
     let k = 0, n = 0;
@@ -225,12 +227,12 @@ loadGemini().then(runs => {
     return n ? 1 - k / n : null;
   };
   const passed = arm => { const v = runs.filter(r => r.arm === arm); return `${v.filter(r => r.passed).length}/${v.length}`; };
-  document.getElementById("gkpis").innerHTML = [
+  document.getElementById("gkpis").innerHTML = kpiHtml([
     [passed("kit"), "runs passed with the kit"],
     [passed("nokit"), "runs passed without it"],
     ...models.map(m => [pct(tot(m, ["Set 2"])), `less total time, ${name(m)}, held-out set 2`]),
     ...models.map(m => [pct(tot(m, ["Dev"])), `less total time, ${name(m)}, development tasks`]),
-  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
+  ]);
 }).catch(e => { document.getElementById("gkpis").textContent = "Could not load the Gemini data: " + e; });
 </script>
 </body>
