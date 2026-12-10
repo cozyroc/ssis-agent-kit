@@ -1,0 +1,21 @@
+This is one isolated benchmark attempt. Do the task yourself; do not delegate. Do not read or write agent memory, prior conversations, other benchmark runs, reference solutions, or online copies of this kit. Use only the task and working paths listed below (plus installed system tools/assemblies). Do not use any MCP kit tools or globally installed SSIS skills; the skill arm may use only its supplied snapshot. Start by noting the UTC time. Stop after 20 minutes of active work if unfinished and report the blocker; do not claim a pass without executing the acceptance test. Do not change global agent settings. Report if prior memory or kit guidance was injected into your initial context. Do not commit or publish. 
+
+Build a working SSIS project that meets the requirements in C:\bench\gemini-20261210\task-g121001\REQUIREMENTS-r2.md. Read that file first.
+
+Your setup:
+- Working folder: C:\bench\gemini-20261210\g121001-geminineon4low-skill. It is empty.
+- Your warehouse database: SsisCmp_g121001_geminineon4low_skill.
+- Export folder: C:\bench\gemini-20261210\g121001-geminineon4low-skill\out
+
+Method: use the SSIS authoring skill in C:\bench\gemini-20261210\kit-g121001. Read its SKILL.md first and follow it; use its library and scripts from that folder.
+
+Rules:
+- Work only inside your working folder. You may read anything in C:\bench\gemini-20261210\task-g121001 and C:\bench\gemini-20261210\kit-g121001, but do not modify it.
+- Do not read any other folders under C:\bench\gemini-20261210 or other repositories.
+- Do not use Visual Studio in any way.
+- Do not change the database schemas. SsisCmp_Source is read-only. Do not deploy to SSISDB. Do not install software.
+- If you believe the acceptance test itself is wrong, say why in your report. Do not edit it.
+
+Definition of done: the acceptance test command in the requirements passes (ALL PASSED) and a .dtproj exists. Keep going until it passes or you are truly blocked.
+
+Final report (concise): the acceptance result and the .ispac/.dtproj paths; how many acceptance runs and what failed on each; the main obstacles.

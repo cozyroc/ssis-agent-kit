@@ -4,7 +4,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['site/**', 'benchmarks/costs-*.csv', 'benchmarks/opencode-*.csv', 'benchmarks/heldout-*.csv', '.github/workflows/pages.yml']
+    paths: ['site/**', 'benchmarks/costs-*.csv', 'benchmarks/opencode-*.csv', 'benchmarks/heldout-*.csv', 'benchmarks/gemini-*.csv', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp site/*.html site/*.css site/*.js _site/
-          cp benchmarks/costs-r20-r40.csv benchmarks/opencode-*.csv benchmarks/heldout-*.csv _site/data/
+          cp benchmarks/costs-r20-r40.csv benchmarks/opencode-*.csv benchmarks/heldout-*.csv benchmarks/gemini-*.csv _site/data/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:

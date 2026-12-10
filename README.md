@@ -40,8 +40,15 @@ step with checkpoints. 36 runs: 3 tasks × 2 models (Opus 5.5 and Sonnet 5.5, lo
 - The kit cut total time by **43%** and total cost by **27%** (Opus 45% and 33%, Sonnet 38% and 12%). These are totals over all
   18 runs of each arm; the per-cell medians on the results site add up to the same percentages. Per model and task the medians
   saved 6-57% of the time and 2-41% of the cost.
-- Weaker models have not run these tasks. The runs used the kit as of commit `5e413d2`; the workflow and documentation changes
-  of release 1.1.0 were not measured. Agent memory was not switched off for these runs (the runner does that since 1.1.0).
+- The runs used the kit as of commit `5e413d2`; the workflow and documentation changes of release 1.1.0 were not measured
+  here (the Gemini runs below used 1.1.0). Agent memory was not switched off for these runs (the runner does that since 1.1.0).
+
+**Gemini 4 Neon and Gemini 4 Hydrogen on all nine tasks** (low effort, one run per task and arm, release 1.1.0, through
+Antigravity, which reports no tokens, so time only). All 36 runs passed, with and without the kit. On held-out set 2 the kit cut
+total time by only **7% (Neon) and 22% (Hydrogen)**, and Neon was 11% slower with it on Regions. On set 1, which had been used to
+improve the kit, it cut time by 58% and 77%; on the development tasks by 70% and 73%. Most of the gain came from fewer retries:
+of the runs that reported how many times they ran the acceptance test, 9 of 13 kit runs passed on the first try, against 2 of 15
+without the kit (17 acceptance runs in all against 69).
 
 Earlier results, kept with their history:
 

@@ -27,6 +27,16 @@ Low effort throughout.</p>
 <div class="kpis" id="hkpis"></div>
 <div class="wrap"><table id="heldout-table"></table></div>
 
+<h2 id="gemini">Gemini models on all nine tasks</h2>
+<p class="muted">Gemini 4 Neon and Gemini 4 Hydrogen (low effort) through Antigravity, one run per task and arm, kit release 1.1.0.
+Every run was re-checked by running its acceptance test again. Antigravity reports no tokens, so this section shows
+<b>time only</b>, measured from start to the agent's final report. "Dev" tasks are the ones the kit was built on, so their savings
+are overstated; sets 1 and 2 are the held-out tasks, though set 1 was used to improve the kit before this run. Antigravity has
+no setting to switch agent memory off: each run was a fresh session told not to use memory. "Acceptance runs" is how many times
+the agent ran the acceptance test, as it reported (blank where it did not say).</p>
+<div class="kpis" id="gkpis"></div>
+<div class="wrap"><table id="gemini-table"></table></div>
+
 
 <h2 id="dev">Development tasks</h2>
 <p class="muted">CustomerSales, Ingest and Delta: the kit was built and tuned on these. More models ran them, including weaker ones.</p>
@@ -180,6 +190,48 @@ loadHeldout().then(runs => {
     [pct(1 - sum("kit", "cost") / sum("nokit", "cost")), "lower total cost with the kit (set 2)"],
   ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
 }).catch(e => { document.getElementById("hkpis").textContent = "Could not load the held-out data: " + e; });
+
+// ---- Gemini on all nine tasks: time only
+loadGemini().then(runs => {
+  const get = (m, arm, t) => runs.find(r => r.model === m && r.arm === arm && r.task === t);
+  const models = [...new Set(runs.map(r => r.model))];
+  const rows = [];
+  for (const m of models) ALL_TASKS.forEach(([t, kind], i) => {
+    const k = get(m, "kit", t), n = get(m, "nokit", t);
+    if (!k && !n) return;
+    rows.push({ order: i, kind, task: t, model: name(m), kp: k ? (k.passed ? "✓" : "✗") : "", ksec: k && k.seconds, kacc: k && k.accept,
+      np: n ? (n.passed ? "✓" : "✗") : "", nsec: n && n.seconds, nacc: n && n.accept,
+      tsave: k && n && k.passed && n.passed ? 1 - k.seconds / n.seconds : null });
+  });
+  const mark = p => p === "✓" ? '<span class="ok">✓</span>' : p === "✗" ? '<span class="bad">✗</span>' : "";
+  sortable(document.getElementById("gemini-table"), [
+    { key: "order", label: "Task", num: 1, html: r => r.task },
+    { key: "kind", label: "Kind" },
+    { key: "model", label: "Model" },
+    { key: "kp", label: "Passed", html: r => mark(r.kp) },
+    { key: "ksec", label: "Time", num: 1, fmt: secs },
+    { key: "kacc", label: "Acceptance runs", num: 1 },
+    { key: "np", label: "Passed", html: r => mark(r.np) },
+    { key: "nsec", label: "Time", num: 1, fmt: secs },
+    { key: "nacc", label: "Acceptance runs", num: 1 },
+    { key: "tsave", label: "Time saved", num: 1, html: r => r.tsave == null ? "" : `<span class="${r.tsave < 0 ? "bad" : "ok"}">${pct(r.tsave)}</span>` },
+  ], rows, "order", true, [["", 3], ["With the kit", 3], ["Without the kit", 3], ["", 1]]);
+  const tot = (m, kinds) => {
+    let k = 0, n = 0;
+    for (const [t, kind] of ALL_TASKS) if (kinds.includes(kind)) {
+      const a = get(m, "kit", t), b = get(m, "nokit", t);
+      if (a && b && a.passed && b.passed) { k += a.seconds; n += b.seconds; }
+    }
+    return n ? 1 - k / n : null;
+  };
+  const passed = arm => { const v = runs.filter(r => r.arm === arm); return `${v.filter(r => r.passed).length}/${v.length}`; };
+  document.getElementById("gkpis").innerHTML = [
+    [passed("kit"), "runs passed with the kit"],
+    [passed("nokit"), "runs passed without it"],
+    ...models.map(m => [pct(tot(m, ["Set 2"])), `less total time, ${name(m)}, held-out set 2`]),
+    ...models.map(m => [pct(tot(m, ["Dev"])), `less total time, ${name(m)}, development tasks`]),
+  ].map(([v, l]) => `<div class="kpi"><b>${v}</b><span class="muted">${l}</span></div>`).join("");
+}).catch(e => { document.getElementById("gkpis").textContent = "Could not load the Gemini data: " + e; });
 </script>
 </body>
 </html>

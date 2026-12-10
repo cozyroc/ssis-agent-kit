@@ -1,0 +1,16 @@
+﻿{
+    "kit_commit":  "35e86c568a61ec85c37d450f63281c50047e0221",
+    "provider":  "antigravity",
+    "harness":  "T3 delegated tasks",
+    "effort":  "low",
+    "repeats":  1,
+    "tasks":  9,
+    "arms":  [
+                 "skill",
+                 "none"
+             ],
+    "time_budget_seconds":  1200,
+    "time_budget_enforcement":  "agent instructed; not runner-enforced",
+    "memory":  "no memory API exposed; prohibited in prompt, audit required",
+    "isolation":  "fresh child per attempt; filesystem access constrained by prompt"
+}

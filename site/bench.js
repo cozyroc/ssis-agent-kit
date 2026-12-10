@@ -3,7 +3,8 @@ const NAMES = {
   luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2",
   sonnet55: "Sonnet 5.5", opus55: "Opus 5.5",
   "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
-  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7"
+  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7",
+  "gemini-4-neon": "Gemini 4 Neon", "gemini-4-hydrogen": "Gemini 4 Hydrogen"
 };
 const TASKS = ["CustomerSales", "Ingest", "Delta"];
 const name = m => NAMES[m] || m;
@@ -63,6 +64,16 @@ async function loadHeldout() {
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
     steps: +r.steps, cost: +r.cost_usd
   })));
+}
+
+// Gemini 4 Neon and Hydrogen through Antigravity on all nine tasks: time only (no token or cost log).
+const GEMINI_FILE = "gemini-g121001-g121009.csv";
+const ALL_TASKS = [["CustomerSales", "Dev"], ["Ingest", "Dev"], ["Delta", "Dev"], ["Dimension", "Set 1"], ["Reconcile", "Set 1"],
+                   ["Change", "Set 1"], ["Regions", "Set 2"], ["WideReport", "Set 2"], ["Restart", "Set 2"]];
+async function loadGemini() {
+  const text = await fetch("data/" + GEMINI_FILE).then(r => r.text());
+  return parseCsv(text).map(r => ({ arm: r.arm, task: r.task, model: r.model, passed: r.passed === "True",
+    seconds: +r.seconds, accept: r.acceptance_runs === "" ? null : +r.acceptance_runs }));
 }
 
 async function load() {

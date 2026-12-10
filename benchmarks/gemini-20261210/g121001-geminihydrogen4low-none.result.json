@@ -1,0 +1,16 @@
+﻿{
+    "tag":  "g121001-geminihydrogen4low-none",
+    "task":  "CustomerSales",
+    "model":  "gemini-4-hydrogen-low",
+    "arm":  "none",
+    "passed":  true,
+    "independent_verification":  "ALL PASSED, 33 checks",
+    "agent_work_seconds":  311,
+    "harness_seconds":  320.798,
+    "timing_primary":  "harness start to completion",
+    "reported_acceptance_runs":  5,
+    "commands_including_acceptance":  7,
+    "audit":  "visible tool accesses limited to own folder, task, installed assemblies/tools and assigned database schema",
+    "memory":  "agent reports none injected; no provider enforcement available",
+    "cost_usd":  null
+}

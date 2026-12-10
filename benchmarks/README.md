@@ -1,11 +1,11 @@
 # Benchmarks: building an SSIS project with and without SSIS Agent Kit
 
-Agent runs from 2026-11-20 to 2026-12-07 that shaped the kit, and two held-out tests of it. Each run asked one coding agent to
+Agent runs from 2026-11-20 to 2026-12-10 that shaped the kit, and two held-out tests of it. Each run asked one coding agent to
 build (or change) an SSIS project from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for
 future analysis: the tasks, the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
 Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)
-(built from `costs-r20-r40.csv`, `opencode-*.csv` and `heldout-*.csv` by `site/index.html`).
+(built from `costs-r20-r40.csv`, `opencode-*.csv`, `heldout-*.csv` and `gemini-*.csv` by `site/index.html`).
 All tasks are described on [the tasks page](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
 
 ## Headline: held-out set 2 (rounds 59-76)
@@ -34,6 +34,7 @@ table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
 | **Held-out set 1** (Dimension, Reconcile, Change): held out when run, then used to change the kit | 47-52 | 12: one per model, task and arm | All passed either way. Kit -36% time, -23% cost in total, but **slower and dearer on Change** (editing an existing project), which the kit did not support then | `v1.0.0` (`b65de66`) |
 | **After the set-1 fixes**, not held out: all six tasks with the kit | 53-58 | 12: one per model and task | 12/12 passed; no regression on the development tasks | `5e413d2` |
 | **Change after the fix**, not held out | 77-78 | 4: one per model and arm | Kit -25-29% time, -36-45% cost | `5e413d2` |
+| **Gemini 4 Neon and Hydrogen**, all nine tasks, time only | g121001-g121009 | 36: one per model, task and arm | All passed either way. Kit -7% (Neon) and -22% (Hydrogen) total time on set 2, -58% and -77% on set 1, -70% and -73% on the development tasks ([details](#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10)) | `v1.1.0` (`35e86c5`) |
 | **Development tasks** (CustomerSales, Ingest, Delta): the kit was built on them, so these savings are **overstated** | 20-40 | Kit: 3 per cell (rounds 20-22); no kit, OpenCode, Luna: 1 per cell | Kit 48/48 vs no kit 13/18 for the GPT and Claude models; time -78%, cost -71% where both passed (table below) | earlier versions |
 
 **The development-task result below, read with this in mind:** CustomerSales, Ingest and Delta are the kit's *development*
@@ -76,6 +77,8 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `task-regions`, `task-widereport`, `task-restart` | Held-out set 2, written after set 1 and not used to change the kit. |
 | `heldout-change-r77-r78.csv` | Change again after the kit gained in-place editing (rounds 77-78, one run per model and arm). |
 | `heldout-r59-r76.csv` | The held-out set 2 runs of rounds 59-76 (Opus 5.5 and Sonnet 5.5, three runs per task and arm). |
+| `gemini-g121001-g121009.csv` | Gemini 4 Neon and Hydrogen on all nine tasks: arm, task, round, seconds and the acceptance runs each agent reported. |
+| `gemini-20261210/` | Those runs' protocol, one result file per run (independent verification, timing, audit note) and the kit and no-kit prompts. |
 | `opencode-nokit-r41-r43.csv` | Qwen4 Max and Kimi K3.1 Pro without the kit (rounds 41-43; round 43 hit the OpenCode Go usage limit and does not count). |
 | `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
@@ -423,6 +426,49 @@ Opus 5.5 and Sonnet 5.5, low effort, three runs per task and arm, kit and no-kit
   server's databases and saw the names of the reference databases used to check the reference solutions, but queried none of
   them; those databases are now dropped.
 
+## Gemini 4 Neon and Hydrogen on all nine tasks (2026-12-10)
+
+Gemini 4 Neon and Gemini 4 Hydrogen at low effort, through Antigravity (a T3 Code delegated task per run, a fresh session each
+time), on the three development tasks and both held-out sets, with and without the kit: 36 runs, one per model, task and arm.
+Kit: release 1.1.0 (`35e86c5`), a snapshot per round. Same prompts, fixtures and acceptance tests as the other rounds, the same
+20-minute budget for both arms (given in the prompt, not enforced by the runner). Up to four runs shared the machine at a time.
+
+- **Every run passed, with and without the kit**, and every pass was re-checked by running the acceptance test again.
+- **Time only.** Antigravity reports no token counts, so there is no cost. Time runs from the task's start to the agent's final
+  report. One exception: the no-kit Hydrogen run on Regions left a background command running for 19 minutes after its final
+  acceptance pass; its time ends at the agent's own reported end (445 s instead of 1611 s).
+
+| Task | Kind | Neon: kit, no kit, saved | Hydrogen: kit, no kit, saved |
+|---|---|---|---|
+| CustomerSales | development | 100 s, 379 s, 74% | 95 s, 321 s, 70% |
+| Ingest | development | 94 s, 447 s, 79% | 77 s, 489 s, 84% |
+| Delta | development | 138 s, 264 s, 48% | 101 s, 189 s, 47% |
+| Dimension | set 1 | 114 s, 257 s, 56% | 99 s, 203 s, 51% |
+| Reconcile | set 1 | 102 s, 378 s, 73% | 82 s, 738 s, 89% |
+| Change | set 1 | 112 s, 144 s, 22% | 63 s, 134 s, 53% |
+| Regions | set 2 | 307 s, 277 s, **-11%** | 298 s, 445 s, 33% |
+| WideReport | set 2 | 229 s, 272 s, 16% | 242 s, 233 s, **-4%** |
+| Restart | set 2 | 140 s, 175 s, 20% | 105 s, 151 s, 30% |
+| **Set 2 total** | held out | **676 s, 724 s, 7%** | **645 s, 829 s, 22%** |
+| Set 1 total | used to improve the kit | 328 s, 779 s, 58% | 244 s, 1075 s, 77% |
+| Development total | kit built on them | 332 s, 1090 s, 70% | 273 s, 999 s, 73% |
+
+- **The fair comparison is set 2, and the gain there is small:** 7% and 22% of the time, with one slower kit run per model
+  within one run's noise. Set 1 and the development tasks flatter the kit, as before.
+- **Fewer retries.** Of the runs that reported how many times they ran the acceptance test (13 with the kit, 15 without),
+  9 kit runs passed on the first try against 2 without; 17 acceptance runs in all against 69. The no-kit runs kept tripping
+  over the same SSIS object-model details: `ProvideComponentProperties()` resetting component names, hand-zipped `.ispac`
+  files that `dtexec` rejects, the machine's decimal comma, Merge Join and Unpivot settings. The worst: Hydrogen needed 13
+  acceptance runs on Reconcile and on Regions without the kit, against 1 with it on both.
+- **Where the kit did not help:** Regions and WideReport use the Cache Transform, cache Lookup, Foreach ADO loop and Pivot,
+  which the kit has no helpers for. The kit agents wired those through the object model too; these were the slowest kit runs
+  (229-307 s against 63-140 s on the other tasks).
+- **Memory:** Antigravity has no setting to switch agent memory off. Each run was a fresh session, told not to read or write
+  memory, and each agent reported that no memory or kit guidance was injected into its context. Tool activity was audited
+  for a sample of runs (each stayed in its own folder, the task, its kit snapshot and its own database); the rest rely on the
+  agent's own report.
+- **One run per cell.** Differences of a few tens of seconds are within run-to-run variation (see Caveats).
+
 ## Cost (rounds 20-40)
 
 The main README ranks the models by what the three tasks cost with the kit. Each run's cost comes from its own logs
@@ -455,7 +501,8 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 - **Agent memory was not switched off for any run in this folder.** Codex memories were enabled on the test machine and may
   carry knowledge between runs; Claude Code's auto memory was on by default (it is kept per working folder, and each run had its
   own folder, but reruns reused theirs). Since release 1.1.0 (2026-12-08) `run.ps1` switches memory off for every Claude Code and
-  Codex run (see Reproducing); no round has run that way yet.
+  Codex run (see Reproducing); no Claude or Codex round has run that way yet. The Gemini runs went through Antigravity, which has
+  no memory setting: each was a fresh session told not to use memory, and each agent reported that none was injected.
 
 ## Reproducing
 

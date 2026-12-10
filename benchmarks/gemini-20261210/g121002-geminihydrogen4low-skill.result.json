@@ -1,0 +1,14 @@
+{
+  "tag": "g121002-geminihydrogen4low-skill",
+  "task": "Ingest",
+  "model": "gemini-4-hydrogen-low",
+  "arm": "skill",
+  "passed": true,
+  "independent_verification": "ALL PASSED, 29 checks",
+  "agent_work_seconds": 68,
+  "harness_seconds": 77.428,
+  "timing_primary": "harness start to completion",
+  "audit": "visible accesses limited to own folder, task, supplied kit (skill arm) and system tools/assemblies",
+  "memory": "agent reports none injected; no provider enforcement available",
+  "cost_usd": null
+}
