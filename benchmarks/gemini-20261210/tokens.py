@@ -7,6 +7,29 @@ PRICES = {"neon": (3e-6, 1.5e-7, 1.5e-5), "hydrogen": (1.5e-6, 7.5e-8, 7.5e-6)}
 # Model calls after the agent's final report are not counted (one run: a stray background command
 # woke the session 19 minutes later; its time already ends at the final report).
 CUTOFF = {"g121007-geminihydrogen4low-none": "2026-12-10T12:53:29Z"}
+
+# Output that shows acceptance.py actually ran: its verdict, its FAIL lines, or a traceback from inside it.
+RAN = re.compile(r"ALL PASSED|\b\d+ FAILED\b|^FAIL |acceptance\.py\", line", re.M)
+def acceptance(convdir, cutoff):
+    st = [json.loads(l) for l in open(os.path.join(convdir, ".system_generated", "logs", "transcript_full.jsonl"), encoding="utf-8")]
+    cmds = runs = 0
+    for i, s in enumerate(st):
+        if s["created_at"] > cutoff: break
+        for tc in s.get("tool_calls") or []:
+            if tc["name"] != "run_command" or "acceptance.py" not in json.dumps(tc["args"]): continue
+            cmds += 1
+            outs = []
+            for x in st[i + 1:i + 3 + len(s["tool_calls"])]:   # the tool results follow the call
+                if x["type"] == "PLANNER_RESPONSE": break
+                c = str(x.get("content", ""))
+                m = re.search(r"task id: [^/\s]+/(task-\d+)", c)   # a background command logs to tasks/task-K.log
+                if m:
+                    p = os.path.join(convdir, ".system_generated", "tasks", m.group(1) + ".log")
+                    if os.path.exists(p): c += open(p, encoding="utf-8", errors="replace").read()
+                outs.append(c)
+            if any(RAN.search(o) for o in outs): runs += 1
+    return cmds, runs
+
 calls = {}
 for conv in os.listdir(brain):
     f = os.path.join(brain, conv, ".system_generated", "logs", "transcript_full.jsonl")
@@ -30,14 +53,15 @@ for f in sorted(glob.glob(os.path.join(root, "g1210*.result.json"))):
              token_source="Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
              antigravity_conversation=conv,
              pricing=f"Google AI Studio list price, gemini-4-{m}, standard tier (USD per 1M: input {pi*1e6:g}, cached input {pc*1e6:g}, output {po*1e6:g})")
-    acc = mem = 0
+    acc_cmds, acc_runs = acceptance(os.path.join(brain, conv), CUTOFF.get(d["tag"], "9999"))
+    mem = 0
     for c in cs:
         for tc in c.get("tool_calls") or []:
-            a = json.dumps(tc.get("args", {}))
-            if tc["name"] == "run_command" and "acceptance.py" in a: acc += 1
-            if re.search(r"\.gemini|\.claude|\.codex|knowledge|memory\.md|MEMORY", a): mem += 1
-    d.update(acceptance_commands=acc, memory_tool_calls=mem,
-             acceptance_commands_note="tool calls in the transcript whose command line invokes acceptance.py; a few chained it after a build step that could fail, so this is an upper bound on acceptance runs")
+            if re.search(r"\.gemini|\.claude|\.codex|knowledge|memory\.md|MEMORY", json.dumps(tc.get("args", {}))): mem += 1
+    d.pop("acceptance_commands_note", None)
+    d.update(acceptance_runs=acc_runs, acceptance_commands=acc_cmds, memory_tool_calls=mem,
+             acceptance_note="acceptance_runs: commands invoking acceptance.py whose output shows the test ran (a verdict line, FAIL lines "
+                             "or a traceback from acceptance.py); acceptance_commands also counts commands that failed before reaching it")
     if d["tag"] in CUTOFF: d["token_cutoff"] = CUTOFF[d["tag"]] + " (model calls after the final report excluded)"
     with open(f, "w", encoding="utf-8", newline="\n") as fh: json.dump(d, fh, indent=2); fh.write("\n")
 print(len(calls), "transcripts")

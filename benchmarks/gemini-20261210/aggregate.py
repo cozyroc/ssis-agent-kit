@@ -9,7 +9,7 @@ for f in sorted(glob.glob(os.path.join(root, "g1210*.result.json"))):
                      tag=tag, model="gemini-4-neon" if "neon" in tag else "gemini-4-hydrogen", passed=d["passed"],
                      seconds=round(d["harness_seconds"]), input_tokens=d["input_tokens"], cached_input_tokens=d["cached_input_tokens"],
                      output_tokens=d["output_tokens"], steps=d["model_calls"], cost_usd=d["cost_usd"],
-                     acceptance_runs=d["acceptance_commands"], acceptance_reported=d.get("reported_acceptance_runs") or ""))
+                     acceptance_runs=d["acceptance_runs"], acceptance_reported=d.get("reported_acceptance_runs") or ""))
 with open(out, "w", newline="", encoding="utf-8") as fh:
     w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
     w.writeheader(); w.writerows(rows)

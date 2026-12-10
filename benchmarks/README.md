@@ -463,9 +463,9 @@ Kit: release 1.1.0 (`35e86c5`), a snapshot per round. Same prompts, fixtures and
   the development tasks flatter the kit, as before.
 - **Cost falls more than time** because the no-kit agents wrote much more output (the dearest tokens): on set 2 the kit cut
   output tokens by 45% (Neon) and 61% (Hydrogen). Neon's set 2 kit runs read 15% *more* input tokens than its no-kit runs.
-- **Fewer retries.** Counted from the transcripts (commands that ran `acceptance.py`), 13 of 18 kit runs passed on the first
-  try against 2 of 18 without; 23 acceptance runs in all against 90. The agents' own reports undercounted four no-kit runs
-  by one or two. The no-kit runs kept tripping over the same SSIS object-model details: `ProvideComponentProperties()`
+- **Fewer retries.** Counted from the transcripts (commands whose output shows that `acceptance.py` ran), 13 of 18 kit runs
+  passed on the first try against 2 of 18 without; 23 acceptance runs in all against 88. The agents' own reports undercounted
+  three no-kit runs by one or two, and nine runs did not report a count. The no-kit runs kept tripping over the same SSIS object-model details: `ProvideComponentProperties()`
   resetting component names, hand-zipped `.ispac` files that `dtexec` rejects, the machine's decimal comma, Merge Join and
   Unpivot settings. The worst: Hydrogen needed 13 acceptance runs on Reconcile and on Regions without the kit, against 1 with
   it on both.

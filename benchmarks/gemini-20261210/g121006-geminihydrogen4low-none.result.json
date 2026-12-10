@@ -20,5 +20,6 @@
   "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
   "acceptance_commands": 3,
   "memory_tool_calls": 0,
-  "acceptance_commands_note": "tool calls in the transcript whose command line invokes acceptance.py; a few chained it after a build step that could fail, so this is an upper bound on acceptance runs"
+  "acceptance_runs": 3,
+  "acceptance_note": "acceptance_runs: commands invoking acceptance.py whose output shows the test ran (a verdict line, FAIL lines or a traceback from acceptance.py); acceptance_commands also counts commands that failed before reaching it"
 }

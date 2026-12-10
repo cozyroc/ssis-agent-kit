@@ -13,7 +13,7 @@ nokit,Delta,g121003,g121003-geminineon4low-none,gemini-4-neon,True,264,527916,46
 kit,Delta,g121003,g121003-geminineon4low-skill,gemini-4-neon,True,138,296487,249644,7304,12,0.2875,2,
 nokit,Dimension,g121004,g121004-geminihydrogen4low-none,gemini-4-hydrogen,True,203,840768,747782,21471,28,0.3566,2,2
 kit,Dimension,g121004,g121004-geminihydrogen4low-skill,gemini-4-hydrogen,True,99,344250,290895,8661,14,0.1668,1,1
-nokit,Dimension,g121004,g121004-geminineon4low-none,gemini-4-neon,True,257,767092,694992,25903,20,0.7091,6,5
+nokit,Dimension,g121004,g121004-geminineon4low-none,gemini-4-neon,True,257,767092,694992,25903,20,0.7091,5,5
 kit,Dimension,g121004,g121004-geminineon4low-skill,gemini-4-neon,True,114,224017,190551,6764,9,0.2304,1,1
 nokit,Reconcile,g121005,g121005-geminihydrogen4low-none,gemini-4-hydrogen,True,738,5225036,4956068,51976,91,1.165,13,13
 kit,Reconcile,g121005,g121005-geminihydrogen4low-skill,gemini-4-hydrogen,True,82,258839,214794,7405,10,0.1377,1,1
@@ -27,7 +27,7 @@ nokit,Regions,g121007,g121007-geminihydrogen4low-none,gemini-4-hydrogen,True,445
 kit,Regions,g121007,g121007-geminihydrogen4low-skill,gemini-4-hydrogen,True,298,1181975,1084521,17414,29,0.3581,1,1
 nokit,Regions,g121007,g121007-geminineon4low-none,gemini-4-neon,True,277,935832,854678,20746,28,0.6829,3,3
 kit,Regions,g121007,g121007-geminineon4low-skill,gemini-4-neon,True,307,1339215,1242129,13836,33,0.6851,2,2
-nokit,WideReport,g121008,g121008-geminihydrogen4low-none,gemini-4-hydrogen,True,233,754280,670985,29295,24,0.395,6,4
+nokit,WideReport,g121008,g121008-geminihydrogen4low-none,gemini-4-hydrogen,True,233,754280,670985,29295,24,0.395,5,4
 kit,WideReport,g121008,g121008-geminihydrogen4low-skill,gemini-4-hydrogen,True,242,851004,762408,14171,27,0.2964,2,2
 nokit,WideReport,g121008,g121008-geminineon4low-none,gemini-4-neon,True,272,774140,702838,23980,24,0.679,2,2
 kit,WideReport,g121008,g121008-geminineon4low-skill,gemini-4-neon,True,229,668902,603931,11144,22,0.4527,2,2

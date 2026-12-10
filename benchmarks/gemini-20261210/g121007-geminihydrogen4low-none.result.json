@@ -21,5 +21,6 @@
   "token_cutoff": "2026-12-10T12:53:29Z (model calls after the final report excluded)",
   "acceptance_commands": 13,
   "memory_tool_calls": 0,
-  "acceptance_commands_note": "tool calls in the transcript whose command line invokes acceptance.py; a few chained it after a build step that could fail, so this is an upper bound on acceptance runs"
+  "acceptance_runs": 13,
+  "acceptance_note": "acceptance_runs: commands invoking acceptance.py whose output shows the test ran (a verdict line, FAIL lines or a traceback from acceptance.py); acceptance_commands also counts commands that failed before reaching it"
 }
