@@ -33,12 +33,19 @@ Coding agents built SSIS projects from a written spec, with no Visual Studio, wi
 ([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)). The fairest test is **held-out set 2**: tasks that were never
 used to develop or tune the kit.
 
-| Tasks | Models | Passed with the kit | Passed without | Time saved | Cost saved |
-|---|---|---|---|---|---|
-| Held-out set 2 | Opus 5.5, Sonnet 5.5 (3 repeats) | 18/18 | 18/18 | 43% | 27% |
-| Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen (3 repeats) | 18/18 | 18/18 | 11% (Neon), 38% (Hydrogen) | 23% (Neon), 47% (Hydrogen) |
-| Held-out set 2 | Luna 6, Terra 6.1 (3 repeats) | 14/18 | 8/18 | 52% (Terra); Luna failed every run without | 49% (Terra) |
-| Development tasks (overstated) | 11 models | 63/63 | 59% | 78% | 71% |
+Held-out set 2 (Regions, WideReport, Restart), three runs per model, task and arm:
+
+| Model | Passed with the kit | Passed without | Time saved | Cost saved |
+|---|---|---|---|---|
+| Opus 5.5 | 9/9 | 9/9 | 45% | 33% |
+| Sonnet 5.5 | 9/9 | 9/9 | 38% | 12% |
+| Gemini 4 Hydrogen | 9/9 | 9/9 | 33% | 45% |
+| Gemini 4 Neon | 9/9 | 9/9 | 16% | 25% |
+| Terra 6.1 | 9/9 | 8/9 | 52% | 49% |
+| Luna 6 | 5/9 | 0/9 | – (fails without) | – (fails without) |
+
+Time and cost saved are totals over all runs of an arm, failed runs included. The site's Gemini section uses sums of
+per-task medians instead (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
 
 - **Strong models pass without the kit; the kit makes them faster and cheaper.** Across all nine tasks the Gemini kit runs
   also retried less: 36 of 54 passed the acceptance test on the first try, against 6 of 54 without (one no-kit run failed).
