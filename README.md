@@ -36,13 +36,13 @@ used to develop or tune the kit.
 | Tasks | Models | Passed with the kit | Passed without | Time saved | Cost saved |
 |---|---|---|---|---|---|
 | Held-out set 2 | Opus 5.5, Sonnet 5.5 (3 repeats) | 18/18 | 18/18 | 43% | 27% |
-| Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen | 6/6 | 6/6 | 7% (Neon), 22% (Hydrogen) | 18% (Neon), 48% (Hydrogen) |
+| Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen (3 repeats) | 18/18 | 18/18 | 11% (Neon), 38% (Hydrogen) | 23% (Neon), 47% (Hydrogen) |
 | Development tasks (overstated) | 11 models | 63/63 | 59% | 78% | 71% |
 
-- **Strong models pass without the kit; the kit makes them faster and cheaper.** The Gemini kit runs also retried less:
-  13 of 18 passed the acceptance test on the first try, against 2 of 18 without.
-- **The gain was smallest on the set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 11% slower
-  with the kit on one of them. One run per cell, so treat single-task differences as noise-prone.
+- **Strong models pass without the kit; the kit makes them faster and cheaper.** Across all nine tasks the Gemini kit runs
+  also retried less: 36 of 54 passed the acceptance test on the first try, against 6 of 54 without (one no-kit run failed).
+- **The gain was smallest on the set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
+  with the kit on one of them (median of three). Neon's set 2 saving moved between 7% and 31% from one repeat to the next.
 - Gemini costs are estimates from logged tokens at Google's API list prices; the runs used an Antigravity plan.
 - **Smaller and cheaper models often fail without it:** on the development tasks every kit run passed, against 59% without.
 - Development-task savings are overstated, because the kit was built on those tasks.

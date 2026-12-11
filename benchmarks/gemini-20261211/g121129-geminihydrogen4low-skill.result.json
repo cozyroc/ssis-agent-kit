@@ -1,0 +1,30 @@
+{
+  "tag": "g121129-geminihydrogen4low-skill",
+  "task": "Restart",
+  "model": "gemini-4-hydrogen-low",
+  "arm": "skill",
+  "passed": true,
+  "independent_verification": "ALL PASSED, 27 checks",
+  "harness_seconds": 83.8,
+  "timing_primary": "harness start to completion",
+  "reported_acceptance_runs": 1,
+  "audit": "self-report; activity not itemised",
+  "memory": "agent reports none injected; no provider enforcement available",
+  "cost_usd": 0.1664,
+  "input_tokens": 397251,
+  "cached_input_tokens": 338241,
+  "output_tokens": 6999,
+  "model_calls": 17,
+  "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
+  "antigravity_conversation": "0544e238-1b60-4b3f-a964-a8aa2efee14c",
+  "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
+  "acceptance_runs": 1,
+  "acceptance_outcomes": {
+    "passed": 1,
+    "failed": 0,
+    "incomplete": 0,
+    "not_reached": 0
+  },
+  "memory_tool_calls": 0,
+  "acceptance_note": "acceptance_runs: run_command calls whose CommandLine invokes acceptance.py and whose own output shows the test ran (passed, failed, or incomplete = traceback from inside acceptance.py); not_reached = the chained build failed first"
+}

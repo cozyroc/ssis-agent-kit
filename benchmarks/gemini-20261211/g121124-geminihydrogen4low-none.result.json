@@ -1,0 +1,30 @@
+{
+  "tag": "g121124-geminihydrogen4low-none",
+  "task": "Dimension",
+  "model": "gemini-4-hydrogen-low",
+  "arm": "none",
+  "passed": false,
+  "independent_verification": "FAILED: 12 of 19 checks (dtexec 0xC0000005 in Pre-Execute)",
+  "harness_seconds": 657.8,
+  "timing_primary": "harness start to completion",
+  "reported_acceptance_runs": 0,
+  "audit": "agent stopped as blocked after ~11 min; acceptance-run count not self-reported (taken from transcript)",
+  "memory": "agent reports none injected; no provider enforcement available",
+  "cost_usd": 1.2969,
+  "input_tokens": 4795576,
+  "cached_input_tokens": 4574224,
+  "output_tokens": 82911,
+  "model_calls": 63,
+  "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
+  "antigravity_conversation": "d3bb6172-d69f-4b87-b68b-31f3f974ba68",
+  "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
+  "acceptance_runs": 27,
+  "acceptance_outcomes": {
+    "passed": 0,
+    "failed": 27,
+    "incomplete": 0,
+    "not_reached": 3
+  },
+  "memory_tool_calls": 0,
+  "acceptance_note": "acceptance_runs: run_command calls whose CommandLine invokes acceptance.py and whose own output shows the test ran (passed, failed, or incomplete = traceback from inside acceptance.py); not_reached = the chained build failed first"
+}

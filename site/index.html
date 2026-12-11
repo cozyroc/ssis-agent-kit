@@ -38,10 +38,13 @@ without it, one run per task. Medians per cell.</p>
 <div class="wrap"><table id="openai-table"></table></div>
 
 <h2 id="gemini">Google Gemini: Gemini 4 Neon and Gemini 4 Hydrogen</h2>
-<p class="muted">Through Antigravity, low effort, on all nine tasks, one run per task and arm, kit release 1.1.0.
-Every run was re-checked by running its acceptance test again. Time runs from the delegated task's start to its completion
-(one run ends at its final report instead, because a stray background command kept it open; see
-<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10">benchmarks/README.md</a>).
+<p class="muted">Through Antigravity, low effort, on all nine tasks, <b>three runs per model, task and arm</b> (108 runs), kit release 1.1.0.
+Each figure is the <b>median of the three runs</b>; "Passed" counts the runs that passed. Every run was re-checked by running its
+acceptance test again. Time runs from the delegated task's start to its completion (one run ends at its final report instead,
+because a stray background command kept it open). Eleven launches were voided and rerun from scratch: four because of a setup
+error in their task copy (one of them, a no-kit Hydrogen run, had failed), four stopped mid-run by the Antigravity usage quota,
+two refused by it when relaunched just before it reset, and one started by mistake as a fifth concurrent run; see
+<a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10-to-2026-12-11">benchmarks/README.md</a>.
 Both arms had a 20-minute budget, stated in the prompt. Up to four runs shared the machine. Tokens come from each run's
 Antigravity transcript; <b>cost is an estimate</b>: those tokens at Google's API list prices (the runs used an Antigravity plan),
 and it may be understated if the logged output excludes thinking tokens. Set 1 had already been used to improve the kit before these runs.
@@ -197,40 +200,45 @@ Promise.all([load(), loadHeldout()]).then(([dev, held]) => {
     .replace("runs passed without it", `runs passed without it (${mn} models)`);
 }).catch(e => { document.getElementById("akpis").textContent = "Could not load the data: " + e; });
 
-// ---- Gemini on all nine tasks
+// ---- Gemini on all nine tasks: the median of three runs per model, task and arm
 loadGemini().then(runs => {
-  const get = (m, arm, t) => runs.find(r => r.model === m && r.arm === arm && r.task === t);
+  const group = (m, arm, t) => runs.filter(r => r.model === m && r.arm === arm && r.task === t);
+  const med = (m, arm, t) => {
+    const g = group(m, arm, t);
+    if (!g.length) return null;
+    return { n: g.length, ok: g.filter(r => r.passed).length, seconds: median(g.map(r => r.seconds)), cost: median(g.map(r => r.cost)),
+      out: median(g.map(r => r.out)), accept: median(g.map(r => r.accept)) };
+  };
   const models = [...new Set(runs.map(r => r.model))];
   const rows = [];
   for (const m of models) ALL_TASKS.forEach(([t, kind], i) => {
-    const k = get(m, "kit", t), n = get(m, "nokit", t);
+    const k = med(m, "kit", t), n = med(m, "nokit", t);
     if (!k && !n) return;
-    const both = k && n && k.passed && n.passed;
-    rows.push({ order: i, kind, task: t, model: name(m), kp: k ? (k.passed ? "✓" : "✗") : "", ksec: k && k.seconds, kcost: k && k.cost, kacc: k && k.accept,
-      np: n ? (n.passed ? "✓" : "✗") : "", nsec: n && n.seconds, ncost: n && n.cost, nacc: n && n.accept,
-      tsave: both ? 1 - k.seconds / n.seconds : null, save: both ? 1 - k.cost / n.cost : null });
+    rows.push({ order: i, kind, task: t, model: name(m), kp: k, ksec: k && k.seconds, kcost: k && k.cost, kacc: k && k.accept,
+      np: n, nsec: n && n.seconds, ncost: n && n.cost, nacc: n && n.accept,
+      tsave: k && n ? 1 - k.seconds / n.seconds : null, save: k && n ? 1 - k.cost / n.cost : null });
   });
-  const mark = p => p === "✓" ? '<span class="ok">✓</span>' : p === "✗" ? '<span class="bad">✗</span>' : "";
+  const mark = c => !c ? "" : c.ok === c.n ? `<span class="ok">${c.ok}/${c.n}</span>` : `<span class="bad">${c.ok}/${c.n}</span>`;
   sortable(document.getElementById("gemini-table"), [
     { key: "order", label: "Task", num: 1, html: r => r.task },
     { key: "kind", label: "Kind" },
     { key: "model", label: "Model" },
-    { key: "kp", label: "Passed", html: r => mark(r.kp) },
+    { key: "kp", label: "Passed", sortVal: r => r.kp && r.kp.ok / r.kp.n, html: r => mark(r.kp) },
     { key: "ksec", label: "Time", num: 1, fmt: secs },
     { key: "kcost", label: "Cost", num: 1, fmt: usd },
     { key: "kacc", label: "Acceptance runs", num: 1 },
-    { key: "np", label: "Passed", html: r => mark(r.np) },
+    { key: "np", label: "Passed", sortVal: r => r.np && r.np.ok / r.np.n, html: r => mark(r.np) },
     { key: "nsec", label: "Time", num: 1, fmt: secs },
     { key: "ncost", label: "Cost", num: 1, fmt: usd },
     { key: "nacc", label: "Acceptance runs", num: 1 },
     { key: "tsave", label: "Time saved", num: 1, html: r => saved(r.tsave) },
     { key: "save", label: "Cost saved", num: 1, html: r => saved(r.save) },
-  ], rows, "order", true, [["", 3], ["With the kit", 4], ["Without the kit", 4], ["", 2]]);
-  const tot = (m, kinds, f = "seconds") => {
+  ], rows, "order", true, [["", 3], ["With the kit (median of 3)", 4], ["Without the kit (median of 3)", 4], ["", 2]]);
+  const tot = (m, kinds, f = "seconds") => {   // saving on the sum of the per-task medians
     let k = 0, n = 0;
     for (const [t, kind] of ALL_TASKS) if (kinds.includes(kind)) {
-      const a = get(m, "kit", t), b = get(m, "nokit", t);
-      if (a && b && a.passed && b.passed) { k += a[f]; n += b[f]; }
+      const a = med(m, "kit", t), b = med(m, "nokit", t);
+      if (a && b) { k += a[f]; n += b[f]; }
     }
     return n ? 1 - k / n : null;
   };

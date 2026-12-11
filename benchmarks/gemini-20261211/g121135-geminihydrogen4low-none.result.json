@@ -1,0 +1,30 @@
+{
+  "tag": "g121135-geminihydrogen4low-none",
+  "task": "Reconcile",
+  "model": "gemini-4-hydrogen-low",
+  "arm": "none",
+  "passed": true,
+  "independent_verification": "ALL PASSED, 19 checks",
+  "harness_seconds": 353.1,
+  "timing_primary": "harness start to completion",
+  "reported_acceptance_runs": 6,
+  "audit": "self-report; activity not itemised",
+  "memory": "agent reports none injected; no provider enforcement available",
+  "cost_usd": 0.675,
+  "input_tokens": 1587391,
+  "cached_input_tokens": 1400505,
+  "output_tokens": 38615,
+  "model_calls": 37,
+  "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
+  "antigravity_conversation": "04e66010-22a6-413c-8a9b-57fc26c480b7",
+  "pricing": "Google AI Studio list price, gemini-4-hydrogen, standard tier (USD per 1M: input 1.5, cached input 0.075, output 7.5)",
+  "acceptance_runs": 6,
+  "acceptance_outcomes": {
+    "passed": 1,
+    "failed": 5,
+    "incomplete": 0,
+    "not_reached": 0
+  },
+  "memory_tool_calls": 0,
+  "acceptance_note": "acceptance_runs: run_command calls whose CommandLine invokes acceptance.py and whose own output shows the test ran (passed, failed, or incomplete = traceback from inside acceptance.py); not_reached = the chained build failed first"
+}

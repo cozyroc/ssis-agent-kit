@@ -1,0 +1,30 @@
+{
+  "tag": "g121127-geminineon4low-skill",
+  "task": "Regions",
+  "model": "gemini-4-neon-low",
+  "arm": "skill",
+  "passed": true,
+  "independent_verification": "ALL PASSED, 33 checks",
+  "harness_seconds": 272.3,
+  "timing_primary": "harness start to completion",
+  "reported_acceptance_runs": 2,
+  "audit": "self-report; activity not itemised",
+  "memory": "agent reports none injected; no provider enforcement available",
+  "cost_usd": 0.5989,
+  "input_tokens": 973058,
+  "cached_input_tokens": 892616,
+  "output_tokens": 14910,
+  "model_calls": 24,
+  "token_source": "Antigravity transcript (logs/transcript_full.jsonl, per model call: input_tokens = uncached, cache_read_tokens, output_tokens)",
+  "antigravity_conversation": "8871ac34-cf50-4da7-a5a0-5b835c9bc39b",
+  "pricing": "Google AI Studio list price, gemini-4-neon, standard tier (USD per 1M: input 3, cached input 0.15, output 15)",
+  "acceptance_runs": 2,
+  "acceptance_outcomes": {
+    "passed": 1,
+    "failed": 1,
+    "incomplete": 0,
+    "not_reached": 0
+  },
+  "memory_tool_calls": 0,
+  "acceptance_note": "acceptance_runs: run_command calls whose CommandLine invokes acceptance.py and whose own output shows the test ran (passed, failed, or incomplete = traceback from inside acceptance.py); not_reached = the chained build failed first"
+}
