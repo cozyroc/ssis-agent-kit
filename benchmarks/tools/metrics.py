@@ -101,7 +101,9 @@ def logs(tag, codex_home, claude_projects):
         with open(f, encoding="utf-8") as h: head = h.read(30000)
         if any(x in f for x in EXCLUDE): continue
         if re.search(re.escape(tag) + r"(?![\w-])", head): found.append(("claude", f))
-    return found
+    # an agent that lists the bench folder names other runs' tags too: when some log ran in the run's own folder, keep only those
+    own = [(k, f) for k, f in found if k == "codex" and re.search(r'"cwd":"[^"]*\\\\' + re.escape(tag) + '"', open(f, encoding="utf-8").readline())]
+    return own or found
 
 def code(bench, tag):
     p = os.path.join(bench, tag, "Build.cs")

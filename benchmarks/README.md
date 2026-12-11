@@ -1,6 +1,6 @@
 # Benchmarks: building an SSIS project with and without SSIS Agent Kit
 
-Agent runs from 2026-11-20 to 2026-12-10 that shaped the kit, and two held-out tests of it. Each run asked one coding agent to
+Agent runs from 2026-11-20 to 2026-12-11 that shaped the kit, and two held-out tests of it. Each run asked one coding agent to
 build (or change) an SSIS project from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for
 future analysis: the tasks, the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
@@ -15,7 +15,8 @@ at low effort, 36 runs in all: 3 tasks × 2 models × 2 arms (with and without t
 table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
 
 - **All 36 runs passed, with and without the kit.** This measures an efficiency gain for two strong models, not a higher
-  success rate: on these tasks they did not need the kit to pass. Weaker models have not run set 2.
+  success rate: on these tasks they did not need the kit to pass. For the smaller Codex models the kit did change the success
+  rate (rounds 81-98, below).
 - **Time -43%, cost -27%** with the kit (Opus -45% and -33%, Sonnet -38% and -12%). These are **totals**: the sum over all 18
   runs of an arm (kit 1882 s and $8.77, no kit 3280 s and $12.08). The site's held-out table shows the **median** of the three
   runs per model, task and arm instead; the sums of those six medians per arm (kit 631 s and $2.89, no kit 1113 s and $3.94)
@@ -34,6 +35,7 @@ table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
 | **Held-out set 1** (Dimension, Reconcile, Change): held out when run, then used to change the kit | 47-52 | 12: one per model, task and arm | All passed either way. Kit -36% time, -23% cost in total, but **slower and dearer on Change** (editing an existing project), which the kit did not support then | `v1.0.0` (`b65de66`) |
 | **After the set-1 fixes**, not held out: all six tasks with the kit | 53-58 | 12: one per model and task | 12/12 passed; no regression on the development tasks | `5e413d2` |
 | **Change after the fix**, not held out | 77-78 | 4: one per model and arm | Kit -25-29% time, -36-45% cost | `5e413d2` |
+| **Held-out set 2, Luna 6 and Terra 6.1** | 81-98 | 36: three per model, task and arm | 14/18 passed with the kit, 8/18 without. Luna 6 5/9 against 0/9; Terra 6.1 9/9 against 8/9, with 52% less time and 49% lower cost in total ([details](#rounds-81-98-held-out-set-2-on-luna-6-and-terra-61-2026-12-11)) | `v1.1.0` (`35e86c5`) |
 | **Gemini 4 Neon and Hydrogen**, all nine tasks | g121001-g121009, g121121-g121129, g121131-g121139 | 108: three per model, task and arm | 54/54 passed with the kit, 53/54 without. On set 2 (sums of medians) the kit cut time by 11% (Neon) and 38% (Hydrogen) and cost by 23% and 47%; on set 1 time by 54% and 76%, on the development tasks by 71% and 74% ([details](#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10-to-2026-12-11)) | `v1.1.0` (`35e86c5`) |
 | **Development tasks** (CustomerSales, Ingest, Delta): the kit was built on them, so these savings are **overstated** | 20-40 | Kit: 3 per cell (rounds 20-22); no kit, OpenCode, Luna: 1 per cell | Kit 48/48 vs no kit 13/18 for the GPT and Claude models; time -78%, cost -71% where both passed (table below) | earlier versions |
 
@@ -77,6 +79,7 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `task-regions`, `task-widereport`, `task-restart` | Held-out set 2, written after set 1 and not used to change the kit. |
 | `heldout-change-r77-r78.csv` | Change again after the kit gained in-place editing (rounds 77-78, one run per model and arm). |
 | `heldout-r59-r76.csv` | The held-out set 2 runs of rounds 59-76 (Opus 5.5 and Sonnet 5.5, three runs per task and arm). |
+| `heldout-r81-r98.csv` | The held-out set 2 runs of rounds 81-98 (Luna 6 and Terra 6.1, three runs per task and arm). |
 | `gemini-g121001-g121139.csv` | Gemini 4 Neon and Hydrogen on all nine tasks, three repeats (108 runs): arm, task, round, repeat, seconds, input, cached and output tokens, model calls (`steps`), cost at Google list prices, acceptance runs counted from the transcript and as the agent reported. |
 | `gemini-20261210/` | Repeat 1 of those runs: protocol, one result file per run (independent verification, timing, tokens, cost, audit note), the kit and no-kit prompts, and the scripts that recorded them (`record.py`, `tokens.py`, `aggregate.py`). |
 | `gemini-20261211/` | Repeats 2 and 3: protocol, one result file per run, the voided launches (`VOID.md`) and run notes (`notes.md`), and the scripts that prepared, re-checked and recorded them (`prep.py`, `reset.py`, `verify.py`, `record.py`, `tokens.py`) and built the CSV from all three repeats (`aggregate.py`). |
@@ -420,12 +423,48 @@ Opus 5.5 and Sonnet 5.5, low effort, three runs per task and arm, kit and no-kit
 
 - Opus saved 45% of the time and 33% of the cost; Sonnet 38% and 12%.
 - Every run passed either way: on these tasks the strong models do not need the kit to succeed, it makes them faster and cheaper.
-  Weaker models (where the kit made the difference on the development tasks) were not run on set 2 yet.
+  Luna 6 and Terra 6.1 ran set 2 later ([rounds 81-98](#rounds-81-98-held-out-set-2-on-luna-6-and-terra-61-2026-12-11)).
 - The first attempt at rounds 60-76 hit the Claude usage limit and failed after one turn; those attempts were discarded and the
   rounds rerun. The cost figures use each run's last transcript.
 - **Integrity:** no agent read anything outside its run folder, the task copy and the kit snapshot. Two no-kit agents listed the
   server's databases and saw the names of the reference databases used to check the reference solutions, but queried none of
   them; those databases are now dropped.
+
+## Rounds 81-98: held-out set 2 on Luna 6 and Terra 6.1 (2026-12-11)
+
+The same three set 2 tasks for the two cheapest Codex models: Luna 6 and Terra 6.1 at low effort through the Codex CLI
+(0.177.1), memory off, three runs per model, task and arm, kit and no-kit rounds alternating (r81-r86 Regions, r87-r92
+WideReport, r93-r98 Restart; both models in parallel in each round). The kit snapshot was release 1.1.0 (`35e86c5`; the kit
+files are unchanged since). Both arms had a 30-minute limit. Data: `heldout-r81-r98.csv`.
+
+| Model, task | Kit: passed, time, cost | No kit: passed, time, cost | Time saved | Cost saved |
+|---|---|---|---|---|
+| Terra 6.1, Regions | 3/3, 672 s, $0.41 | 2/3, 1438 s, $0.89 | 53% | 54% |
+| Terra 6.1, WideReport | 3/3, 350 s, $0.18 | 3/3, 656 s, $0.33 | 47% | 45% |
+| Terra 6.1, Restart | 3/3, 225 s, $0.14 | 3/3, 530 s, $0.21 | 58% | 33% |
+| **Terra 6.1, all** | **9/9, 1247 s, $0.74** | **8/9, 2624 s, $1.43** | **52%** | **49%** |
+| Luna 6, Regions | 0/3, 1353 s, $0.16 | 0/3, 917 s, $0.08 | – | – |
+| Luna 6, WideReport | 3/3, 2005 s, $0.25 | 0/3, 3640 s, $0.37 | – | – |
+| Luna 6, Restart | 2/3, 1058 s, $0.12 | 0/3, 2039 s, $0.23 | – | – |
+| **Luna 6, all** | **5/9, 4416 s, $0.52** | **0/9, 6596 s, $0.68** | – | – |
+
+Times and costs are totals over the three runs, failed runs included (a failed run still spent its time and money).
+
+- **Here the kit changes the success rate.** Luna 6 passed no set 2 run without the kit and 5 of 9 with it; Terra 6.1 failed
+  one no-kit Regions run (it gave up after 150 s with a skeleton project) and none with the kit.
+- **Regions defeated Luna either way.** With the kit it never produced a project: its Cache Transform failed validation
+  (0xC02090F0) in all three runs, and the kit has no Cache Transform helper. Without the kit it gave up or left an incomplete
+  project. One Luna kit run on Restart failed a single check (a checkpoint file was left behind after the rerun).
+- **Terra saved about half the time and cost.** The sums of per-task medians give 58% and 53% (kit 411 s and $0.25, no kit
+  972 s and $0.53); the totals above include the failed no-kit run.
+- Luna without the kit used its whole 30 minutes on two WideReport runs (Pivot); a third gave up after 40 s.
+- **r92 runner failure:** the runner process died while stopping Luna's r92 no-kit run at the 30-minute limit, before it
+  wrote its status file. Terra's r92 run had finished (241 s, from its log times). The status file was written by hand
+  (Luna `timeout` at 1800 s, Terra `finished` at 241 s) and `run.ps1 -Step verify` re-ran both acceptance tests: Luna 7
+  checks failed, Terra ALL PASSED. No run was repeated.
+- **Integrity:** one run (r86 Luna, no kit, failed) listed `C:\bench` and searched it for packages, so it saw other runs'
+  folder and file names; it opened no file outside its run folder and task copy. `tools/metrics.py` now matches a Codex log
+  to a run by the log's working folder first, because that listing put the other runs' tags in its log.
 
 ## Gemini 4 Neon and Hydrogen on all nine tasks (2026-12-10 to 2026-12-11)
 
@@ -519,7 +558,7 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 
 ## Caveats
 
-- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and held-out set 2 (rounds 59-76). One run
+- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and held-out set 2 (rounds 59-76 and 81-98). One run
   per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode, Luna, held-out set 1 (47-52), rounds 53-58 and 77-78. With one run,
   differences of 10-20 s, and often more, are within run-to-run variation: three repeats of one cell in set 2 spread by up to 340 s.
 - Totals and medians: the set 2 percentages are totals over all runs of an arm; the site's tables show per-cell medians

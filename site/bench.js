@@ -55,6 +55,7 @@ const OPENCODE = [["opencode-r26-r30.csv", "kit"], ["opencode-nokit-r41-r43.csv"
 // Held-out tasks. Set 1 was later used to improve the kit; set 2 was written after that and never used to change it.
 // The third entry renames tasks: Change ran again after the kit gained in-place editing (no longer held out then).
 const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Change"]], ["heldout-r59-r76.csv", 2, ["Regions", "WideReport", "Restart"]],
+                      ["heldout-r81-r98.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
 async function loadHeldout() {

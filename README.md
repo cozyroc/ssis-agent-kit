@@ -37,6 +37,7 @@ used to develop or tune the kit.
 |---|---|---|---|---|---|
 | Held-out set 2 | Opus 5.5, Sonnet 5.5 (3 repeats) | 18/18 | 18/18 | 43% | 27% |
 | Held-out set 2 | Gemini 4 Neon, Gemini 4 Hydrogen (3 repeats) | 18/18 | 18/18 | 11% (Neon), 38% (Hydrogen) | 23% (Neon), 47% (Hydrogen) |
+| Held-out set 2 | Luna 6, Terra 6.1 (3 repeats) | 14/18 | 8/18 | 52% (Terra); Luna failed every run without | 49% (Terra) |
 | Development tasks (overstated) | 11 models | 63/63 | 59% | 78% | 71% |
 
 - **Strong models pass without the kit; the kit makes them faster and cheaper.** Across all nine tasks the Gemini kit runs
@@ -44,7 +45,8 @@ used to develop or tune the kit.
 - **The gain was smallest on the set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
   with the kit on one of them (median of three). Neon's set 2 saving moved between 7% and 31% from one repeat to the next.
 - Gemini costs are estimates from logged tokens at Google's API list prices; the runs used an Antigravity plan.
-- **Smaller and cheaper models often fail without it:** on the development tasks every kit run passed, against 59% without.
+- **Smaller and cheaper models often fail without it.** On set 2, Luna 6 passed 5 of 9 runs with the kit and none of 9
+  without; with the kit it still failed all three Regions runs. On the development tasks every kit run passed, against 59% without.
 - Development-task savings are overstated, because the kit was built on those tasks.
 
 Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
