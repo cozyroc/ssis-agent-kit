@@ -1,6 +1,6 @@
 // Shared by the benchmark pages: data loading, formatting and a sortable table.
 const NAMES = {
-  luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2",
+  luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2", astra63: "Astra 6.3",
   sonnet55: "Sonnet 5.5", opus55: "Opus 5.5",
   "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
   "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7",
@@ -58,13 +58,20 @@ const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Cha
                       ["heldout-r81-r98.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
+// Astra 6.3 on all nine tasks, one run per task and arm (rounds 99-107): its development-task rows join load(),
+// its set 1 and set 2 rows join loadHeldout().
+const ALL_NINE = ["astra63-r99-r107.csv"];
+const SET_OF = { Dimension: 1, Reconcile: 1, Change: 1, Regions: 2, WideReport: 2, Restart: 2 };
+const runRow = r => ({ arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
+  seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens, steps: +r.steps, cost: +r.cost_usd });
+const loadAllNine = () => Promise.all(ALL_NINE.map(f => fetch("data/" + f).then(r => r.text()))).then(ts => ts.flatMap(t => parseCsv(t).map(runRow)));
 async function loadHeldout() {
-  const texts = await Promise.all(HELDOUT_SETS.map(h => fetch("data/" + h[0]).then(r => r.text())));
-  return texts.flatMap((text, i) => parseCsv(text).map(r => ({
+  const [texts, nine] = await Promise.all([Promise.all(HELDOUT_SETS.map(h => fetch("data/" + h[0]).then(r => r.text()))), loadAllNine()]);
+  return [...nine.filter(r => SET_OF[r.task]).map(r => ({ ...r, set: SET_OF[r.task] })), ...texts.flatMap((text, i) => parseCsv(text).map(r => ({
     set: HELDOUT_SETS[i][1], arm: r.arm, task: (HELDOUT_SETS[i][3] || {})[r.task] || r.task, round: r.round, model: r.model.replace(/low$/, ""), oc: false, passed: r.passed === "True",
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
     steps: +r.steps, cost: +r.cost_usd
-  })));
+  })))];
 }
 
 // Gemini 4 Neon and Hydrogen through Antigravity on all nine tasks, three repeats. Tokens from the Antigravity transcripts,
@@ -81,7 +88,7 @@ async function loadGemini() {
 
 async function load() {
   const get = f => fetch("data/" + f).then(r => r.text());
-  const [a, ...ocs] = await Promise.all(["costs-r20-r40.csv", ...OPENCODE.map(o => o[0])].map(get));
+  const [[a, ...ocs], nine] = await Promise.all([Promise.all(["costs-r20-r40.csv", ...OPENCODE.map(o => o[0])].map(get)), loadAllNine()]);
   const runs = parseCsv(a).map(r => ({
     arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
@@ -92,6 +99,7 @@ async function load() {
     seconds: +r.seconds, tokens: +r.input_tokens, cached: null, out: +r.output_tokens,
     steps: +r.steps, cost: +r.cost_usd
   }); });
+  runs.push(...nine.filter(r => TASKS.includes(r.task)));
   return runs;
 }
 

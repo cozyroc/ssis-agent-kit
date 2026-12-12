@@ -30,12 +30,15 @@ after that was added (no longer held out).</p>
 <div class="kpis" id="akpis"></div>
 <div class="wrap"><table id="anthropic-table"></table></div>
 
-<h2 id="openai">OpenAI: Luna 6, Terra 6.1, Sol 6.2 and Astra 6.2</h2>
+<h2 id="openai">OpenAI: Luna 6, Terra 6.1, Sol 6.2, Astra 6.2 and Astra 6.3</h2>
 <p class="muted">Through Codex, low effort. <b>Set 2</b>: Luna 6 and Terra 6.1, 3 repeats per cell, kit release 1.1.0, memory off,
 30 minutes per run in both arms. The figures just below are set 2 <b>totals</b> over all runs of an arm; the table shows the
 <b>median</b> of each model, task and arm. Here the kit changed the success rate: Luna passed no set 2 run without it.</p>
 <div class="kpis" id="o2kpis"></div>
-<p class="muted"><b>Development tasks</b>, all four models. With the kit: 3 runs per task for Terra, Sol and Astra, one for Luna;
+<p class="muted"><b>Astra 6.3</b> on all nine tasks, <b>one run per task and arm</b> (rounds 99-107, kit release 1.1.0, memory off,
+15 minutes per run, 30 on set 2). Totals over the nine tasks, then set 2 alone:</p>
+<div class="kpis" id="a63kpis"></div>
+<p class="muted"><b>Development tasks</b>, all five models; Astra 6.3 one run per task and arm. With the kit: 3 runs per task for Terra, Sol and Astra, one for Luna;
 without it, one run per task.</p>
 <div class="kpis" id="okpis"></div>
 <p class="note"><b>Development-task savings are overstated.</b> Sol 6.2 and Astra 6.2 have not run the held-out tasks.</p>
@@ -167,7 +170,18 @@ Promise.all([load(), loadHeldout()]).then(([dev, held]) => {
   const openai = dev.filter(r => !r.oc && !ANTHROPIC.includes(r.model));
   const oheld = held.filter(r => !ANTHROPIC.includes(r.model));
   armTable(document.getElementById("openai-table"), [...openai, ...oheld]);
-  document.getElementById("o2kpis").innerHTML = set2Kpis(oheld.filter(r => r.set === 2));
+  document.getElementById("o2kpis").innerHTML = set2Kpis(oheld.filter(r => r.set === 2 && ["luna6", "terra61"].includes(r.model)));
+  const a63 = [...openai, ...oheld].filter(r => r.model === "astra63");
+  const tot = (rs, a, k) => rs.filter(r => r.arm === a).reduce((s, r) => s + r[k], 0);
+  const ok = (rs, a) => `${rs.filter(r => r.arm === a && r.passed).length}/${rs.filter(r => r.arm === a).length}`;
+  const a63s2 = a63.filter(r => SET_OF[r.task] === 2);
+  document.getElementById("a63kpis").innerHTML = kpiHtml([
+    [ok(a63, "kit") + " · " + ok(a63, "nokit"), "runs passed with · without the kit"],
+    [pct(1 - tot(a63, "kit", "seconds") / tot(a63, "nokit", "seconds")), "less total time with the kit (nine tasks)"],
+    [pct(1 - tot(a63, "kit", "cost") / tot(a63, "nokit", "cost")), "lower total cost with the kit (nine tasks)"],
+    [pct(1 - tot(a63s2, "kit", "seconds") / tot(a63s2, "nokit", "seconds")) + " · " + pct(1 - tot(a63s2, "kit", "cost") / tot(a63s2, "nokit", "cost")),
+     "less time · lower cost on set 2"],
+  ]);
   document.getElementById("okpis").innerHTML = devKpis(openai);
   const oc = dev.filter(r => r.oc);
   armTable(document.getElementById("opencode-table"), oc);

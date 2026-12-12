@@ -17,7 +17,7 @@ MCP = re.compile(r"\S*?(ssis_(?:guide|build|run|inspect|write_dtproj)|sql_query)
 # USD per 1M tokens: input, cached input (cache read), output. Claude cache writes: 1.25x input (5 min), 2x input (1 h).
 # Claude: Anthropic's price list. GPT: third-party price guides of 2026-12 (OpenAI's page was not reachable).
 PRICES = {"claude-opus-5-5": (4, 0.20, 20), "claude-sonnet-5-5": (2, 0.10, 10), "claude-haiku-5-5": (0.10, 0.01, 0.50),
-          "gpt-6.2-astra": (8, 0.40, 40), "gpt-6.2-sol": (2, 0.10, 10), "gpt-6.1-terra": (1, 0.05, 5), "gpt-6-luna": (0.10, 0.01, 0.50)}
+          "gpt-6.3-astra": (8, 0.40, 40), "gpt-6.2-astra": (8, 0.40, 40), "gpt-6.2-sol": (2, 0.10, 10), "gpt-6.1-terra": (1, 0.05, 5), "gpt-6-luna": (0.10, 0.01, 0.50)}
 
 def price(model):
     for k, v in PRICES.items():
