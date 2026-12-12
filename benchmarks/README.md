@@ -36,7 +36,7 @@ table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
 | **After the set-1 fixes**, not held out: all six tasks with the kit | 53-58 | 12: one per model and task | 12/12 passed; no regression on the development tasks | `5e413d2` |
 | **Change after the fix**, not held out | 77-78 | 4: one per model and arm | Kit -25-29% time, -36-45% cost | `5e413d2` |
 | **Held-out set 2, Luna 6 and Terra 6.1** | 81-98 | 36: three per model, task and arm | 14/18 passed with the kit, 8/18 without. Luna 6 5/9 against 0/9; Terra 6.1 9/9 against 8/9, with 52% less time and 49% lower cost in total ([details](#rounds-81-98-held-out-set-2-on-luna-6-and-terra-61-2026-12-11)) | `v1.1.0` (`35e86c5`) |
-| **Astra 6.3**, all nine tasks | 99-107 | 18: one per task and arm | 18/18 passed. Kit -44% time, -29% cost over the nine tasks; set 2 -36% and -30% ([details](#rounds-99-107-astra-63-on-all-nine-tasks-2026-12-12)) | `v1.1.0` (`35e86c5`) |
+| **Astra 6.3**, all nine tasks | 99-116 | 36: two per task and arm | 36/36 passed. Kit -46% time, -34% cost over the nine tasks; set 2 -36% and -30% ([details](#rounds-99-116-astra-63-on-all-nine-tasks-2026-12-12)) | `v1.1.0` (`35e86c5`) |
 | **Gemini 4 Neon and Hydrogen**, all nine tasks | g121001-g121009, g121121-g121129, g121131-g121139 | 108: three per model, task and arm | 54/54 passed with the kit, 53/54 without. On set 2 (sums of medians) the kit cut time by 11% (Neon) and 38% (Hydrogen) and cost by 23% and 47%; on set 1 time by 54% and 76%, on the development tasks by 71% and 74% ([details](#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10-to-2026-12-11)) | `v1.1.0` (`35e86c5`) |
 | **Development tasks** (CustomerSales, Ingest, Delta): the kit was built on them, so these savings are **overstated** | 20-40 | Kit: 3 per cell (rounds 20-22); no kit, OpenCode, Luna: 1 per cell | Kit 48/48 vs no kit 13/18 for the GPT and Claude models; time -78%, cost -71% where both passed (table below) | earlier versions |
 
@@ -81,7 +81,8 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `heldout-change-r77-r78.csv` | Change again after the kit gained in-place editing (rounds 77-78, one run per model and arm). |
 | `heldout-r59-r76.csv` | The held-out set 2 runs of rounds 59-76 (Opus 5.5 and Sonnet 5.5, three runs per task and arm). |
 | `heldout-r81-r98.csv` | The held-out set 2 runs of rounds 81-98 (Luna 6 and Terra 6.1, three runs per task and arm). |
-| `astra63-r99-r107.csv` | Astra 6.3 on all nine tasks, rounds 99-107 (one run per task and arm). |
+| `astra63-r99-r107.csv` | Astra 6.3 on all nine tasks, rounds 99-107 (first run per task and arm). |
+| `astra63-r108-r116.csv` | Astra 6.3 on all nine tasks again, rounds 108-116 (second run, arm order reversed). |
 | `gemini-g121001-g121139.csv` | Gemini 4 Neon and Hydrogen on all nine tasks, three repeats (108 runs): arm, task, round, repeat, seconds, input, cached and output tokens, model calls (`steps`), cost at Google list prices, acceptance runs counted from the transcript and as the agent reported. |
 | `gemini-20261210/` | Repeat 1 of those runs: protocol, one result file per run (independent verification, timing, tokens, cost, audit note), the kit and no-kit prompts, and the scripts that recorded them (`record.py`, `tokens.py`, `aggregate.py`). |
 | `gemini-20261211/` | Repeats 2 and 3: protocol, one result file per run, the voided launches (`VOID.md`) and run notes (`notes.md`), and the scripts that prepared, re-checked and recorded them (`prep.py`, `reset.py`, `verify.py`, `record.py`, `tokens.py`) and built the CSV from all three repeats (`aggregate.py`). |
@@ -468,34 +469,49 @@ Times and costs are totals over the three runs, failed runs included (a failed r
   folder and file names; it opened no file outside its run folder and task copy. `tools/metrics.py` now matches a Codex log
   to a run by the log's working folder first, because that listing put the other runs' tags in its log.
 
-## Rounds 99-107: Astra 6.3 on all nine tasks (2026-12-12)
+## Rounds 99-116: Astra 6.3 on all nine tasks (2026-12-12)
 
 GPT-6.3-Astra at low effort through the Codex CLI (0.177.3), memory off (`--disable memories` and both memory switches,
-checked on the running agent's command line), kit release 1.1.0 (`35e86c5`). **One run per task and arm**: one round per
-task, both arms in each round one after the other, the order alternating. Limits 15 minutes (development tasks and set 1)
+checked on the running agent's command line), kit release 1.1.0 (`35e86c5`). **Two runs per task and arm**: one round per
+task and run, both arms in each round one after the other. Rounds 99-107 alternated which arm went first; rounds 108-116
+reversed that order, so each task ran once kit-first and once no-kit-first. Limits 15 minutes (development tasks and set 1)
 and 30 minutes (set 2) in both arms. Cost at $8, $0.40 and $40 per million input, cached input and output tokens
-(third-party price lists; the same as Astra 6.2). Data: `astra63-r99-r107.csv`.
+(third-party price lists; the same as Astra 6.2). Data: `astra63-r99-r107.csv` and `astra63-r108-r116.csv`.
+
+Totals over both runs:
 
 | Task | Kind | Kit: time, cost | No kit: time, cost | Time saved | Cost saved |
 |---|---|---|---|---|---|
-| CustomerSales | dev | 85 s, $0.23 | 185 s, $0.54 | 54% | 57% |
-| Ingest | dev | 80 s, $0.27 | 195 s, $0.45 | 59% | 39% |
-| Delta | dev | 75 s, $0.27 | 150 s, $0.35 | 50% | 25% |
-| Dimension | set 1 | 70 s, $0.22 | 125 s, $0.31 | 44% | 30% |
-| Reconcile | set 1 | 85 s, $0.37 | 150 s, $0.32 | 43% | **-18%** |
-| Change | set 1 | 75 s, $0.29 | 95 s, $0.34 | 21% | 16% |
-| Regions | set 2 | 105 s, $0.33 | 170 s, $0.39 | 38% | 16% |
-| WideReport | set 2 | 135 s, $0.25 | 180 s, $0.42 | 25% | 41% |
-| Restart | set 2 | 60 s, $0.20 | 120 s, $0.30 | 50% | 32% |
-| **Set 2** | held out | **300 s, $0.78** | **470 s, $1.11** | **36%** | **30%** |
-| **All nine** | | **770 s, $2.42** | **1370 s, $3.41** | **44%** | **29%** |
+| CustomerSales | dev | 165 s, $0.46 | 390 s, $1.09 | 58% | 57% |
+| Ingest | dev | 170 s, $0.54 | 400 s, $0.90 | 57% | 40% |
+| Delta | dev | 160 s, $0.62 | 355 s, $0.89 | 55% | 29% |
+| Dimension | set 1 | 135 s, $0.41 | 305 s, $0.74 | 56% | 44% |
+| Reconcile | set 1 | 170 s, $0.62 | 325 s, $0.80 | 48% | 23% |
+| Change | set 1 | 180 s, $0.60 | 190 s, $0.62 | 5% | 4% |
+| Regions | set 2 | 245 s, $0.80 | 370 s, $1.02 | 34% | 22% |
+| WideReport | set 2 | 230 s, $0.53 | 285 s, $0.75 | 19% | 29% |
+| Restart | set 2 | 130 s, $0.40 | 290 s, $0.69 | 55% | 43% |
+| **Set 2** | held out | **605 s, $1.73** | **945 s, $2.47** | **36%** | **30%** |
+| **All nine** | | **1585 s, $4.99** | **2910 s, $7.51** | **46%** | **34%** |
 
-- **All 18 runs passed**, with and without the kit: like Opus, Sonnet and the Gemini models, Astra 6.3 does not need the kit
-  to pass these tasks. The kit made it faster on every task and cheaper on all but Reconcile.
-- **Astra 6.3 is fast and frugal either way**: 60-195 s per run. Without the kit it read 0.2-0.4M input tokens per run, against
-  0.5-0.8M for Astra 6.2 without the kit on the development tasks. Kit runs took 4-9 tool steps, no-kit runs 10-18.
-- With one run per cell, differences of 10-20 s are within run-to-run variation (see Caveats); the totals are steadier than
-  any one task. Times are the runner's, measured in 5-second polls.
+Each run on its own:
+
+| Run | Rounds | Set 2: time, cost saved | All nine: time, cost saved |
+|---|---|---|---|
+| First | 99-107 | 36%, 30% | 44%, 29% |
+| Second | 108-116 | 36%, 30% | 47%, 37% |
+
+- **All 36 runs passed**, with and without the kit: like Opus, Sonnet and the Gemini models, Astra 6.3 does not need the kit
+  to pass these tasks.
+- **Set 2 repeated exactly**: 36% less time and 30% lower cost in both runs. Over all nine tasks the second run saved a little
+  more (47% and 37%), mostly on set 1.
+- **Single tasks moved between runs; the totals did not.** Reconcile cost 18% more with the kit in the first run and 49% less in
+  the second. Change was 21% faster with the kit in the first run and slower and dearer in the second (105 s and $0.31 against
+  95 s and $0.28), the only one of the 18 pairs where the kit run was slower; it is the task where the kit saves least. WideReport without the kit took
+  180 s, then 105 s.
+- **Astra 6.3 is fast and frugal either way**: 60-205 s per run. Without the kit it read 0.2-0.45M input tokens per run,
+  against 0.5-0.8M for Astra 6.2 without the kit on the development tasks. Kit runs took 4-11 tool steps, no-kit runs 9-21.
+  Times are the runner's, measured in 5-second polls.
 
 ## Gemini 4 Neon and Hydrogen on all nine tasks (2026-12-10 to 2026-12-11)
 
@@ -590,7 +606,7 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 ## Caveats
 
 - Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and held-out set 2 (rounds 59-76 and 81-98). One run
-  per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode, Luna, held-out set 1 (47-52), rounds 53-58, 77-78 and 99-107 (Astra 6.3). With one run,
+  per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode, Luna, held-out set 1 (47-52), rounds 53-58 and 77-78. Two runs per cell: Astra 6.3 (rounds 99-116). With one run,
   differences of 10-20 s, and often more, are within run-to-run variation: three repeats of one cell in set 2 spread by up to 340 s.
 - Totals and medians: the set 2 percentages are totals over all runs of an arm; the site's tables show per-cell medians
   (and, for the development tasks, sums of per-task medians). Both are stated where they are used.

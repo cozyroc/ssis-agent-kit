@@ -58,9 +58,9 @@ const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Cha
                       ["heldout-r81-r98.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
-// Astra 6.3 on all nine tasks, one run per task and arm (rounds 99-107): its development-task rows join load(),
+// Astra 6.3 on all nine tasks, two runs per task and arm (rounds 99-116): its development-task rows join load(),
 // its set 1 and set 2 rows join loadHeldout().
-const ALL_NINE = ["astra63-r99-r107.csv"];
+const ALL_NINE = ["astra63-r99-r107.csv", "astra63-r108-r116.csv"];
 const SET_OF = { Dimension: 1, Reconcile: 1, Change: 1, Regions: 2, WideReport: 2, Restart: 2 };
 const runRow = r => ({ arm: r.arm, task: r.task, round: r.round, model: r.model, oc: false, passed: r.passed === "True",
   seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens, steps: +r.steps, cost: +r.cost_usd });

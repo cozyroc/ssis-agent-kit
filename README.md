@@ -33,7 +33,7 @@ Coding agents built SSIS projects from a written spec, with no Visual Studio, wi
 ([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)). The fairest test is **held-out set 2**: tasks that were never
 used to develop or tune the kit.
 
-Held-out set 2 (Regions, WideReport, Restart), three runs per model, task and arm (Astra 6.3: one):
+Held-out set 2 (Regions, WideReport, Restart), three runs per model, task and arm (Astra 6.3: two):
 
 | Model | Passed with the kit | Passed without | Time saved | Cost saved |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ Held-out set 2 (Regions, WideReport, Restart), three runs per model, task and ar
 | Gemini 4 Neon | 9/9 | 9/9 | 16% | 25% |
 | Terra 6.1 | 9/9 | 8/9 | 52% | 49% |
 | Luna 6 | 5/9 | 0/9 | – (fails without) | – (fails without) |
-| Astra 6.3 (one run) | 3/3 | 3/3 | 36% | 30% |
+| Astra 6.3 (two runs) | 6/6 | 6/6 | 36% | 30% |
 
 Time and cost saved are totals over all runs of an arm, failed runs included. The site's Gemini section uses sums of
 per-task medians instead (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
@@ -53,7 +53,7 @@ per-task medians instead (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
 - **The gain was smallest on the set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
   with the kit on one of them (median of three). Neon's set 2 saving moved between 7% and 31% from one repeat to the next.
 - **Smaller and cheaper models often fail without it.** On set 2, Luna 6 passed 5 of 9 runs with the kit and none of 9
-  without; with the kit it still failed all three Regions runs. On the development tasks every kit run passed, against 64% without.
+  without; with the kit it still failed all three Regions runs. On the development tasks every kit run passed, against 68% without.
 
 Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).
