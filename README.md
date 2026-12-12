@@ -51,10 +51,8 @@ per-task medians instead (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
   also retried less: 36 of 54 passed the acceptance test on the first try, against 6 of 54 without (one no-kit run failed).
 - **The gain was smallest on the set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
   with the kit on one of them (median of three). Neon's set 2 saving moved between 7% and 31% from one repeat to the next.
-- Gemini costs are estimates from logged tokens at Google's API list prices; the runs used an Antigravity plan.
 - **Smaller and cheaper models often fail without it.** On set 2, Luna 6 passed 5 of 9 runs with the kit and none of 9
   without; with the kit it still failed all three Regions runs. On the development tasks every kit run passed, against 59% without.
-- Development-task savings are overstated, because the kit was built on those tasks.
 
 Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).
