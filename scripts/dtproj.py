@@ -5,6 +5,7 @@ The .dtproj embeds the .ispac's own @Project.manifest, so package IDs/versions a
 Usage: python -I dtproj.py <path\\Project.ispac> <project folder> [--target SQLServer2025]
 """
 import argparse, html, os, re, sys, urllib.parse, uuid, zipfile
+import xml.etree.ElementTree as ET
 
 ap = argparse.ArgumentParser()
 ap.add_argument("ispac"); ap.add_argument("folder")
@@ -13,23 +14,46 @@ a = ap.parse_args()
 
 z = zipfile.ZipFile(a.ispac)
 manifest = z.read("@Project.manifest").decode("utf-8-sig")
-name = re.search(r'SSIS:Name="Name">([^<]+)<', manifest)
-name = html.unescape(name.group(1)) if name else os.path.splitext(os.path.basename(a.ispac))[0]
-if not name.strip(". ") or re.search(r'[<>:"/\\|?*\x00-\x1f]', name): sys.exit(f"unsafe project name in the manifest: {name!r}")
+S = "{www.microsoft.com/SqlServer/SSIS}"
+if "<!DOCTYPE" in manifest: sys.exit("invalid project manifest")
+project = ET.fromstring(manifest)
+if project.tag != S + "Project": sys.exit("invalid project manifest")
+name = project.findtext(f"{S}Properties/{S}Property[@{S}Name='Name']", "")
+if not name.strip(". ") or re.search(r'[<>:"/\\|?*\x00-\x1f]', name):
+    sys.exit(f"unsafe project name in the manifest: {name!r}")
 root = os.path.abspath(a.folder)
-def safe(n):  # refuse entries that would land outside the project folder
-    full = os.path.abspath(os.path.join(root, n))
-    if ":" in n or os.path.isabs(n) or os.path.commonpath([root, full]) != root or full == root:
+def safe(n):
+    # SSIS project parts are flat files. Refuse subpaths, device names, ADS and existing links.
+    if re.search(r'[<>:"/\\|?*\x00-\x1f]', n) or re.match(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9]) *\.", n):
         sys.exit(f"refusing to write an .ispac entry outside the project folder: {n!r}")
+    full = os.path.join(root, n)
+    if os.path.islink(full) or (os.path.lexists(full) and not os.path.isfile(full)):
+        sys.exit(f"unsafe destination: {full}")
     return full
-# .ispac entries are URI-escaped ("Make%20Folder.dtsx"); the manifest and Visual Studio use the logical name
-entries = [(n, urllib.parse.unquote(n)) for n in z.namelist() if n.endswith((".dtsx", ".conmgr", ".params"))]
-for _, logical in entries: safe(logical)  # validate everything before writing anything
-os.makedirs(root, exist_ok=True)
-files = []
-for n, logical in entries:
-    open(safe(logical), "wb").write(z.read(n)); files.append(logical)
+
+dtproj_path, database_path, solution_path = (safe(name + ext) for ext in (".dtproj", ".database", ".sln"))
+entries = []
+destinations = set()
+for entry in z.infolist():
+    logical = urllib.parse.unquote(entry.filename)
+    if not logical.lower().endswith((".dtsx", ".conmgr", ".params")): continue
+    path = safe(logical)
+    if path.upper() in destinations: sys.exit(f"duplicate decoded destination: {logical}")
+    destinations.add(path.upper())
+    entries.append((entry, logical, path))
+files = [n for _, n, _ in entries]
+listed = set()
+for group, part in (("Packages", "Package"), ("ConnectionManagers", "ConnectionManager")):
+    for e in project.findall(f"{S}{group}/{S}{part}"):
+        member = e.get(S + "Name")
+        if not member or member in listed: sys.exit("invalid project manifest member")
+        listed.add(member)
+missing = sorted(listed.difference(files))
+extra = [f for f in files if f.lower().endswith((".dtsx", ".conmgr")) and f not in listed]
+if missing or extra:
+    sys.exit(f"INCONSISTENT manifest vs files: missing={missing} extra={extra}")
 manifest = re.sub(r"^\s*<\?xml[^>]*\?>\s*", "", manifest)
+xml_name = html.escape(name)
 
 dtproj = f"""<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
@@ -37,8 +61,8 @@ dtproj = f"""<?xml version="1.0" encoding="utf-8"?>
   <ProductVersion>17.0.1010.2</ProductVersion>
   <SchemaVersion>9.0.1.0</SchemaVersion>
   <Database>
-    <Name>{name}.database</Name>
-    <FullPath>{name}.database</FullPath>
+    <Name>{xml_name}.database</Name>
+    <FullPath>{xml_name}.database</FullPath>
   </Database>
   <DataSources />
   <DataSourceViews />
@@ -58,7 +82,7 @@ dtproj = f"""<?xml version="1.0" encoding="utf-8"?>
         <ConnectionProviderMappings />
         <ConnectionSecurityMappings />
         <DatabaseStorageLocations />
-        <TargetServerVersion>{a.target}</TargetServerVersion>
+        <TargetServerVersion>{html.escape(a.target)}</TargetServerVersion>
         <AzureMode>false</AzureMode>
         <LinkedAzureTenantId />
         <LinkedAzureAccountId />
@@ -71,10 +95,14 @@ dtproj = f"""<?xml version="1.0" encoding="utf-8"?>
   </Configurations>
 </Project>
 """
-open(os.path.join(a.folder, name + ".dtproj"), "w", encoding="utf-8").write(dtproj)
-open(os.path.join(a.folder, name + ".database"), "w", encoding="utf-8").write(
+ET.fromstring(dtproj)  # includes the caller-supplied target
+os.makedirs(root, exist_ok=True)
+for entry, _, path in entries:
+    with open(path, "wb") as stream: stream.write(z.read(entry))
+open(dtproj_path, "w", encoding="utf-8").write(dtproj)
+open(database_path, "w", encoding="utf-8").write(
     '<Database xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
-    f'xmlns="http://schemas.microsoft.com/analysisservices/2003/engine"><ID>{name}</ID><Name>{name}</Name></Database>\n')
+    f'xmlns="http://schemas.microsoft.com/analysisservices/2003/engine"><ID>{xml_name}</ID><Name>{xml_name}</Name></Database>\n')
 g = "{" + str(uuid.uuid5(uuid.NAMESPACE_URL, "ssis-kit/" + name)).upper() + "}"
 sln = f"""
 Microsoft Visual Studio Solution File, Format Version 12.00
@@ -93,13 +121,7 @@ Global
 \tEndGlobalSection
 EndGlobal
 """
-open(os.path.join(a.folder, name + ".sln"), "w", encoding="utf-8-sig", newline="\r\n").write(sln)
+open(solution_path, "w", encoding="utf-8-sig", newline="\r\n").write(sln)
 
-# consistency check: every package/connection/params file named in the manifest exists, and vice versa
-listed = {html.unescape(x) for x in re.findall(r'SSIS:(?:Package|ConnectionManager) SSIS:Name="([^"]+)"', manifest)}
-missing = [f for f in listed if f not in files]  # against the .ispac itself, not older files already in the folder
-extra = [f for f in files if f.endswith((".dtsx", ".conmgr")) and f not in listed]
-print(f"WROTE {os.path.join(a.folder, name + '.dtproj')} ({len(files)} files)")
-if missing or extra:
-    print("INCONSISTENT manifest vs files: missing=", missing, "extra=", extra); sys.exit(1)
+print(f"WROTE {dtproj_path} ({len(files)} files)")
 print("CONSISTENT: manifest lists", ", ".join(sorted(listed)) + (" (+ Project.params)" if "Project.params" in files else ""))

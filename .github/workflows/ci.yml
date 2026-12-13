@@ -1,0 +1,35 @@
+name: Windows CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Package and smoke-test MCP
+        run: ./scripts/package.ps1 -Version 0.0.0-dev -OutDir out/ci-release
+      - name: Check packaged scripts and MCP without SSIS
+        run: |
+          Expand-Archive out/ci-release/*.zip out/kit
+          $env:SSIS_AGENT_KIT_MCP_EXE = (Resolve-Path out/kit/mcp/bin/ssis-agent-kit-mcp.exe).Path
+          python -I -X utf8 mcp/tests/offline.py out/kit
+      - name: Test agent launchers
+        run: ./benchmarks/tests/agent-launch.tests.ps1
+      - name: Check benchmark isolation
+        run: python -I -X utf8 benchmarks/leakcheck.py
+      - name: Test web installer in isolation
+        run: ./scripts/tests/web-install.tests.ps1 -ZipPath out/ci-release/ssis-agent-kit-0.0.0-dev-win-x64.zip

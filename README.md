@@ -1,9 +1,90 @@
 # SSIS Agent Kit
 
-A toolkit that lets AI coding agents build SSIS projects from code: thin C# helpers over the SSIS managed object model,
-scripts that build, run, review and package the result, and the same workflow as an agent skill (`SKILL.md`) and as an
-MCP server. No Visual Studio and no hand-written `.dtsx` XML. Targets SSIS 17 / SQL Server 2025 by default, 2016-2022 with
-`-Target`.
+## What it does
+
+SSIS Agent Kit lets a coding agent create or change SQL Server Integration Services projects in C# without opening Visual Studio.
+The agent uses Microsoft's managed object model through a small helper library, validates the packages and runs them with `dtexec`.
+It can also inspect a failing package or prepare a project for SSISDB.
+See [Benchmarks](#benchmarks) for pass rates, time and cost, or [the site](https://cozyroc.github.io/ssis-agent-kit/) for individual tasks.
+
+## Quickstart
+
+Use Windows with .NET Framework 4.8 and the SSIS feature for SQL Server 2016, 2017, 2019, 2022 or 2025
+(assemblies in the GAC and `dtexec`). Install the drivers your packages use and have a test SQL Server available for database work.
+The default is **SQL Server 2025**. For an older installation, pass `-Target 2022` or `-Target 2019` to `build.ps1`,
+or set the corresponding year in `ssis_build`'s `target`.
+
+The following command executes downloaded code immediately, so inspect the bootstrap script first unless you trust it
+(the SHA-256 check covers only the release zip).
+
+```powershell
+irm https://github.com/cozyroc/ssis-agent-kit/releases/latest/download/web-install.ps1 | iex
+```
+
+To inspect first, download the script and read it before running the last command.
+
+```powershell
+irm https://github.com/cozyroc/ssis-agent-kit/releases/latest/download/web-install.ps1 -OutFile web-install.ps1
+Get-Content .\web-install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\web-install.ps1
+```
+
+The installer unpacks the release under `%LOCALAPPDATA%\ssis-agent-kit\<version>`, registers both interfaces for
+recognized clients (Claude Code, Codex and OpenCode), prints settings for others and runs the doctor. Run it again to upgrade.
+Use `-Version 1.1.0` to pin a release or `-Uninstall` to remove it. You can also unpack a [release](https://github.com/cozyroc/ssis-agent-kit/releases)
+yourself and run `scripts\install.ps1`. From a source checkout this requires the .NET SDK to build the MCP server.
+
+Check the doctor's output for your target version and drivers. To repeat the check, call `ssis_doctor` or run this from the kit folder.
+
+```powershell
+.\scripts\doctor.ps1
+```
+
+Start a new agent session and try this on a test machine.
+
+> Create a package called CollectNotes that copies the three .txt files in C:\Lab\Notes to a new C:\Lab\Review folder.
+> Leave the originals in place. Run it, compare file hashes and give me the .ispac and Visual Studio project.
+
+## What the agent writes
+
+For a new project the agent writes a C# console program, `Build.cs`. This excerpt from
+[Starter](examples/Starter/Build.cs) sets up a project, builds a data flow and saves the `.ispac`:
+
+```csharp
+var proj = new SsisProject("ShopSales");
+proj.Param("RunDate", TypeCode.DateTime, new DateTime(2025, 6, 1));
+var src = proj.OleDb("Source", "localhost", "SsisKitDemo_Src");
+var dw = proj.OleDb("Warehouse", "localhost", wh);
+var p1 = proj.Package("Load_Products");
+var f1 = p1.DataFlow("DFT Load products");
+var s1 = f1.Source("SRC Products", src, "SELECT ProductID, Sku, Name, Category, ListPrice, Discontinued FROM shop.Product");
+var d1 = f1.Derived("DER Clean", s1.Out(),
+    new Col("Name", "replace", "TRIM(Name)"),
+    new Col("PriceBand", "wstr(10)", "ListPrice >= 100 ? \"Premium\" : \"Standard\""));
+f1.OleDbDest("DST Product", d1.Out(), dw, "[dw].[Product]");
+return proj.Save(Path.Combine(outDir, "ShopSales.ispac")) == 0 ? 0 : 2;
+```
+
+The full example adds control-flow tasks, Conditional Split, Row Count, Lookup, Aggregate and a dated CSV export.
+Have the agent run the entry points with `dtexec` and verify the resulting rows and files. A successful build alone
+cannot establish that the data is correct. Request a `.dtproj` to get the unpacked packages, connections, `.database`
+and `.sln` for Visual Studio as well.
+
+## MCP server vs skill
+
+Both use the same C# helpers. With both installed, an agent can read the skill and call the MCP tools for execution.
+Choose one interface at installation if your client only supports one or you want to limit dependencies.
+
+| Interface | How it works | Installer option |
+|---|---|---|
+| [MCP server](mcp/README.md) | A local stdio server compiles in process and accepts structured arguments, avoiding shell quoting. The release needs no external compiler or Python. Allow at least 600 seconds for long tool calls. Start with `ssis_guide`. | `-NoSkill` for MCP only |
+| [Skill](SKILL.md) | The agent reads the instructions and runs PowerShell and Python scripts. Install a C# compiler (Build Tools or .NET SDK) and Python 3. Quote paths and parameter strings in PowerShell and allow time for package runs. | `-NoMcp` for skill only |
+
+For a shell-only agent, point it at `SKILL.md` in your project instructions. Try these requests for an existing project.
+
+- **Edit** - "Open Notes.dtproj, change the input folder to a project parameter and verify the package IDs stayed the same."
+- **Diagnose** - "Reproduce CollectNotes with the failing input path, explain the first error and rerun after fixing it."
+- **Deploy** - "Deploy Notes.ispac to /SSISDB/Lab/Notes on DEVSQL, run CollectNotes and check the catalog messages."
 
 ## What it can build
 
@@ -29,11 +110,13 @@ components, and third-party components.
 
 ## Benchmarks
 
-Coding agents built SSIS projects from a written spec, with no Visual Studio, with and without the kit
-([the tasks](https://cozyroc.github.io/ssis-agent-kit/tasks.html)). The fairest test is **held-out set 2**: tasks that were never
-used to develop or tune the kit.
+Agents built projects from [written specs](https://cozyroc.github.io/ssis-agent-kit/tasks.html) without Visual Studio.
+**Held-out set 2** compares the **skill** against **no kit** at **low effort**. The MCP server was outside this comparison.
+These tasks were held back from kit development and tuning. Each model ran each task three times per arm (Astra 6.3 twice).
 
-Held-out set 2 (Regions, WideReport, Restart), three runs per model, task and arm (Astra 6.3: two):
+- Regions (a shared cache and a child package per active region)
+- WideReport (aggregation, Pivot and byte-exact fixed-width output)
+- Restart (checkpoint recovery after a deliberate failure)
 
 | Model | Passed with the kit | Passed without | Time saved | Cost saved |
 |---|---|---|---|---|
@@ -58,70 +141,19 @@ per-task medians instead (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
 Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).
 
-## Requirements
+## Examples and repository layout
 
-- Windows with SSIS (SQL Server Integration Services 2016-2025, with its assemblies in the GAC and `dtexec`) and .NET Framework 4.8.
-- A SQL Server to run the packages against.
-- For the skill's scripts: a C# compiler (Visual Studio Build Tools or the .NET SDK) and Python 3. The MCP server needs neither:
-  it compiles in-process and has its own reviewer, inspector and project writer.
+[examples/setup.sql](examples/setup.sql) creates the demo source and warehouse databases. Start with
+[Starter](examples/Starter/Build.cs) for a two-package project. See [Extras](examples/Extras/Build.cs) for joins and transformations,
+[Files](examples/Files/Build.cs) for file loops and error rows, and [Incremental](examples/Incremental/Build.cs) for watermark-based loads.
 
-`scripts\doctor.ps1` (or the `ssis_doctor` tool) checks all of this.
-
-## Install
-
-**One line** (PowerShell; downloads the latest release, checks its SHA-256, unpacks it to `%LOCALAPPDATA%\ssis-agent-kit`,
-registers the skill and the MCP server, and runs the doctor; run it again to upgrade):
-
-    irm https://github.com/cozyroc/ssis-agent-kit/releases/latest/download/web-install.ps1 | iex
-
-Prefer to read the script first, or need options (`-Version 1.0.0`, `-NoSkill`, `-NoMcp`, `-Uninstall`)? Download it and run it:
-
-    irm https://github.com/cozyroc/ssis-agent-kit/releases/latest/download/web-install.ps1 -OutFile web-install.ps1
-    powershell -NoProfile -ExecutionPolicy Bypass -File web-install.ps1
-
-**Ask your agent:** "Install the SSIS Agent Kit from https://github.com/cozyroc/ssis-agent-kit (its README has a one-line
-installer), then show me the doctor's output." Any agent that can run PowerShell can do this.
-
-**By hand:** download `ssis-agent-kit-<version>-win-x64.zip` from [Releases](https://github.com/cozyroc/ssis-agent-kit/releases),
-unpack it anywhere, and run `scripts\install.ps1` from it. The zip holds the skill and the prebuilt MCP server (`mcp\bin`).
-
-**From source:** clone the repo and run `scripts\install.ps1`; it builds the MCP server first (needs the .NET SDK).
-
-## Use it with your agent
-
-The kit does not depend on a particular agent. Pick what your agent supports:
-
-- **MCP server** (any MCP client that starts local stdio servers): register `ssis-agent-kit-mcp.exe`; see `mcp/README.md`.
-  The agent calls `ssis_guide` first and follows it.
-- **Skill** (agents that load `SKILL.md` skills): put this folder, or a link to it, in the agent's skills folder as `ssis-agent-kit`.
-- **Any other agent that can run shell commands:** tell it to read `SKILL.md` in this folder before SSIS work, for example in
-  your `AGENTS.md` or project instructions.
-
-`scripts\install.ps1` (which the installers above run) registers the skill and the server where it recognises the agent's
-config (currently Claude Code, Codex and OpenCode), prints the entries for any other agent, and runs the doctor.
-Running it again re-points the registrations at that copy; `-Uninstall` removes them.
-
-| Path | What it is |
+| Path | Purpose |
 |---|---|
-| `SKILL.md` | The skill's core (~14 KB): which workflow fits (create, change, diagnose, deploy) and what to know first, the build workflow, how to check a run, API of the common components, the rules that break builds and runs, and which `ref/` module to read for what. Agents read this first. |
-| `ref/*.md` | Skill modules an agent reads only when its task needs them: data-flow details and recipes, file sources and error rows, control flow (loops, File System, Execute Package, event handlers), incremental loads (Execute SQL results and parameters, conditional and failure paths), ADO.NET/ODBC, advanced transforms, changing an existing project in place, troubleshooting. Keeps the always-read part small. |
-| `lib/SsisKit.cs` | Thin C# helpers over the SSIS managed object model: project params and connections, Execute SQL (with result and parameter bindings), conditional/failure/completion precedence, File System (all operations), Execute Package, Expression Task, For Loop and Foreach file loop, expression and package parameters and property expressions, and data-flow components (OLE DB, ADO.NET and ODBC sources and destinations, OLE DB Command, error-row redirect, Derived Column, Conditional Split, Row Count, Lookup, Aggregate, Sort, Multicast, Union All, Merge Join, Unpivot, Slowly Changing Dimension, Data Conversion, Flat File source and destination), event handlers, and `SsisProject.Open` to change an existing project in place (keeps package IDs and names). |
-| `scripts/build.ps1` | Compiles your `Build.cs` with the kit (Roslyn, x64, SSIS assemblies of `-Target`), runs it, validates every package and saves the `.ispac`; with `-Run <packages> -Param ... -Dtproj` it also runs those packages (the entry points; `*` = every package) and writes the project in the same call. Compile errors on kit calls get a `HINT:` line. |
-| `scripts/run.ps1` | Runs or validates a package from an `.ispac` with the matching dtexec, setting project parameters (`/Set` syntax), and prints only errors (known-harmless warnings are marked). |
-| `scripts/inspect.py` | Readable outline of an `.ispac`/`.dtsx`: parameters, connections, variables, tasks, expressions, components, paths. |
-| `scripts/review.py` | Read-only review of an `.ispac`: what validation misses (dropped rows, unmapped columns, locale, parallel tasks, ...) plus a checklist of the spec's lines. |
-| `scripts/dtproj.py` | Writes a Visual Studio project folder (`.dtproj` in VS 2026 layout, `.database`, `.sln`, unpacked packages) from an `.ispac`. |
-| `scripts/doctor.ps1` | Checks the machine: SSIS versions, compiler, Python, OLE DB driver, SQL Server and its memory limit. |
-| `scripts/install.ps1` | Registers (or with `-Uninstall` removes) the skill and the MCP server for the agents it recognises and prints the settings for others; in a source checkout it builds the server first. |
-| `scripts/web-install.ps1` | The one-line installer: downloads a release, checks its SHA-256, unpacks it per version and runs `install.ps1`. |
-| `scripts/package.ps1` | Builds the release zip (skill + prebuilt server + notices), its `.sha256`, and smoke-tests the server. |
-| `examples/setup.sql` | Creates the demo databases the examples run on: a small retail chain (`SsisKitDemo_Src`: stores, products, 6000 sales) and an empty `SsisKitDemo_DW`. |
-| `examples/Starter` | The example to copy first: two packages with project parameters, Execute SQL with a property expression, Derived Column, Conditional Split, Row Count, Lookup with a no-match branch, Aggregate, Sort and a dated CSV export. |
-| `examples/Extras` | Sequence, `?` source parameters, Multicast, Aggregate statistics, Data Conversion, Union All, Merge Join, Type 1 SCD with an OLE DB Command, Foreach file loop. |
-| `examples/Files` | Flat File Source in a file loop with bad lines to an error table, File System move (copy + delete), ADO.NET and ODBC, For Loop + Expression Task, Execute Package with a parameter binding. |
-| `examples/Incremental` | Watermark read with an Execute SQL single-row result, `?` parameters bound to variables, staging + MERGE, advancing the watermark, conditional and failure paths. |
-| `mcp/` | The same kit as an MCP server (C#, .NET Framework 4.8, official ModelContextProtocol SDK): `ssis_guide`, `ssis_build`, `ssis_run`, `ssis_inspect`, `ssis_review`, `ssis_write_dtproj`, `ssis_doctor`, `sql_query`. See `mcp/README.md`. |
-| `benchmarks/` | Agent benchmark results, the tasks, their reference solutions (`benchmarks/solutions`, never shown to agents), and `run.ps1`, which runs a round unattended (launchers for the `claude`, `codex` and `opencode` CLIs). |
+| [SKILL.md](SKILL.md), [ref/](ref/) | Agent workflow, API reference, recipes and troubleshooting. |
+| [lib/SsisKit.cs](lib/SsisKit.cs) | C# helpers for creating and editing projects through the SSIS managed object model. |
+| [scripts/](scripts/) | Build and run packages, inspect and review them, write Visual Studio projects, check prerequisites, install and package releases. |
+| [mcp/](mcp/) | Local MCP server, [offline tests](mcp/tests/offline.py) and [SSIS regression tests](mcp/tests/regression.py). |
+| [benchmarks/](benchmarks/) | Task specs, acceptance tests, reference solutions, agent launchers and results. |
 
 ## Design choices
 

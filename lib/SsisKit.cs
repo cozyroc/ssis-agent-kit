@@ -930,20 +930,34 @@ public class SsisProject
         string dir = Directory.Exists(path) ? path : Path.GetDirectoryName(path);
         string dtproj = path.EndsWith(".dtproj", StringComparison.OrdinalIgnoreCase) ? path : Directory.GetFiles(dir, "*.dtproj").FirstOrDefault();
         var packages = new List<string>(); var conns = new List<string>();
+        var entryPoints = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         string name = dtproj != null ? Path.GetFileNameWithoutExtension(dtproj) : new DirectoryInfo(dir).Name;
         var level = DTSProtectionLevel.DontSaveSensitive;
         if (dtproj != null)
         {
+            const string ns = "www.microsoft.com/SqlServer/SSIS";
             var x = new XmlDocument(); x.Load(dtproj);
-            foreach (XmlElement e in x.GetElementsByTagName("Package")) if (e.GetAttribute("Name").EndsWith(".dtsx")) packages.Add(e.GetAttribute("Name"));
-            foreach (XmlElement e in x.GetElementsByTagName("ConnectionManager")) if (e.GetAttribute("Name").EndsWith(".conmgr")) conns.Add(e.GetAttribute("Name"));
-            foreach (XmlElement e in x.GetElementsByTagName("SSIS:Project"))
-                if (e.HasAttribute("SSIS:ProtectionLevel")) Enum.TryParse(e.GetAttribute("SSIS:ProtectionLevel"), out level);
-            foreach (XmlElement e in x.GetElementsByTagName("SSIS:Property"))
-                if (e.GetAttribute("SSIS:Name") == "Name" && e.ParentNode?.ParentNode?.Name == "SSIS:Project") name = e.InnerText;
+            var nsm = new XmlNamespaceManager(x.NameTable);
+            nsm.AddNamespace("s", ns);
+            var project = (XmlElement)x.SelectSingleNode("/Project/DeploymentModelSpecificContent/Manifest/s:Project", nsm)
+                ?? throw new InvalidDataException("Missing SSIS project manifest in " + dtproj);
+            if (project.HasAttribute("ProtectionLevel", ns)) Enum.TryParse(project.GetAttribute("ProtectionLevel", ns), out level);
+            var projectName = project.SelectSingleNode("s:Properties/s:Property[@s:Name='Name']", nsm);
+            if (projectName != null && !string.IsNullOrWhiteSpace(projectName.InnerText)) name = projectName.InnerText;
+            foreach (XmlElement e in project.SelectNodes("s:Packages/s:Package", nsm))
+            {
+                string file = e.GetAttribute("Name", ns);
+                packages.Add(file);
+                if (e.HasAttribute("EntryPoint", ns)) entryPoints[file] = XmlConvert.ToBoolean(e.GetAttribute("EntryPoint", ns).Trim().ToLowerInvariant());
+            }
+            foreach (XmlElement e in project.SelectNodes("s:ConnectionManagers/s:ConnectionManager", nsm))
+                conns.Add(e.GetAttribute("Name", ns));
         }
-        if (packages.Count == 0) packages.AddRange(Directory.GetFiles(dir, "*.dtsx").Select(Path.GetFileName).OrderBy(n => n));
-        if (conns.Count == 0) conns.AddRange(Directory.GetFiles(dir, "*.conmgr").Select(Path.GetFileName).OrderBy(n => n));
+        else
+        {
+            packages.AddRange(Directory.GetFiles(dir, "*.dtsx").Select(Path.GetFileName).OrderBy(n => n));
+            conns.AddRange(Directory.GetFiles(dir, "*.conmgr").Select(Path.GetFileName).OrderBy(n => n));
+        }
         sp.P = Project.CreateProject(); sp.P.Name = name; sp.P.ProtectionLevel = level;
         var pf = Path.Combine(dir, "Project.params");
         if (File.Exists(pf))
@@ -973,6 +987,7 @@ public class SsisProject
             var pk = new Package();
             pk.LoadFromXML(File.ReadAllText(Path.Combine(dir, n)), null);
             sp.P.PackageItems.Add(pk, n);
+            if (entryPoints.TryGetValue(n, out var entryPoint)) sp.P.PackageItems[n].EntryPoint = entryPoint;
         }
         return sp;
     }

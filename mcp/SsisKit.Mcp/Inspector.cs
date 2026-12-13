@@ -24,6 +24,15 @@ namespace SsisKit.Mcp
             e.Elements("properties").Elements("property").GroupBy(p => (string)p.Attribute("name"))
              .ToDictionary(g => g.Key ?? "", g => g.First().Value);
 
+        // Match complete quoted values, including embedded semicolons and doubled delimiters.
+        static readonly Regex Credential = new Regex(
+            @"(\b(?:password|pwd|access[ _-]?token|sharedaccesskey|accountkey|client[ _-]?secret|" +
+            @"sharedaccesssignature|sas[ _-]?token|api[ _-]?key|token)\s*=\s*)" +
+            @"(?:""(?:[^""]|"""")*(?:""|$)|'(?:[^']|'')*(?:'|$)|\{(?:[^}]|}})*(?:}|$)|[^;]*)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static string Redact(string value) => Credential.Replace(value ?? "", "$1<redacted>");
+        static string Connection(XElement cm) => Redact(cm.DescendantsAndSelf().Select(e => A(e, "ConnectionString")).FirstOrDefault(v => v.Length > 0));
+
         public static string Outline(string path, string only)
         {
             var o = new StringBuilder();
@@ -43,13 +52,14 @@ namespace SsisKit.Mcp
                     {
                         var props = p.Descendants(S + "Property").ToDictionary(e => (string)e.Attribute(S + "Name"), e => e.Value);
                         props.TryGetValue("Value", out var v); props.TryGetValue("DataType", out var dt);
+                        v = props.TryGetValue("Sensitive", out var flag) && (flag.Trim() == "1" || flag.Trim().Equals("true", StringComparison.OrdinalIgnoreCase))
+                            ? "<redacted>" : Redact(v);
                         o.AppendLine($"PARAM $Project::{(string)p.Attribute(S + "Name")} = {v}  (TypeCode {dt ?? "?"})");
                     }
                 }
                 foreach (var e in z.Entries.Where(e => e.FullName.EndsWith(".conmgr")))
                 {
-                    var m = Regex.Match(Text(e), "DTS:ConnectionString=\"([^\"]*)\"");
-                    o.AppendLine($"PROJECT CONN {e.FullName}: {(m.Success ? System.Net.WebUtility.HtmlDecode(m.Groups[1].Value) : "")}");
+                    o.AppendLine($"PROJECT CONN {e.FullName}: {Connection(XDocument.Parse(Text(e)).Root)}");
                 }
                 foreach (var e in z.Entries.Where(e => e.FullName.EndsWith(".dtsx") && (only == null || Logical(e.FullName).IndexOf(only, StringComparison.OrdinalIgnoreCase) >= 0)))
                     using (var s = e.Open()) using (var ms = new MemoryStream()) { s.CopyTo(ms); Package(o, Logical(e.FullName), ms.ToArray()); }
@@ -91,7 +101,14 @@ namespace SsisKit.Mcp
             {
                 if (A(cm, "ObjectName") == "") continue;
                 o.AppendLine($"  CONN {A(cm, "ObjectName")} ({A(cm, "CreationName")})");
-                foreach (var pe in cm.Elements(D + "PropertyExpression")) o.AppendLine($"    EXPR {A(pe, "Name")} = {pe.Value}");
+                var cs = Connection(cm);
+                if (cs.Length > 0) o.AppendLine("    ConnectionString = " + cs);
+                foreach (var pe in cm.Elements(D + "PropertyExpression"))
+                {
+                    var key = A(pe, "Name");
+                    var value = Credential.IsMatch(key + "=") || Credential.IsMatch(pe.Value) ? "<redacted>" : pe.Value;
+                    o.AppendLine($"    EXPR {key} = {value}");
+                }
             }
             foreach (var ex in root.Descendants(D + "Executable"))
             {
@@ -155,31 +172,58 @@ namespace SsisKit.Mcp
     {
         public static string Write(string ispac, string folder, string target)
         {
-            string manifest; var files = new List<string>();
             folder = Path.GetFullPath(folder);
-            Directory.CreateDirectory(folder);
+            string manifest, name, path, database, solution;
+            List<string> files;
+            HashSet<string> listed;
             using (var z = ZipFile.OpenRead(ispac))
             {
                 manifest = Inspector.Text(z.GetEntry("@Project.manifest") ?? throw new InvalidDataException("no @Project.manifest in " + ispac));
-                var entries = z.Entries.Where(e => e.FullName.EndsWith(".dtsx") || e.FullName.EndsWith(".conmgr") || e.FullName.EndsWith(".params"))
-                               .Select(e => new { e, name = Inspector.Logical(e.FullName) }).ToList();
-                foreach (var x in entries) SafePath(folder, x.name);              // validate everything before writing anything
-                foreach (var x in entries) { x.e.ExtractToFile(SafePath(folder, x.name), true); files.Add(x.name); }
-            }
-            var nm = Regex.Match(manifest, "SSIS:Name=\"Name\">([^<]+)<");
-            var name = nm.Success ? System.Net.WebUtility.HtmlDecode(nm.Groups[1].Value) : Path.GetFileNameWithoutExtension(ispac);
-            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Trim('.', ' ').Length == 0)
-                throw new InvalidDataException("unsafe project name in the manifest: " + name);
-            manifest = Regex.Replace(manifest, @"^\s*<\?xml[^>]*\?>\s*", "");
+                XNamespace s = "www.microsoft.com/SqlServer/SSIS";
+                if (manifest.Contains("<!DOCTYPE")) throw new InvalidDataException("invalid project manifest");
+                var project = XDocument.Parse(manifest).Root;
+                if (project.Name != s + "Project") throw new InvalidDataException("invalid project manifest");
+                name = project.Elements(s + "Properties").Elements(s + "Property").FirstOrDefault(p => (string)p.Attribute(s + "Name") == "Name")?.Value;
+                if (name == null || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Trim('.', ' ').Length == 0)
+                    throw new InvalidDataException("unsafe project name in the manifest: " + name);
+                path = SafePath(folder, name + ".dtproj");
+                database = SafePath(folder, name + ".database");
+                solution = SafePath(folder, name + ".sln");
+                System.Xml.XmlConvert.VerifyXmlChars(target);
+                var entries = z.Entries.Select(e => new { e, name = Inspector.Logical(e.FullName) })
+                    .Where(x => Regex.IsMatch(x.name, @"\.(dtsx|conmgr|params)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                    .Select(x => new { x.e, x.name, destination = SafePath(folder, x.name) }).ToList();
+                var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var x in entries)
+                    if (!destinations.Add(x.destination)) throw new InvalidDataException("duplicate decoded destination: " + x.name);
 
+                files = entries.Select(x => x.name).ToList();
+                listed = new HashSet<string>();
+                foreach (var member in project.Elements(s + "Packages").Elements(s + "Package")
+                    .Concat(project.Elements(s + "ConnectionManagers").Elements(s + "ConnectionManager")))
+                {
+                    var file = (string)member.Attribute(s + "Name");
+                    if (string.IsNullOrEmpty(file) || !listed.Add(file)) throw new InvalidDataException("invalid project manifest member");
+                }
+                var missing = listed.Except(files).ToList();
+                var extra = files.Where(f => !f.EndsWith(".params", StringComparison.OrdinalIgnoreCase) && !listed.Contains(f)).ToList();
+                if (missing.Count > 0 || extra.Count > 0)
+                    throw new InvalidDataException("INCONSISTENT manifest vs files: missing=[" + string.Join(", ", missing) + "] extra=[" + string.Join(", ", extra) + "]");
+
+                Directory.CreateDirectory(folder);
+                foreach (var x in entries) x.e.ExtractToFile(x.destination, true);
+            }
+            manifest = Regex.Replace(manifest, @"^\s*<\?xml[^>]*\?>\s*", "");
+            var xmlName = System.Security.SecurityElement.Escape(name);
+            target = System.Security.SecurityElement.Escape(target);
             var dtproj = $@"<?xml version=""1.0"" encoding=""utf-8""?>
 <Project xmlns:xsd=""http://www.w3.org/2001/XMLSchema"" xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance"">
   <DeploymentModel>Project</DeploymentModel>
   <ProductVersion>17.0.1010.2</ProductVersion>
   <SchemaVersion>9.0.1.0</SchemaVersion>
   <Database>
-    <Name>{name}.database</Name>
-    <FullPath>{name}.database</FullPath>
+    <Name>{xmlName}.database</Name>
+    <FullPath>{xmlName}.database</FullPath>
   </Database>
   <DataSources />
   <DataSourceViews />
@@ -213,38 +257,32 @@ namespace SsisKit.Mcp
 </Project>
 ";
             var utf8 = new UTF8Encoding(false);
-            var path = Path.Combine(folder, name + ".dtproj");
             File.WriteAllText(path, dtproj.Replace("\r\n", "\n"), utf8);
-            File.WriteAllText(Path.Combine(folder, name + ".database"),
+            File.WriteAllText(database,
                 "<Database xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" " +
-                $"xmlns=\"http://schemas.microsoft.com/analysisservices/2003/engine\"><ID>{name}</ID><Name>{name}</Name></Database>\n", utf8);
+                $"xmlns=\"http://schemas.microsoft.com/analysisservices/2003/engine\"><ID>{xmlName}</ID><Name>{xmlName}</Name></Database>\n", utf8);
             var gs = "{" + Uuid5Url("ssis-kit/" + name).ToUpperInvariant() + "}";   // same as dtproj.py: uuid5(NAMESPACE_URL, ...)
             var sln = $"\r\nMicrosoft Visual Studio Solution File, Format Version 12.00\r\n# Visual Studio Version 17\r\nVisualStudioVersion = 17.0.31903.59\r\nMinimumVisualStudioVersion = 10.0.40219.1\r\n" +
                       $"Project(\"{{159641D6-6404-4A2A-AE62-294DE0FE8301}}\") = \"{name}\", \"{name}.dtproj\", \"{gs}\"\r\nEndProject\r\nGlobal\r\n" +
                       "\tGlobalSection(SolutionConfigurationPlatforms) = preSolution\r\n\t\tDevelopment|Default = Development|Default\r\n\tEndGlobalSection\r\n" +
                       $"\tGlobalSection(ProjectConfigurationPlatforms) = postSolution\r\n\t\t{gs}.Development|Default.ActiveCfg = Development\r\n\t\t{gs}.Development|Default.Build.0 = Development\r\n\tEndGlobalSection\r\nEndGlobal\r\n";
-            File.WriteAllText(Path.Combine(folder, name + ".sln"), sln, new UTF8Encoding(true));
+            File.WriteAllText(solution, sln, new UTF8Encoding(true));
 
-            // compare the manifest with what the .ispac actually contains (not with older files already in the folder)
-            var listed = new HashSet<string>(Regex.Matches(manifest, "SSIS:(?:Package|ConnectionManager) SSIS:Name=\"([^\"]+)\"").Cast<Match>()
-                .Select(m => System.Net.WebUtility.HtmlDecode(m.Groups[1].Value)));
-            var missing = listed.Where(f => !files.Contains(f)).ToList();
-            var extra = files.Where(f => (f.EndsWith(".dtsx") || f.EndsWith(".conmgr")) && !listed.Contains(f)).ToList();
             var o = new StringBuilder($"WROTE {path} ({files.Count} files)\n");
-            if (missing.Count > 0 || extra.Count > 0)
-                o.AppendLine("INCONSISTENT manifest vs files: missing=[" + string.Join(", ", missing) + "] extra=[" + string.Join(", ", extra) + "]");
-            else o.AppendLine("CONSISTENT: manifest lists " + string.Join(", ", listed.OrderBy(x => x, StringComparer.Ordinal)) +
-                              (files.Contains("Project.params") ? " (+ Project.params)" : ""));
+            o.AppendLine("CONSISTENT: manifest lists " + string.Join(", ", listed.OrderBy(x => x, StringComparer.Ordinal)) +
+                         (files.Contains("Project.params") ? " (+ Project.params)" : ""));
             return o.ToString();
         }
 
         /// <summary>folder\name, refusing anything that would land outside folder (absolute paths, "..", ADS colons).</summary>
         static string SafePath(string folder, string name)
         {
-            var root = folder.TrimEnd('\\') + "\\";
-            var full = Path.GetFullPath(Path.Combine(root, name));
-            if (name.Contains(":") || Path.IsPathRooted(name) || !full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || full.Length == root.Length)
+            if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                Regex.IsMatch(name, @"^(con|prn|aux|nul|com[1-9]|lpt[1-9]) *\.", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
                 throw new InvalidDataException("refusing to write an .ispac entry outside the project folder: " + name);
+            var full = Path.GetFullPath(Path.Combine(folder, name));
+            if (Directory.Exists(full) || (File.Exists(full) && File.GetAttributes(full).HasFlag(FileAttributes.ReparsePoint)))
+                throw new InvalidDataException("unsafe destination: " + full);
             return full;
         }
 

@@ -107,6 +107,7 @@ Tool arguments (exact names):
             var lines = text.Replace("\r\n", "\n").Split('\n')
                 .Where(l => !Regex.IsMatch(l, @"csc\.exe|csc\.dll|Git Bash|MSYS_NO_PATHCONV|build\.ps1` uses|yield_time_ms|returning early and polling"));
             var s = string.Join("\n", lines);
+            s = s.Replace("Write the generator in C#, not PowerShell (the pipeline COM API fails under PowerShell 5.1).", "Write the generator in C#.");
             s = s.Replace("`run.ps1 -Param` does this for you", "`ssis_run` does this for you")
                  .Replace("`run.ps1` marks both", "`ssis_run` marks both")
                  .Replace("`review.py` shows no", "`ssis_review` shows no")

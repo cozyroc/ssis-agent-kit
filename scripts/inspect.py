@@ -11,6 +11,16 @@ D = "{www.microsoft.com/SqlServer/Dts}"
 def a(e, n): return e.get(D + n) or e.get(n) or ""
 def short(s): return re.sub(r"#\{[^}]*\.Columns\[([^\]]+)\]\}", r"[\1]", s or "")
 
+# Match complete quoted values, including embedded semicolons and doubled delimiters.
+credential = re.compile(
+    r"""(?i)(\b(?:password|pwd|access[ _-]?token|sharedaccesskey|accountkey|client[ _-]?secret|"""
+    r"""sharedaccesssignature|sas[ _-]?token|api[ _-]?key|token)\s*=\s*)"""
+    r"""(?:"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*(?:'|$)|\{(?:[^}]|}})*(?:}|$)|[^;]*)""")
+def redact(value): return credential.sub(r"\1<redacted>", value or "")
+
+def connection(cm):
+    return next((redact(a(e, "ConnectionString")) for e in cm.iter() if a(e, "ConnectionString")), "")
+
 def package(name, xml):
     root = ET.fromstring(xml)
     print(f"\n=== {name}  DTSID {a(root, 'DTSID')}")   # the package ID: compare before/after an in-place change
@@ -22,7 +32,13 @@ def package(name, xml):
     for cm in root.iter(D + "ConnectionManager"):
         if not a(cm, "ObjectName"): continue
         print(f"  CONN {a(cm,'ObjectName')} ({a(cm,'CreationName')})")
-        for pe in cm.findall(D + "PropertyExpression"): print(f"    EXPR {a(pe,'Name')} = {pe.text}")
+        cs = connection(cm)
+        if cs: print(f"    ConnectionString = {cs}")
+        for pe in cm.findall(D + "PropertyExpression"):
+            key = a(pe, "Name")
+            value = pe.text or ""
+            if credential.match(key + "=") or credential.search(value): value = "<redacted>"
+            print(f"    EXPR {key} = {value}")
     ids = {}
     for ex in root.iter(D + "Executable"):
         if ex is root: continue
@@ -77,14 +93,16 @@ if path.lower().endswith(".dtsx"):
     package(path, open(path, "rb").read())
 else:
     z = zipfile.ZipFile(path)
-    params = z.read("Project.params").decode("utf-8-sig") if "Project.params" in z.namelist() else ""
-    for m in re.finditer(r'SSIS:Name="([^"]+)">\s*<SSIS:Properties>(.*?)</SSIS:Properties>', params, re.S):
-        val = re.search(r'SSIS:Name="Value"[^>]*>([^<]*)<', m.group(2)); dt = re.search(r'SSIS:Name="DataType">(\d+)<', m.group(2))
-        print(f"PARAM $Project::{m.group(1)} = {val.group(1) if val else ''}  (TypeCode {dt.group(1) if dt else '?'})")
+    S = "{www.microsoft.com/SqlServer/SSIS}"
+    if "Project.params" in z.namelist():
+        for p in ET.fromstring(z.read("Project.params")).iter(S + "Parameter"):
+            props = {e.get(S + "Name"): e.text or "" for e in p.iter(S + "Property")}
+            sensitive = props.get("Sensitive", "").strip().lower() in ("1", "true")
+            value = "<redacted>" if sensitive else redact(props.get("Value"))
+            print(f"PARAM $Project::{p.get(S + 'Name')} = {value}  (TypeCode {props.get('DataType', '?')})")
     for n in z.namelist():
         if n.endswith(".conmgr"):
-            cs = re.search(r'DTS:ConnectionString="([^"]*)"', z.read(n).decode("utf-8-sig", "replace"))
-            print(f"PROJECT CONN {n}: {cs.group(1) if cs else ''}")
+            print(f"PROJECT CONN {n}: {connection(ET.fromstring(z.read(n)))}")
     from urllib.parse import unquote  # entries are URI-escaped ("Make%20Folder.dtsx")
     for n in z.namelist():
         if n.endswith(".dtsx") and (not only or only.lower() in unquote(n).lower()): package(unquote(n), z.read(n))

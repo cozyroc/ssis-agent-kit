@@ -51,6 +51,6 @@ void      f.MapColumn(Comp destination, string column, string destColumn = null)
   Afterwards open the project with `SsisProject.Open` and save it (that validates every package), then run it.
 - **Preservation check** when done: `inspect.py` on the new `.ispac` should show the same package `DTSID` values and task and
   component names except for requested changes (compare with the "before" output). This checks only fields the inspector
-  reports, not all project metadata. Compare the project manifest and other required settings separately. In particular,
-  opening a `.dtproj` currently reconstructs the project without copying its `SSIS:EntryPoint` flags; use the original
-  `.ispac` when those flags must be retained, or explicitly restore and verify them before delivery.
+  reports, not all project metadata. Compare the project manifest and other required settings separately.
+- Opening a `.dtproj` uses only its manifest's packages and connection managers and preserves `SSIS:EntryPoint` flags.
+  A folder without a `.dtproj` includes every `.dtsx` and `.conmgr` file, including backups.

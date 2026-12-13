@@ -70,6 +70,7 @@ src = write("space", r'''using System; using System.IO;
 static class B { static int Main(string[] a) {
   var proj = new SsisProject("Spacey");
   proj.Param("ExportFolder", TypeCode.String, @"C:\temp");
+  proj.OleDb("Included", "localhost", "master");
   var p = proj.Package("Make Folder");
   p.Var("X", 0);
   return proj.Save(Path.Combine(a[0], "Spacey.ispac")) == 0 ? 0 : 2; } }''')
@@ -93,6 +94,39 @@ check("sln GUID parity", g(os.path.join(proj, "Spacey.sln")) == g(os.path.join(p
 r = subprocess.run([sys.executable, "-I", os.path.join(KIT, "scripts", "inspect.py"), ispac, "Make Folder"], capture_output=True, text=True)
 check("inspect.py logical name", "=== Make Folder.dtsx" in r.stdout, r.stdout + r.stderr)
 check("inspect.py shows the package DTSID", dtsid and ("=== Make Folder.dtsx  DTSID " + dtsid.group(1)) in r.stdout, r.stdout + r.stderr)
+
+# Open the explicit manifest and its containing folder. Invalid backup XML makes accidental loading fail.
+import xml.etree.ElementTree as ET
+S = "{www.microsoft.com/SqlServer/SSIS}"
+dt = os.path.join(proj, "Spacey.dtproj")
+tree = ET.parse(dt)
+tree.find(".//" + S + "Package").set(S + "EntryPoint", "0")
+tree.write(dt, encoding="utf-8")  # also changes the namespace prefix
+for file in ("Excluded.dtsx", "Excluded.conmgr"):
+    with open(os.path.join(proj, file), "w") as stream: stream.write("excluded backup")
+src = write("reopen", """static class B { static int Main(string[] a) {
+    var project = SsisProject.Open(a[0]);
+    return project.Save(a[1]); } }""")
+for path in (dt, proj):
+    saved = os.path.join(W, "reopen", "Saved.ispac")
+    t, e = call("ssis_build", source_path=src, args=[path, saved])
+    check("reopen " + path, not e and "SAVED" in t, t)
+    if not e:
+        with zipfile.ZipFile(saved) as z:
+            manifest = ET.fromstring(z.read("@Project.manifest"))
+            check("only child with EntryPoint=0", [(x.get(S + "Name"), x.get(S + "EntryPoint"))
+                  for x in manifest.iter(S + "Package")] == [("Make Folder.dtsx", "0")]
+                  and [x.get(S + "Name") for x in manifest.iter(S + "ConnectionManager")] == ["Included.conmgr"])
+
+# An explicit empty manifest stays empty even in a folder full of valid and excluded files.
+tree.find(".//" + S + "Packages").clear()
+tree.find(".//" + S + "ConnectionManagers").clear()
+tree.write(dt, encoding="utf-8")
+src = write("empty", """static class B { static int Main(string[] a) {
+    var p = SsisProject.Open(a[0]).P;
+    return p.PackageItems.Count == 0 && p.ConnectionManagerItems.Count == 0 ? 0 : 1; } }""")
+t, e = call("ssis_build", source_path=src, args=[dt])
+check("empty project manifest", not e and "EXIT 0" in t, t)
 
 # 6 stale files: an .ispac missing a package must not be CONSISTENT just because an older copy is on disk
 bad = os.path.join(W, "space", "missing.ispac")

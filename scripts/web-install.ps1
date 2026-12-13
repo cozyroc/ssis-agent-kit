@@ -24,19 +24,44 @@ $repoApi = 'https://api.github.com/repos/cozyroc/ssis-agent-kit'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 $flags = @(); foreach ($s in 'NoSkill', 'NoMcp', 'NoDoctor') { if ((Get-Variable $s).Value) { $flags += "-$s" } }
 
-function Installed { @(Get-ChildItem $InstallRoot -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path (Join-Path $_.FullName 'VERSION') } | Sort-Object LastWriteTime -Descending) }
+function Test-KitFolder($Path, $ExpectedVersion) {
+  if ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return $false }
+  foreach ($file in 'VERSION', 'SKILL.md', 'lib\SsisKit.cs', 'scripts\install.ps1') {
+    if (-not (Test-Path -LiteralPath (Join-Path $Path $file) -PathType Leaf)) { return $false }
+  }
+  $v = ([string](Get-Content -LiteralPath (Join-Path $Path 'VERSION') -Raw)).Trim()
+  return ($v -cmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$' -and -not $v.EndsWith('.') -and
+          $v -ceq $ExpectedVersion -and (Select-String -LiteralPath (Join-Path $Path 'SKILL.md') -CaseSensitive -Quiet -Pattern '^name: ssis-agent-kit\s*$'))
+}
+
+function Installed {
+  Get-ChildItem -LiteralPath $InstallRoot -Directory -ErrorAction SilentlyContinue |
+    Where-Object { Test-KitFolder $_.FullName $_.Name } | Sort-Object LastWriteTime -Descending
+}
+
+function Remove-KitVersion($Folder) {
+  # Rename first so a locked server cannot leave a half-deleted installation.
+  $goneName = "$($Folder.Name).old-$([guid]::NewGuid())"
+  $gone = Join-Path ([IO.Path]::GetDirectoryName($Folder.FullName)) $goneName
+  try { Rename-Item -LiteralPath $Folder.FullName -NewName $goneName -ErrorAction Stop }
+  catch { Write-Host "kept $($Folder.FullName) for now: $_"; return }
+  Remove-Item -LiteralPath $gone -Recurse -Force
+}
 
 if ($Uninstall) {
-  $current = Installed | Select-Object -First 1
-  if (-not $current) { Write-Host "nothing installed under $InstallRoot"; return }
-  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $current.FullName 'scripts\install.ps1') -Uninstall @flags
-  Remove-Item $InstallRoot -Recurse -Force -ErrorAction SilentlyContinue
-  if (Test-Path $InstallRoot) { Write-Host "$InstallRoot is in use (an agent session still runs the server) - delete it after closing that session" }
+  $versions = @(Installed)
+  if (!$versions.Count) { Write-Host "nothing installed under $InstallRoot"; return }
+  foreach ($folder in $versions) {
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $folder.FullName 'scripts\install.ps1') -Uninstall @flags
+    if ($LASTEXITCODE -ne 0) { throw "SSIS Agent Kit unregistration failed (exit $LASTEXITCODE)" }
+  }
+  foreach ($folder in $versions) { Remove-KitVersion $folder }
+  if (-not (Get-ChildItem -LiteralPath $InstallRoot -Force)) { [IO.Directory]::Delete((Resolve-Path -LiteralPath $InstallRoot).Path) }
   return
 }
 
-$tmp = Join-Path $env:TEMP "ssis-agent-kit-dl-$PID"
-New-Item -ItemType Directory -Force $tmp | Out-Null
+$tmp = Join-Path $env:TEMP "ssis-agent-kit-dl-$([guid]::NewGuid())"
+New-Item -ItemType Directory $tmp | Out-Null
 try {
   # 1. get the zip and its checksum
   if ($ZipPath) {
@@ -63,13 +88,17 @@ try {
   $x = Join-Path $tmp 'x'
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   [IO.Compression.ZipFile]::ExtractToDirectory($zip, $x)
-  $ver = (Get-Content (Join-Path $x 'VERSION') -TotalCount 1).Trim()
-  $dir = Join-Path $InstallRoot $ver
-  if (Test-Path $dir) { Write-Host "$ver is already unpacked in $dir - re-registering it" }
+  $ver = (Get-Content -LiteralPath (Join-Path $x 'VERSION') -Raw).Trim()
+  if (!(Test-KitFolder $x $ver)) { throw 'Invalid SSIS Agent Kit archive or version' }
+  $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath((Join-Path $InstallRoot $ver))
+  if (Test-Path -LiteralPath $dir) {
+    if (!(Test-KitFolder $dir $ver)) { throw "Refusing to register unrelated folder $dir" }
+    Write-Host "$ver is already unpacked in $dir - re-registering it"
+  }
   else {
     New-Item -ItemType Directory -Force $InstallRoot | Out-Null
-    Move-Item $x $dir
-    Get-ChildItem $dir -Recurse -File | Unblock-File   # downloaded files carry the internet zone mark
+    Move-Item -LiteralPath $x -Destination $dir
+    Get-ChildItem -LiteralPath $dir -Recurse -File | Unblock-File   # downloaded files carry the internet zone mark
     Write-Host "unpacked SSIS Agent Kit $ver to $dir"
   }
 } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
@@ -77,10 +106,8 @@ try {
 # 3. register the skill and the server, run the doctor
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dir 'scripts\install.ps1') @flags
 
-# 4. remove older versions that nothing uses any more
-foreach ($old in Installed | Where-Object { $_.FullName -ne $dir }) {
-  # rename first: it fails as a whole while a running server has files open, where a delete would remove half the folder
-  try { $gone = "$($old.FullName).old-$PID"; Rename-Item $old.FullName $gone -ErrorAction Stop; Remove-Item $gone -Recurse -Force; Write-Host "removed old version $($old.Name)" }
-  catch { Write-Host "kept old version $($old.Name) for now (in use by a running agent session)" }
-}
+if ($LASTEXITCODE -ne 0) { throw "SSIS Agent Kit registration failed (exit $LASTEXITCODE). Previous versions retained." }
+
+# 4. remove older versions only after successful registration
+foreach ($old in Installed | Where-Object { $_.FullName -ne $dir }) { Remove-KitVersion $old }
 # no 'exit': under 'irm ... | iex' it would close the caller's PowerShell window
