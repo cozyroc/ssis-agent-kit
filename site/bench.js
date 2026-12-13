@@ -3,7 +3,7 @@ const NAMES = {
   luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2", astra63: "Astra 6.3",
   sonnet55: "Sonnet 5.5", opus55: "Opus 5.5",
   "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
-  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7",
+  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash 1017",
   "gemini-4-neon": "Gemini 4 Neon", "gemini-4-hydrogen": "Gemini 4 Hydrogen"
 };
 const TASKS = ["CustomerSales", "Ingest", "Delta"];
@@ -57,6 +57,7 @@ const OPENCODE = [["opencode-r26-r30.csv", "kit"], ["opencode-nokit-r41-r43.csv"
 const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Change"]], ["heldout-r59-r76.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-r81-r98.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-r117-r122.csv", 2, ["Regions", "WideReport", "Restart"]],
+                      ["heldout-r123-r128.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
 // Astra 6.3 on all nine tasks, two runs per task and arm (rounds 99-116): its development-task rows join load(),
@@ -69,7 +70,7 @@ const loadAllNine = () => Promise.all(ALL_NINE.map(f => fetch("data/" + f).then(
 async function loadHeldout() {
   const [texts, nine] = await Promise.all([Promise.all(HELDOUT_SETS.map(h => fetch("data/" + h[0]).then(r => r.text()))), loadAllNine()]);
   return [...nine.filter(r => SET_OF[r.task]).map(r => ({ ...r, set: SET_OF[r.task] })), ...texts.flatMap((text, i) => parseCsv(text).map(r => ({
-    set: HELDOUT_SETS[i][1], arm: r.arm, task: (HELDOUT_SETS[i][3] || {})[r.task] || r.task, round: r.round, model: r.model.replace(/low$/, ""), oc: false, passed: r.passed === "True",
+    set: HELDOUT_SETS[i][1], arm: r.arm, task: (HELDOUT_SETS[i][3] || {})[r.task] || r.task, round: r.round, model: r.model.replace(/low$/, ""), oc: !!HELDOUT_SETS[i][4], passed: r.passed === "True",
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens,
     steps: +r.steps, cost: +r.cost_usd
   })))];

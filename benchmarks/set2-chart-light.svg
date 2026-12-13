@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="368" viewBox="0 0 740 368" role="img" aria-label="Held-out set 2 with kit: average time vs average cost per task across tested models">
+  <style>
+    .t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .m { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .title { font-size: 14px; font-weight: 600; fill: #1f2328; }
+    .sub { font-size: 11.5px; fill: #59636e; }
+    .tick { font-size: 10.5px; fill: #59636e; }
+    .lbl { font-size: 11.5px; font-weight: 600; fill: #1f2328; }
+    .sublbl { font-size: 10px; fill: #59636e; }
+  </style>
+  <rect x="0.5" y="0.5" width="739" height="367" rx="10" fill="#ffffff" stroke="#d1d9e0" />
+
+  <text class="t title" x="20" y="27">Held-out Set 2 (With Kit): Average Time vs Cost per Task</text>
+  <text class="t sub" x="20" y="44">Bottom-left is faster and cheaper · solid markers passed 100%, hollow marker failed runs (Luna 6: 5/9)</text>
+
+  <!-- Y gridlines -->
+  <line x1="64" y1="284.0" x2="692" y2="284.0" stroke="#bcc5cf" stroke-width="1.2" />
+  <line x1="64" y1="253.9" x2="692" y2="253.9" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="64" y1="223.7" x2="692" y2="223.7" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="64" y1="163.5" x2="692" y2="163.5" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="64" y1="103.2" x2="692" y2="103.2" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="64" y1="58.0" x2="692" y2="58.0" stroke="#e5e9ef" stroke-dasharray="2 3" />
+
+  <text class="m tick" x="56" y="288.0" text-anchor="end">$0.00</text>
+  <text class="m tick" x="56" y="257.9" text-anchor="end">$0.10</text>
+  <text class="m tick" x="56" y="227.7" text-anchor="end">$0.20</text>
+  <text class="m tick" x="56" y="167.5" text-anchor="end">$0.40</text>
+  <text class="m tick" x="56" y="107.2" text-anchor="end">$0.60</text>
+  <text class="m tick" x="56" y="62.0" text-anchor="end">$0.75</text>
+
+  <!-- X gridlines -->
+  <line x1="64.0" y1="58" x2="64.0" y2="284" stroke="#bcc5cf" stroke-width="1.2" />
+  <line x1="178.2" y1="58" x2="178.2" y2="284" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="292.4" y1="58" x2="292.4" y2="284" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="406.5" y1="58" x2="406.5" y2="284" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="520.7" y1="58" x2="520.7" y2="284" stroke="#e5e9ef" stroke-dasharray="2 3" />
+  <line x1="634.9" y1="58" x2="634.9" y2="284" stroke="#e5e9ef" stroke-dasharray="2 3" />
+
+  <text class="m tick" x="64.0" y="301" text-anchor="middle">0 s</text>
+  <text class="m tick" x="178.2" y="301" text-anchor="middle">100 s</text>
+  <text class="m tick" x="292.4" y="301" text-anchor="middle">200 s</text>
+  <text class="m tick" x="406.5" y="301" text-anchor="middle">300 s</text>
+  <text class="m tick" x="520.7" y="301" text-anchor="middle">400 s</text>
+  <text class="m tick" x="634.9" y="301" text-anchor="middle">500 s</text>
+  <text class="t sub" x="378" y="320" text-anchor="middle">Average time per task (seconds, with kit)</text>
+
+  <!-- 100%-pass Pareto frontier -->
+  <polyline fill="none" stroke="#16a34a" stroke-width="1.75" stroke-dasharray="5 4" opacity="0.8" points="162.3,189.7 179.1,196.9 209.6,237.0 222.3,259.3 582.7,270.2" />
+  <text class="m sublbl" x="382" y="256" text-anchor="middle" fill="#16a34a">100%-pass Pareto frontier</text>
+
+  <!-- Opus 5.5 -->
+  <circle cx="204.4" cy="84.8" r="5.5" fill="#d97706" />
+  <text class="t lbl" x="214.4" y="83.8">Opus 5.5</text>
+  <text class="m sublbl" x="214.4" y="96.8">123 s · $0.66</text>
+
+  <!-- Sonnet 5.5 -->
+  <circle cx="162.3" cy="189.7" r="5.5" fill="#d97706" />
+  <text class="t lbl" x="152.3" y="177.7" text-anchor="end">Sonnet 5.5</text>
+  <text class="m sublbl" x="152.3" y="190.7" text-anchor="end">86 s · $0.31</text>
+
+  <!-- Astra 6.3 -->
+  <circle cx="179.1" cy="196.9" r="5.5" fill="#2563eb" />
+  <text class="t lbl" x="189.1" y="184.9">Astra 6.3</text>
+  <text class="m sublbl" x="189.1" y="197.9">101 s · $0.29</text>
+
+  <!-- Sol 6.2 -->
+  <circle cx="209.6" cy="237.0" r="5.5" fill="#2563eb" />
+  <text class="t lbl" x="198.6" y="235.0" text-anchor="end">Sol 6.2</text>
+  <text class="m sublbl" x="198.6" y="248.0" text-anchor="end">128 s · $0.16</text>
+
+  <!-- Terra 6.1 -->
+  <circle cx="222.3" cy="259.3" r="5.5" fill="#2563eb" />
+  <text class="t lbl" x="211.3" y="265.3" text-anchor="end">Terra 6.1</text>
+  <text class="m sublbl" x="211.3" y="277.3" text-anchor="end">139 s · $0.08</text>
+
+  <!-- Gemini 4 Hydrogen -->
+  <circle cx="274.8" cy="204.1" r="5.5" fill="#9333ea" />
+  <text class="t lbl" x="284.8" y="203.1">Gemini 4 Hydrogen</text>
+  <text class="m sublbl" x="284.8" y="216.1">185 s · $0.27</text>
+
+  <!-- Gemini 4 Neon -->
+  <circle cx="289.4" cy="154.4" r="5.5" fill="#9333ea" />
+  <text class="t lbl" x="299.4" y="153.4">Gemini 4 Neon</text>
+  <text class="m sublbl" x="299.4" y="166.4">197 s · $0.43</text>
+
+  <!-- DeepSeek V4.1 Flash 1017 -->
+  <circle cx="582.7" cy="270.2" r="5.5" fill="#16a34a" />
+  <text class="t lbl" x="582.7" y="234.2" text-anchor="middle">DeepSeek V4.1 Flash 1017</text>
+  <text class="m sublbl" x="582.7" y="247.2" text-anchor="middle">454 s · $0.046 (6/6)</text>
+  <line x1="582.7" y1="251.2" x2="582.7" y2="262.2" stroke="#16a34a" stroke-width="1" opacity="0.7" />
+
+  <!-- Luna 6 (5/9) -->
+  <circle cx="624.3" cy="266.5" r="5" fill="#ffffff" stroke="#dc2626" stroke-width="2" />
+  <text class="t lbl" x="635.3" y="251.5" fill="#dc2626">Luna 6</text>
+  <text class="m sublbl" x="635.3" y="263.5">491 s · $0.058</text>
+  <text class="m sublbl" x="635.3" y="275.5" fill="#dc2626">(5/9 passed)</text>
+
+  <!-- Legend -->
+  <circle cx="26" cy="347" r="4.5" fill="#d97706" />
+  <text class="t sub" x="36" y="351">Claude Code</text>
+  <circle cx="132" cy="347" r="4.5" fill="#2563eb" />
+  <text class="t sub" x="142" y="351">Codex</text>
+  <circle cx="204" cy="347" r="4.5" fill="#9333ea" />
+  <text class="t sub" x="214" y="351">Antigravity</text>
+  <circle cx="300" cy="347" r="4.5" fill="#16a34a" />
+  <text class="t sub" x="310" y="351">OpenCode Go</text>
+</svg>

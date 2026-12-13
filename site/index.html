@@ -64,10 +64,11 @@ told not to use memory, and the visible transcripts show no memory content or re
 <div class="wrap"><table id="gemini-table"></table></div>
 
 <h2 id="opencode">Models through OpenCode</h2>
-<p class="muted">Qwen4 Max, Kimi K3.1 Pro, Gemini 4 Argon, GLM 5.4 and Grok 4.7 on the development tasks, one run per task, costed at
-OpenCode's prices. Only Qwen4 Max and Kimi K3.1 Pro ran without the kit.</p>
+<p class="muted">Qwen4 Max, Kimi K3.1 Pro, Gemini 4 Argon, GLM 5.4 and Grok 4.7 on the development tasks (one run per task; only
+Qwen4 Max and Kimi K3.1 Pro ran without the kit), plus <b>DeepSeek V4.1 Flash 1017</b> on <b>held-out set 2</b> (two runs per
+task, kit only, rounds 123-128). Costed at OpenCode's prices.</p>
 <div class="kpis" id="ockpis"></div>
-<p class="note"><b>Development tasks only.</b> These savings are overstated.</p>
+<p class="note"><b>Development-task savings are overstated.</b> DeepSeek V4.1 Flash 1017 ran held-out set 2 with the kit only (6/6 passed, 454 s and $0.046/task).</p>
 <div class="wrap"><table id="opencode-table"></table></div>
 
 <h2 id="all">Claude Code, Codex and OpenCode models compared on the development tasks</h2>
@@ -168,9 +169,9 @@ Promise.all([load(), loadHeldout()]).then(([dev, held]) => {
   }
   document.getElementById("akpis").innerHTML = set2Kpis(held.filter(r => r.set === 2 && ANTHROPIC.includes(r.model)));
 
-  // ---- OpenAI: set 2 for Luna and Terra, development tasks for all; OpenCode: development tasks only
+  // ---- OpenAI: set 2 for Luna, Terra, Sol 6.2 and Astra 6.3, development tasks for all; OpenCode: dev + DeepSeek set 2
   const openai = dev.filter(r => !r.oc && !ANTHROPIC.includes(r.model));
-  const oheld = held.filter(r => !ANTHROPIC.includes(r.model));
+  const oheld = held.filter(r => !r.oc && !ANTHROPIC.includes(r.model));
   armTable(document.getElementById("openai-table"), [...openai, ...oheld]);
   document.getElementById("o2kpis").innerHTML = set2Kpis(oheld.filter(r => r.set === 2 && ["luna6", "terra61"].includes(r.model)));
   const a63 = [...openai, ...oheld].filter(r => r.model === "astra63");
@@ -187,7 +188,8 @@ Promise.all([load(), loadHeldout()]).then(([dev, held]) => {
   document.getElementById("sol62kpis").innerHTML = set2Kpis(oheld.filter(r => r.set === 2 && r.model === "sol62"));
   document.getElementById("okpis").innerHTML = devKpis(openai);
   const oc = dev.filter(r => r.oc);
-  armTable(document.getElementById("opencode-table"), oc);
+  const ocheld = held.filter(r => r.oc);
+  armTable(document.getElementById("opencode-table"), [...oc, ...ocheld]);
   document.getElementById("ockpis").innerHTML = devKpis(oc);
 
   // ---- all models on the development tasks

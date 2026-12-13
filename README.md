@@ -112,11 +112,18 @@ components, and third-party components.
 
 Agents built projects from [written specs](https://cozyroc.github.io/ssis-agent-kit/tasks.html) without Visual Studio.
 **Held-out set 2** compares the **skill** against **no kit** at **low effort**. The MCP server was outside this comparison.
-These tasks were held back from kit development and tuning. Each model ran each task three times per arm (Astra 6.3 and Sol 6.2 twice).
+These tasks were held back from kit development and tuning. Each model ran each task three times per arm (Astra 6.3 and
+Sol 6.2 twice; DeepSeek V4.1 Flash 1017 ran twice with the kit only, at default effort).
 
 - Regions (a shared cache and a child package per active region)
 - WideReport (aggregation, Pivot and byte-exact fixed-width output)
 - Restart (checkpoint recovery after a deliberate failure)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/set2-chart-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="benchmarks/set2-chart-light.svg">
+  <img alt="Held-out set 2 (with kit): average time vs average cost per task across all tested models" src="benchmarks/set2-chart-light.svg">
+</picture>
 
 | Model | Harness | Passed (kit / no kit) | Avg time / task (kit) | Avg cost / task (kit) | Time saved | Cost saved |
 |---|---|---:|---:|---:|---:|---:|
@@ -127,6 +134,7 @@ These tasks were held back from kit development and tuning. Each model ran each 
 | Terra 6.1 | Codex | 9/9 / 8/9 | 139 s | $0.08 | 52% | 49% |
 | Gemini 4 Hydrogen | Antigravity | 9/9 / 9/9 | 185 s | $0.27 | 33% | 45% |
 | Gemini 4 Neon | Antigravity | 9/9 / 9/9 | 197 s | $0.43 | 16% | 25% |
+| DeepSeek V4.1 Flash 1017 (two runs) | OpenCode Go | 6/6 / – | 454 s | $0.046 | – (kit only) | – (kit only) |
 | Luna 6 | Codex | 5/9 / 0/9 | 491 s | $0.06 | – (fails without) | – (fails without) |
 
 Averages and savings are computed from totals over all runs of an arm, failed runs included. Each provider ran in its own
@@ -138,8 +146,10 @@ Neon 11% and 23%).
 
 - **Fastest:** **Sonnet 5.5** (86 s, $0.31/task) and **Astra 6.3** (101 s, $0.29/task) — both passed every run and were faster
   and less than half the cost of **Opus 5.5** (123 s, $0.66/task).
-- **Best value:** **Terra 6.1** passed every run at **$0.08/task** (139 s/task), followed by **Sol 6.2** at **$0.16/task**
-  (128 s/task, 6/6 passed — about half the cost of Sonnet 5.5 and Astra 6.3, and 4× cheaper than Opus 5.5).
+- **Best balance of speed and cost:** **Terra 6.1** passed every run at **$0.08/task** (139 s/task), and **Sol 6.2** at
+  **$0.16/task** (128 s/task, 6/6 passed — about half the cost of Sonnet 5.5 and Astra 6.3, and 4× cheaper than Opus 5.5).
+- **Lowest cost (when speed does not matter):** **DeepSeek V4.1 Flash 1017** passed 6/6 at **$0.046/task**, though it took
+  454 s/task (~7.5 minutes).
 - **On Google's stack:** **Gemini 4 Hydrogen** beat **Gemini 4 Neon** on both speed and cost (185 s / $0.27 vs 197 s / $0.43;
   both 9/9).
 - **Not reliable enough unattended:** **Luna 6** passed 5 of 9 runs with the kit (0/3 on Regions) and 0 of 9 without, at
