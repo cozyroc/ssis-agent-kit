@@ -118,25 +118,39 @@ These tasks were held back from kit development and tuning. Each model ran each 
 - WideReport (aggregation, Pivot and byte-exact fixed-width output)
 - Restart (checkpoint recovery after a deliberate failure)
 
-| Model | Passed with the kit | Passed without | Time saved | Cost saved |
-|---|---|---|---|---|
-| Opus 5.5 | 9/9 | 9/9 | 45% | 33% |
-| Sonnet 5.5 | 9/9 | 9/9 | 38% | 12% |
-| Gemini 4 Hydrogen | 9/9 | 9/9 | 33% | 45% |
-| Gemini 4 Neon | 9/9 | 9/9 | 16% | 25% |
-| Terra 6.1 | 9/9 | 8/9 | 52% | 49% |
-| Luna 6 | 5/9 | 0/9 | – (fails without) | – (fails without) |
-| Astra 6.3 (two runs) | 6/6 | 6/6 | 36% | 30% |
+| Model | Harness | Passed (kit / no kit) | Avg time / task (kit) | Avg cost / task (kit) | Time saved | Cost saved |
+|---|---|---:|---:|---:|---:|---:|
+| Sonnet 5.5 | Claude Code | 9/9 / 9/9 | 86 s | $0.31 | 38% | 12% |
+| Astra 6.3 (two runs) | Codex | 6/6 / 6/6 | 101 s | $0.29 | 36% | 30% |
+| Opus 5.5 | Claude Code | 9/9 / 9/9 | 123 s | $0.66 | 45% | 33% |
+| Terra 6.1 | Codex | 9/9 / 8/9 | 139 s | $0.08 | 52% | 49% |
+| Gemini 4 Hydrogen | Antigravity | 9/9 / 9/9 | 185 s | $0.27 | 33% | 45% |
+| Gemini 4 Neon | Antigravity | 9/9 / 9/9 | 197 s | $0.43 | 16% | 25% |
+| Luna 6 | Codex | 5/9 / 0/9 | 491 s | $0.06 | – (fails without) | – (fails without) |
 
-Time and cost saved are totals over all runs of an arm, failed runs included. The site's Gemini section uses sums of
-per-task medians instead (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
+Averages and savings are computed from totals over all runs of an arm, failed runs included. Each provider ran in its own
+harness (and Opus/Sonnet ran earlier with agent memory on), so small speed differences across providers reflect the harness
+as well as the model. The site's Gemini section uses sums of per-task medians instead (Hydrogen 38% time and 47% cost,
+Neon 11% and 23%).
+
+**Which model to pick (with the kit):**
+
+- **Fastest:** **Sonnet 5.5** (86 s, $0.31/task) and **Astra 6.3** (101 s, $0.29/task) — both passed every run and were faster
+  and less than half the cost of **Opus 5.5** (123 s, $0.66/task).
+- **Best value:** **Terra 6.1** passed every run at **$0.08/task** (about 4× cheaper than Sonnet 5.5, Astra 6.3 and Hydrogen,
+  and 8× cheaper than Opus 5.5) in 139 s/task.
+- **On Google's stack:** **Gemini 4 Hydrogen** beat **Gemini 4 Neon** on both speed and cost (185 s / $0.27 vs 197 s / $0.43;
+  both 9/9).
+- **Not reliable enough unattended:** **Luna 6** passed 5 of 9 runs with the kit (0/3 on Regions) and 0 of 9 without, at
+  491 s/task.
+
+**What the kit changes:**
 
 - **Strong models pass without the kit; the kit makes them faster and cheaper.** Across all nine tasks the Gemini kit runs
   also retried less: 36 of 54 passed the acceptance test on the first try, against 6 of 54 without (one no-kit run failed).
-- **The gain was smallest on the set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
-  with the kit on one of them (median of three). Neon's set 2 saving moved between 7% and 31% from one repeat to the next.
-- **Smaller and cheaper models often fail without it.** On set 2, Luna 6 passed 5 of 9 runs with the kit and none of 9
-  without; with the kit it still failed all three Regions runs. On the development tasks every kit run passed, against 68% without.
+- **The gain was smallest on set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
+  with the kit on one of them (median of three), and its set 2 saving moved between 7% and 31% across repeats.
+- **Smaller models often fail without it.** On the development tasks every kit run passed, against 68% without.
 
 Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).
