@@ -101,6 +101,7 @@ try {
     Get-ChildItem -LiteralPath $dir -Recurse -File | Unblock-File   # downloaded files carry the internet zone mark
     Write-Host "unpacked SSIS Agent Kit $ver to $dir"
   }
+  $dir = (Get-Item -LiteralPath $dir).FullName
 } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
 # 3. register the skill and the server, run the doctor
@@ -109,5 +110,5 @@ try {
 if ($LASTEXITCODE -ne 0) { throw "SSIS Agent Kit registration failed (exit $LASTEXITCODE). Previous versions retained." }
 
 # 4. remove older versions only after successful registration
-foreach ($old in Installed | Where-Object { $_.FullName -ne $dir }) { Remove-KitVersion $old }
+foreach ($old in Installed | Where-Object { $_.Name -cne $ver }) { Remove-KitVersion $old }
 # no 'exit': under 'irm ... | iex' it would close the caller's PowerShell window

@@ -51,6 +51,18 @@ try {
   & $web @opts -ZipPath $ZipPath
   & $web @opts -Uninstall
   if (Test-Path $opts.InstallRoot) { throw 'empty root left behind' }
+
+  # Short (8.3) paths, as on GitHub Actions ($env:TEMP = C:\Users\RUNNER~1\...), must not make cleanup delete the new install.
+  $shortDir = Join-Path $temp 'long install root name'
+  New-Item -ItemType Directory -Path $shortDir -Force | Out-Null
+  $shortPath = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($shortDir).ShortPath
+  $opts.InstallRoot = $shortPath
+  & $web @opts -ZipPath $ZipPath
+  if (-not (Get-ChildItem -LiteralPath $shortDir -Directory | Where-Object { Test-Path "$($_.FullName)\lib\SsisKit.cs" })) {
+    throw "short-path install removed itself ($shortPath)"
+  }
+  & $web @opts -Uninstall
+  if (Test-Path -LiteralPath $shortDir) { throw 'short-path root left behind' }
   Write-Host 'web-install ALL OK'
 } finally {
   if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force }
