@@ -57,6 +57,7 @@ const OPENCODE = [["opencode-r26-r30.csv", "kit"], ["opencode-nokit-r41-r43.csv"
 const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Change"]], ["heldout-r59-r76.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-r81-r98.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-r117-r122.csv", 2, ["Regions", "WideReport", "Restart"]],
+                      ["heldout-r129-r131.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-r123-r128.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];

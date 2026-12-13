@@ -37,7 +37,7 @@ table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
 | **Change after the fix**, not held out | 77-78 | 4: one per model and arm | Kit -25-29% time, -36-45% cost | `5e413d2` |
 | **Held-out set 2, Luna 6 and Terra 6.1** | 81-98 | 36: three per model, task and arm | 14/18 passed with the kit, 8/18 without. Luna 6 5/9 against 0/9; Terra 6.1 9/9 against 8/9, with 52% less time and 49% lower cost in total ([details](#rounds-81-98-held-out-set-2-on-luna-6-and-terra-61-2026-12-11)) | `v1.1.0` (`35e86c5`) |
 | **Astra 6.3**, all nine tasks | 99-116 | 36: two per task and arm | 36/36 passed. Kit -46% time, -34% cost over the nine tasks; set 2 -36% and -30% ([details](#rounds-99-116-astra-63-on-all-nine-tasks-2026-12-12)) | `v1.1.0` (`35e86c5`) |
-| **Held-out set 2, Sol 6.2** | 117-122 | 12: two per task and arm | 12/12 passed. Kit -48% time, -34% cost in total: 765 s and $0.94 against 1467 s and $1.43 ([details](#rounds-117-122-sol-62-on-held-out-set-2-2026-12-13)) | `3897609` / `a0b38ed` |
+| **Held-out set 2, Sol 6.2** | 117-122, 129-131 | 18: three per task and arm | 18/18 passed. Kit -44% time, -30% cost in total: 1175 s and $1.45 against 2103 s and $2.08 ([details](#rounds-117-122-129-131-sol-62-on-held-out-set-2-2026-12-13)) | `3897609` / `a0b38ed` / `9a18771` |
 | **Held-out set 2, DeepSeek V4.1 Flash 1017** | 123-128 | 6: two per task (kit only) | 6/6 passed. Total 2726 s (454 s/task) and $0.274 ($0.046/task) ([details](#rounds-123-128-deepseek-v41-flash-1017-on-held-out-set-2-2026-12-13)) | `b85aaac` |
 | **Gemini 4 Neon and Hydrogen**, all nine tasks | g121001-g121009, g121121-g121129, g121131-g121139 | 108: three per model, task and arm | 54/54 passed with the kit, 53/54 without. On set 2 (sums of medians) the kit cut time by 11% (Neon) and 38% (Hydrogen) and cost by 23% and 47%; on set 1 time by 54% and 76%, on the development tasks by 71% and 74% ([details](#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10-to-2026-12-11)) | `v1.1.0` (`35e86c5`) |
 | **Development tasks** (CustomerSales, Ingest, Delta): the kit was built on them, so these savings are **overstated** | 20-40 | Kit: 3 per cell (rounds 20-22); no kit, OpenCode, Luna: 1 per cell | Kit 48/48 vs no kit 13/18 for the GPT and Claude models; time -78%, cost -71% where both passed (table below) | earlier versions |
@@ -85,7 +85,7 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `heldout-r81-r98.csv` | The held-out set 2 runs of rounds 81-98 (Luna 6 and Terra 6.1, three runs per task and arm). |
 | `astra63-r99-r107.csv` | Astra 6.3 on all nine tasks, rounds 99-107 (first run per task and arm). |
 | `astra63-r108-r116.csv` | Astra 6.3 on all nine tasks again, rounds 108-116 (second run, arm order reversed). |
-| `heldout-r117-r122.csv` | Sol 6.2 on held-out set 2, rounds 117-122 (two runs per task and arm, arm order reversed on repeat 2). |
+| `heldout-r117-r122.csv`, `heldout-r129-r131.csv` | Sol 6.2 on held-out set 2, rounds 117-122 and 129-131 (three runs per task and arm). |
 | `heldout-r123-r128.csv` | DeepSeek V4.1 Flash 1017 through OpenCode Go on held-out set 2, rounds 123-128 (two runs per task, kit arm only). |
 | `set2-chart-light.svg`, `set2-chart-dark.svg` | Held-out set 2 (with kit) time-vs-cost scatter diagrams embedded in the main README. |
 | `gemini-g121001-g121139.csv` | Gemini 4 Neon and Hydrogen on all nine tasks, three repeats (108 runs): arm, task, round, repeat, seconds, input, cached and output tokens, model calls (`steps`), cost at Google list prices, acceptance runs counted from the transcript and as the agent reported. |
@@ -518,23 +518,24 @@ Each run on its own:
   against 0.5-0.8M for Astra 6.2 without the kit on the development tasks. Kit runs took 4-11 tool steps, no-kit runs 9-21.
   Times are the runner's, measured in 5-second polls.
 
-## Rounds 117-122: Sol 6.2 on held-out set 2 (2026-12-13)
+## Rounds 117-122, 129-131: Sol 6.2 on held-out set 2 (2026-12-13)
 
 GPT-6.2-Sol at low effort through the Codex CLI (0.177.4), memory off (`--disable memories` and both memory switches,
-checked on the running agent's command line), kit commit `3897609` (`r117`) / `a0b38ed` (`r118`–`r122`; `a0b38ed` touched
-only `scripts/web-install.ps1` and its test, and set-2 helpers were unchanged since `v1.1.0`). **Two runs per task and arm**:
-one round per task and repeat, both arms in each round one after the other; rounds 117-119 alternated which arm went first
-and rounds 120-122 reversed that order. Time limit 30 minutes (1800 s) in both arms. Cost at $2, $0.10 and $10 per million
-input, cached input and output tokens (third-party price lists, same as the earlier Sol 6.2 rounds). Data: `heldout-r117-r122.csv`.
+checked on the running agent's command line), kit commits `3897609` (`r117`), `a0b38ed` (`r118`–`r122`) and `9a18771`
+(`r129`–`r131`; set-2 helpers were unchanged since `v1.1.0`). **Three runs per task and arm**: one round per task and repeat,
+both arms in each round one after the other; rounds 117-119 and 129-131 alternated which arm went first and rounds 120-122
+reversed that order. Time limit 30 minutes (1800 s) in both arms. Cost at $2, $0.10 and $10 per million input, cached input
+and output tokens (third-party price lists, same as the earlier Sol 6.2 rounds). Data: `heldout-r117-r122.csv` and
+`heldout-r129-r131.csv`.
 
-Totals over both runs:
+Totals over all three runs:
 
 | Task | Kit: time, cost | No kit: time, cost | Time saved | Cost saved |
 |---|---|---|---|---|
-| Regions | 360 s, $0.42 | 757 s, $0.71 | 52% | 40% |
-| WideReport | 220 s, $0.31 | 425 s, $0.42 | 48% | 28% |
-| Restart | 185 s, $0.21 | 285 s, $0.30 | 35% | 30% |
-| **Set 2 total** | **765 s, $0.94** | **1467 s, $1.43** | **48%** | **34%** |
+| Regions | 530 s, $0.63 | 1028 s, $1.00 | 48% | 37% |
+| WideReport | 340 s, $0.48 | 615 s, $0.59 | 45% | 19% |
+| Restart | 305 s, $0.34 | 460 s, $0.49 | 34% | 30% |
+| **Set 2 total** | **1175 s, $1.45** | **2103 s, $2.08** | **44%** | **30%** |
 
 Each run on its own:
 
@@ -542,9 +543,11 @@ Each run on its own:
 |---|---|---|---|---|---|
 | First | 117-119 | 360 s, $0.51 | 696 s, $0.65 | 48% | 22% |
 | Second | 120-122 | 405 s, $0.43 | 771 s, $0.77 | 47% | 45% |
+| Third | 129-131 | 410 s, $0.51 | 636 s, $0.66 | 36% | 22% |
 
-- **All 12 runs passed**, with and without the kit, and the kit was faster and cheaper on every single task pair.
-- **Strong value on held-out tasks:** averaging 128 s and $0.16 per task with the kit (6-16 tool steps per kit run against
+- **All 18 runs passed**, with and without the kit; the kit was faster on all 9 task pairs and cheaper on 8 of 9 (in `r130`
+  WideReport, the kit was 37% faster at 120 s vs 190 s but cost $0.175 vs $0.169).
+- **Strong value on held-out tasks:** averaging 131 s and $0.16 per task with the kit (6-16 tool steps per kit run against
   13-37 without). Every run matched exactly one Codex log in its own working folder with no references to other run tags.
 
 ## Rounds 123-128: DeepSeek V4.1 Flash 1017 on held-out set 2 (2026-12-13)
@@ -659,8 +662,8 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 
 ## Caveats
 
-- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and held-out set 2 (rounds 59-76 and 81-98). One run
-  per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode, Luna, held-out set 1 (47-52), rounds 53-58 and 77-78. Two runs per cell: Astra 6.3 (rounds 99-116), Sol 6.2 (rounds 117-122) and DeepSeek V4.1 Flash 1017 (rounds 123-128, kit only). With one run,
+- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and held-out set 2 (rounds 59-76, 81-98, 117-122 and 129-131). One run
+  per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode, Luna, held-out set 1 (47-52), rounds 53-58 and 77-78. Two runs per cell: Astra 6.3 (rounds 99-116) and DeepSeek V4.1 Flash 1017 (rounds 123-128, kit only). With one run,
   differences of 10-20 s, and often more, are within run-to-run variation: three repeats of one cell in set 2 spread by up to 340 s.
 - Totals and medians: the set 2 percentages are totals over all runs of an arm; the site's tables show per-cell medians
   (and, for the development tasks, sums of per-task medians). Both are stated where they are used.
