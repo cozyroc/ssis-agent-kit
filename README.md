@@ -112,7 +112,7 @@ components, and third-party components.
 
 Agents built projects from [written specs](https://cozyroc.github.io/ssis-agent-kit/tasks.html) without Visual Studio.
 **Held-out set 2** compares the **skill** against **no kit** at **low effort**. The MCP server was outside this comparison.
-These tasks were held back from kit development and tuning. Each model ran each task three times per arm (Astra 6.3 twice).
+These tasks were held back from kit development and tuning. Each model ran each task three times per arm (Astra 6.3 and Sol 6.2 twice).
 
 - Regions (a shared cache and a child package per active region)
 - WideReport (aggregation, Pivot and byte-exact fixed-width output)
@@ -123,6 +123,7 @@ These tasks were held back from kit development and tuning. Each model ran each 
 | Sonnet 5.5 | Claude Code | 9/9 / 9/9 | 86 s | $0.31 | 38% | 12% |
 | Astra 6.3 (two runs) | Codex | 6/6 / 6/6 | 101 s | $0.29 | 36% | 30% |
 | Opus 5.5 | Claude Code | 9/9 / 9/9 | 123 s | $0.66 | 45% | 33% |
+| Sol 6.2 (two runs) | Codex | 6/6 / 6/6 | 128 s | $0.16 | 48% | 34% |
 | Terra 6.1 | Codex | 9/9 / 8/9 | 139 s | $0.08 | 52% | 49% |
 | Gemini 4 Hydrogen | Antigravity | 9/9 / 9/9 | 185 s | $0.27 | 33% | 45% |
 | Gemini 4 Neon | Antigravity | 9/9 / 9/9 | 197 s | $0.43 | 16% | 25% |
@@ -137,8 +138,8 @@ Neon 11% and 23%).
 
 - **Fastest:** **Sonnet 5.5** (86 s, $0.31/task) and **Astra 6.3** (101 s, $0.29/task) — both passed every run and were faster
   and less than half the cost of **Opus 5.5** (123 s, $0.66/task).
-- **Best value:** **Terra 6.1** passed every run at **$0.08/task** (about 4× cheaper than Sonnet 5.5, Astra 6.3 and Hydrogen,
-  and 8× cheaper than Opus 5.5) in 139 s/task.
+- **Best value:** **Terra 6.1** passed every run at **$0.08/task** (139 s/task), followed by **Sol 6.2** at **$0.16/task**
+  (128 s/task, 6/6 passed — about half the cost of Sonnet 5.5 and Astra 6.3, and 4× cheaper than Opus 5.5).
 - **On Google's stack:** **Gemini 4 Hydrogen** beat **Gemini 4 Neon** on both speed and cost (185 s / $0.27 vs 197 s / $0.43;
   both 9/9).
 - **Not reliable enough unattended:** **Luna 6** passed 5 of 9 runs with the kit (0/3 on Regions) and 0 of 9 without, at

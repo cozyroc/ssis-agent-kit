@@ -1,0 +1,13 @@
+arm,task,round,tag,model,passed,seconds,input_tokens,cached_input_tokens,output_tokens,steps,cost_usd
+kit,Regions,r117,r117-sol62low-skill,sol62,True,175,741326,689408,4694,15,0.22
+nokit,Regions,r117,r117-sol62low-none,sol62,True,346,1284596,1239040,8885,29,0.304
+kit,WideReport,r118,r118-sol62low-skill,sol62,True,120,380318,314240,3814,10,0.202
+nokit,WideReport,r118,r118-sol62low-none,sol62,True,220,695557,662272,7583,19,0.209
+kit,Restart,r119,r119-sol62low-skill,sol62,True,65,201569,176512,1811,6,0.086
+nokit,Restart,r119,r119-sol62low-none,sol62,True,130,395076,363392,4161,14,0.141
+kit,Regions,r120,r120-sol62low-skill,sol62,True,185,733758,689280,4432,16,0.202
+nokit,Regions,r120,r120-sol62low-none,sol62,True,411,1809189,1753344,11485,37,0.402
+kit,WideReport,r121,r121-sol62low-skill,sol62,True,100,297056,273920,2901,9,0.103
+nokit,WideReport,r121,r121-sol62low-none,sol62,True,205,471449,423552,7562,14,0.214
+kit,Restart,r122,r122-sol62low-skill,sol62,True,120,372237,341632,2734,10,0.123
+nokit,Restart,r122,r122-sol62low-none,sol62,True,155,404573,368128,4756,13,0.157
