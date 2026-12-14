@@ -3,17 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Benchmark Runs</title>
+<title>Benchmark Runs — SSIS Agent Kit</title>
 <meta name="description" content="Every SSIS Agent Kit benchmark run: model, task, pass or fail, time, tokens and cost.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233065AC'/%3E%3Cpath d='M8 10h16v3H8zm0 5.5h11v3H8zm0 5.5h16v3H8z' fill='%23FFFFFF'/%3E%3Crect x='21' y='15.5' width='3' height='3' rx='1' fill='%23E79C23'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="page">
+<header class="topbar">
+  <div class="container">
+    <div class="topbar-inner">
+      <a class="brand" href="overview.html"><span>SSIS</span> Agent Kit</a>
+      <nav class="topnav" aria-label="Site navigation">
+        <a href="overview.html">Overview</a>
+        <a href="./">Results</a>
+        <a class="here" href="runs.html">All runs</a>
+        <a href="tasks.html">Tasks</a>
+        <a href="https://github.com/cozyroc/ssis-agent-kit" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </div>
+</header>
+<section class="page-head">
+  <div class="container">
+    <p class="kicker">Raw Benchmark Log</p>
+    <div class="rule"></div>
+    <h1>All benchmark runs</h1>
+    <p class="lead">One row per run: the development tasks, both held-out sets and the Gemini 4 Neon and Hydrogen runs. The
+    <a href="./">results page</a> shows the per-task medians of these runs. Click any column heading to sort. Models marked <sup>¹</sup>
+    ran through OpenCode. Gemini 4 Neon and Hydrogen costs are estimates from their logged tokens at Google's API list prices.</p>
+  </div>
+</section>
 <main>
-<nav><a href="overview.html">Overview</a><a href="./">Results</a><a class="here" href="runs.html">All runs</a><a href="tasks.html">Tasks</a><a href="presentation.html">Slides</a><a href="https://github.com/cozyroc/ssis-agent-kit">GitHub</a></nav>
-<h1>All benchmark runs</h1>
-<p class="muted">One row per run: the development tasks, both held-out sets and the Gemini 4 Neon and Hydrogen runs. The
-<a href="./">results page</a> shows the per-task medians of these runs. Click any column heading to sort. Models marked <sup>¹</sup>
-ran through OpenCode. Gemini 4 Neon and Hydrogen costs are estimates from their logged tokens at Google's API list prices.</p>
 <div class="controls">
   <span><label for="farm">Kit</label> <select id="farm"><option value="">all</option><option value="kit">with the kit</option><option value="nokit">without the kit</option></select></span>
   <span><label for="ftask">Task</label> <select id="ftask"></select></span>
@@ -22,6 +46,19 @@ ran through OpenCode. Gemini 4 Neon and Hydrogen costs are estimates from their 
 </div>
 <div class="wrap"><table id="runs"></table></div>
 </main>
+<footer class="site-foot">
+  <div class="container foot-inner">
+    <span>SSIS Agent Kit · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License ↗</a></span>
+    <div class="foot-links">
+      <a href="overview.html">Overview</a>
+      <a href="./">Results</a>
+      <a href="runs.html">All runs</a>
+      <a href="tasks.html">Tasks</a>
+      <a href="https://github.com/cozyroc/ssis-agent-kit" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </div>
+  </div>
+</footer>
+</div>
 
 <script src="bench.js"></script>
 <script>
