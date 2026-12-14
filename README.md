@@ -125,17 +125,17 @@ Flash 1017 ran at default effort, with two no-kit repeats because Regions and Wi
   <img alt="Held-out set 2 (with kit): average time vs average cost per task across all tested models" src="benchmarks/set2-chart-light.svg">
 </picture>
 
-| Model | Harness | Passed (kit / no kit) | Avg time / task (kit) | Avg cost / task (kit) | Time saved | Cost saved |
+| Model | Harness | Passed (no kit → kit) | Avg time / task (kit) | Avg cost / task (kit) | Time saved | Cost saved |
 |---|---|---:|---:|---:|---:|---:|
-| Sonnet 5.5 | Claude Code | 9/9 / 9/9 | 86 s | $0.31 | 38% | 12% |
-| Astra 6.3 | Codex | 9/9 / 9/9 | 99 s | $0.30 | 36% | 27% |
-| Opus 5.5 | Claude Code | 9/9 / 9/9 | 123 s | $0.66 | 45% | 33% |
-| Sol 6.2 | Codex | 9/9 / 9/9 | 131 s | $0.16 | 44% | 30% |
-| Terra 6.1 | Codex | 9/9 / 8/9 | 139 s | $0.08 | 52% | 49% |
-| Gemini 4 Hydrogen | Antigravity | 9/9 / 9/9 | 185 s | $0.27 | 33% | 45% |
-| Gemini 4 Neon | Antigravity | 9/9 / 9/9 | 197 s | $0.43 | 16% | 25% |
-| DeepSeek V4.1 Flash 1017 | OpenCode Go | 9/9 / 2/6 | 607 s | $0.056 | 58% | 55% |
-| Luna 6 | Codex | 5/9 / 0/9 | 491 s | $0.06 | – (fails without) | – (fails without) |
+| Sonnet 5.5 | Claude Code | 9/9 → 9/9 | 86 s | $0.31 | 38% | 12% |
+| Astra 6.3 | Codex | 9/9 → 9/9 | 99 s | $0.30 | 36% | 27% |
+| Opus 5.5 | Claude Code | 9/9 → 9/9 | 123 s | $0.66 | 45% | 33% |
+| Sol 6.2 | Codex | 9/9 → 9/9 | 131 s | $0.16 | 44% | 30% |
+| Terra 6.1 | Codex | 8/9 → **9/9** | 139 s | $0.08 | 52% | 49% |
+| Gemini 4 Hydrogen | Antigravity | 9/9 → 9/9 | 185 s | $0.27 | 33% | 45% |
+| Gemini 4 Neon | Antigravity | 9/9 → 9/9 | 197 s | $0.43 | 16% | 25% |
+| DeepSeek V4.1 Flash 1017 | OpenCode Go | 2/6 → **9/9** | 607 s | $0.056 | 58% | 55% |
+| Luna 6 | Codex | 0/9 → **5/9** | 491 s | $0.06 | – (fails without) | – (fails without) |
 
 Averages and savings are computed from per-task averages over all runs of an arm, failed runs included (for DeepSeek V4.1
 Flash 1017, 4 of 6 no-kit runs hit the 30-minute limit; on Restart, where both arms passed, the kit saved 37% time and 46%
