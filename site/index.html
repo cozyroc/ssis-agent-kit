@@ -66,9 +66,10 @@ told not to use memory, and the visible transcripts show no memory content or re
 <h2 id="opencode">Models through OpenCode</h2>
 <p class="muted">Qwen4 Max, Kimi K3.1 Pro, Gemini 4 Argon, GLM 5.4 and Grok 4.7 on the development tasks (one run per task; only
 Qwen4 Max and Kimi K3.1 Pro ran without the kit), plus <b>DeepSeek V4.1 Flash 1017</b> on <b>held-out set 2</b> (three runs per
-task, kit only, rounds 123-128 and 135-137). Costed at OpenCode's prices.</p>
+task with the kit in rounds 123-128 and 135-137; two runs per task without the kit in rounds 138-143, 30-minute limit).
+Costed at OpenCode's prices.</p>
 <div class="kpis" id="ockpis"></div>
-<p class="note"><b>Development-task savings are overstated.</b> DeepSeek V4.1 Flash 1017 ran held-out set 2 with the kit only (9/9 passed, 607 s and $0.056/task).</p>
+<p class="note"><b>Development-task savings are overstated.</b> On held-out set 2, DeepSeek V4.1 Flash 1017 passed 9/9 with the kit (607 s, $0.056/task) against 2/6 without (1428 s, $0.123/task — 58% less time and 55% lower cost per task; Regions and WideReport timed out without the kit).</p>
 <div class="wrap"><table id="opencode-table"></table></div>
 
 <h2 id="all">Claude Code, Codex and OpenCode models compared on the development tasks</h2>

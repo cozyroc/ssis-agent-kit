@@ -61,6 +61,7 @@ const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Cha
                       ["heldout-r132-r134.csv", 2, ["Regions", "WideReport", "Restart"]],
                       ["heldout-r123-r128.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-r135-r137.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
+                      ["heldout-r138-r143.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
 // Astra 6.3 on all nine tasks, two runs per task and arm (rounds 99-116): its development-task rows join load(),

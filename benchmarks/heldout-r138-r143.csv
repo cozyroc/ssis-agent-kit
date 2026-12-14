@@ -1,0 +1,7 @@
+arm,task,round,tag,model,passed,seconds,input_tokens,cached_input_tokens,output_tokens,steps,cost_usd
+nokit,Regions,r138,r138-deepseekv4flash1default-none,deepseek-v4.1-flash,False,1800,11884592,11685504,104722,130,0.128
+nokit,WideReport,r139,r139-deepseekv4flash1default-none,deepseek-v4.1-flash,False,1800,15596255,15385472,110918,131,0.144
+nokit,Restart,r140,r140-deepseekv4flash1default-none,deepseek-v4.1-flash,True,862,9699643,9536640,73107,100,0.097
+nokit,Regions,r141,r141-deepseekv4flash1default-none,deepseek-v4.1-flash,False,1800,16757612,16546688,121159,169,0.154
+nokit,WideReport,r142,r142-deepseekv4flash1default-none,deepseek-v4.1-flash,False,1800,20986327,20710784,118003,157,0.174
+nokit,Restart,r143,r143-deepseekv4flash1default-none,deepseek-v4.1-flash,True,506,2353307,2272896,32878,52,0.039
