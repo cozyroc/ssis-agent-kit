@@ -125,82 +125,95 @@ a run with no new orders, and a run with the watermark set back so the load hits
 <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-delta/setup.sql">database setup</a></p>
 </section>
 <h2 id="heldout">Held-out tasks</h2>
-<p class="muted">Written to measure how the kit does on work it was not tuned for. Each has a reference solution that passes its
-test. <b>Set 1</b> (Dimension, Reconcile, Change) was held out when it ran and then used to improve the kit (opening existing
-projects, Unpivot, event handlers, flat-file locales). <b>Set 2</b> (Regions, WideReport, Restart) was written next and not used
-to develop or tune the kit version it measured (commit 5e413d2).</p>
+<p class="muted">Written to measure how the kit does on work it was not tuned for. Each task has a reference solution that passes its acceptance test.</p>
 
-<section class="task" id="dimension">
-<h2>Dimension</h2>
-<p class="muted">A customer dimension with history, for SQL Server 2019 · 19 checks</p>
-<ul>
-  <li>One package, <code>LoadDimCustomer.dtsx</code>, built for <b>SQL Server 2019 (SSIS 15)</b> and run with its dtexec.</li>
-  <li>City or Segment changes close the current row and add a new version; Name or Email changes overwrite every version;
-    customers that disappear are closed and come back as new. Changes are detected in a Data Flow; a log row counts each case.</li>
-  <li>The test runs four loads with source changes in between and compares the whole dimension with an independently
-    computed history after each.</li>
-</ul>
-<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/setup.sql">database setup</a></p>
-</section>
+<div class="sets-grid">
+  <div class="set-col" id="set1">
+    <div class="set-head">
+      <h3>Held-out Set 1</h3>
+      <p>Held out when it first ran, then used to improve the kit (opening existing projects, Unpivot, event handlers, flat-file locales).</p>
+    </div>
 
-<section class="task" id="reconcile">
-<h2>Reconcile</h2>
-<p class="muted">Statement against ledger, a wide file into rows, an error handler · 18 checks</p>
-<ul>
-  <li>A semicolon-delimited bank statement with decimal commas, <code>dd.MM.yyyy</code> dates and untidy references is matched
-    against the month's ledger rows into Matched, AmountMismatch, MissingInLedger and MissingInBank.</li>
-  <li>A budget file with one column per month becomes one row per month that has an amount.</li>
-  <li>An <b>OnError event handler</b> logs every error. The test runs November twice, October, and November with a missing file.</li>
-</ul>
-<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/setup.sql">database setup</a></p>
-</section>
+    <section class="task" id="dimension">
+    <h2>Dimension</h2>
+    <p class="muted">A customer dimension with history, for SQL Server 2019 · 19 checks</p>
+    <ul>
+      <li>One package, <code>LoadDimCustomer.dtsx</code>, built for <b>SQL Server 2019 (SSIS 15)</b> and run with its dtexec.</li>
+      <li>City or Segment changes close the current row and add a new version; Name or Email changes overwrite every version;
+        customers that disappear are closed and come back as new. Changes are detected in a Data Flow; a log row counts each case.</li>
+      <li>The test runs four loads with source changes in between and compares the whole dimension with an independently
+        computed history after each.</li>
+    </ul>
+    <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-dimension/setup.sql">database setup</a></p>
+    </section>
 
-<section class="task" id="change">
-<h2>Change</h2>
-<p class="muted">Changing an existing project · 20 checks</p>
-<ul>
-  <li>The agent gets an existing two-package project as Visual Studio files (<code>.dtproj</code>, <code>.dtsx</code>), with no other source.</li>
-  <li>It adds a column through the data flow, adds a <code>MinAmount</code> parameter that filters rows and is logged, and fixes a
-    date-format bug in the export.</li>
-  <li>Package IDs and the names of existing tasks and components must stay, as deployment and monitoring depend on them.</li>
-</ul>
-<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/setup.sql">database setup</a></p>
-</section>
+    <section class="task" id="reconcile">
+    <h2>Reconcile</h2>
+    <p class="muted">Statement against ledger, a wide file into rows, an error handler · 18 checks</p>
+    <ul>
+      <li>A semicolon-delimited bank statement with decimal commas, <code>dd.MM.yyyy</code> dates and untidy references is matched
+        against the month's ledger rows into Matched, AmountMismatch, MissingInLedger and MissingInBank.</li>
+      <li>A budget file with one column per month becomes one row per month that has an amount.</li>
+      <li>An <b>OnError event handler</b> logs every error. The test runs November twice, October, and November with a missing file.</li>
+    </ul>
+    <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-reconcile/setup.sql">database setup</a></p>
+    </section>
 
-<section class="task" id="regions">
-<h2>Regions</h2>
-<p class="muted">Set 2 · a parent loop over regions, a child package, a cache file, for SQL Server 2019 · 33 checks</p>
-<ul>
-  <li><code>Main.dtsx</code> writes the product list to a cache file with the <b>Cache Transform</b>, reads the active regions into a
-    variable and loops over them with a <b>Foreach ADO</b> loop, running <code>LoadRegion.dtsx</code> per region with an Execute Package Task.</li>
-  <li>The child reloads one region; its Lookup reads the <b>cache file</b>, not the database. Unknown products go to a reject table.</li>
-  <li>The test runs Main, changes products, sales and active regions, runs Main again, runs the child alone for one region, and runs Main once more.</li>
-</ul>
-<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/setup.sql">database setup</a></p>
-</section>
+    <section class="task" id="change">
+    <h2>Change</h2>
+    <p class="muted">Changing an existing project · 20 checks</p>
+    <ul>
+      <li>The agent gets an existing two-package project as Visual Studio files (<code>.dtproj</code>, <code>.dtsx</code>), with no other source.</li>
+      <li>It adds a column through the data flow, adds a <code>MinAmount</code> parameter that filters rows and is logged, and fixes a
+        date-format bug in the export.</li>
+      <li>Package IDs and the names of existing tasks and components must stay, as deployment and monitoring depend on them.</li>
+    </ul>
+    <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-change/setup.sql">database setup</a></p>
+    </section>
+  </div>
 
-<section class="task" id="widereport">
-<h2>WideReport</h2>
-<p class="muted">Set 2 · years into columns, a fixed-width file · 13 checks</p>
-<ul>
-  <li>Sales lines are summed per product and year and turned into one column per year with the <b>Pivot</b> transformation.</li>
-  <li>The result replaces a report table and is written to a <b>fixed-width file</b> named after the run date, compared byte for
-    byte: right-aligned amounts, two decimals, blanks for missing years.</li>
-</ul>
-<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/setup.sql">database setup</a></p>
-</section>
+  <div class="set-col set-col-amber" id="set2">
+    <div class="set-head set-head-amber">
+      <h3>Held-out Set 2</h3>
+      <p>Written next and never used to develop or tune the kit version it measured (commit <code>5e413d2</code>) — the fairest comparison.</p>
+    </div>
 
-<section class="task" id="restart">
-<h2>Restart</h2>
-<p class="muted">Set 2 · checkpoints, an external program, a failing step · 27 checks</p>
-<ul>
-  <li>Four steps: extract to staging, notify through a batch file run by an <b>Execute Process Task</b>, publish with a stored
-    procedure, log the finish.</li>
-  <li>With <b>checkpoints</b>, a run that fails at publish continues from publish when it is started again: no second extract, no
-    second notification. A successful run leaves no checkpoint behind.</li>
-</ul>
-<p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/setup.sql">database setup</a></p>
-</section>
+    <section class="task" id="regions">
+    <h2>Regions</h2>
+    <p class="muted">A parent loop over regions, a child package, a cache file, for SQL Server 2019 · 33 checks</p>
+    <ul>
+      <li><code>Main.dtsx</code> writes the product list to a cache file with the <b>Cache Transform</b>, reads the active regions into a
+        variable and loops over them with a <b>Foreach ADO</b> loop, running <code>LoadRegion.dtsx</code> per region with an Execute Package Task.</li>
+      <li>The child reloads one region; its Lookup reads the <b>cache file</b>, not the database. Unknown products go to a reject table.</li>
+      <li>The test runs Main, changes products, sales and active regions, runs Main again, runs the child alone for one region, and runs Main once more.</li>
+    </ul>
+    <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-regions/setup.sql">database setup</a></p>
+    </section>
+
+    <section class="task" id="widereport">
+    <h2>WideReport</h2>
+    <p class="muted">Years into columns, a fixed-width file · 13 checks</p>
+    <ul>
+      <li>Sales lines are summed per product and year and turned into one column per year with the <b>Pivot</b> transformation.</li>
+      <li>The result replaces a report table and is written to a <b>fixed-width file</b> named after the run date, compared byte for
+        byte: right-aligned amounts, two decimals, blanks for missing years.</li>
+    </ul>
+    <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-widereport/setup.sql">database setup</a></p>
+    </section>
+
+    <section class="task" id="restart">
+    <h2>Restart</h2>
+    <p class="muted">Checkpoints, an external program, a failing step · 27 checks</p>
+    <ul>
+      <li>Four steps: extract to staging, notify through a batch file run by an <b>Execute Process Task</b>, publish with a stored
+        procedure, log the finish.</li>
+      <li>With <b>checkpoints</b>, a run that fails at publish continues from publish when it is started again: no second extract, no
+        second notification. A successful run leaves no checkpoint behind.</li>
+    </ul>
+    <p class="files">Files: <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/REQUIREMENTS.md">spec</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/acceptance.py">acceptance test</a> · <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/task-restart/setup.sql">database setup</a></p>
+    </section>
+  </div>
+</div>
 </main>
 <footer class="site-foot">
   <div class="container foot-inner">
