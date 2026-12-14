@@ -1,0 +1,7 @@
+arm,task,round,tag,model,passed,seconds,input_tokens,cached_input_tokens,output_tokens,steps,cost_usd
+kit,Regions,r132,r132-astra63low-skill,astra63,True,120,294071,273408,2589,10,0.378
+nokit,Regions,r132,r132-astra63low-none,astra63,True,200,521075,500224,4809,22,0.559
+kit,WideReport,r133,r133-astra63low-skill,astra63,True,110,224736,209792,2409,9,0.3
+nokit,WideReport,r133,r133-astra63low-none,astra63,True,110,192423,173056,3107,10,0.348
+kit,Restart,r134,r134-astra63low-skill,astra63,True,55,117068,94464,1299,5,0.271
+nokit,Restart,r134,r134-astra63low-none,astra63,True,125,153829,135552,2529,8,0.302

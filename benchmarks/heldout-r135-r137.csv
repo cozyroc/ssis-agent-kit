@@ -1,0 +1,4 @@
+arm,task,round,tag,model,passed,seconds,input_tokens,cached_input_tokens,output_tokens,steps,cost_usd
+kit,Regions,r135,r135-deepseekv4flash1default-skill,deepseek-v4.1-flash,True,847,4538770,4425472,67647,69,0.071
+kit,WideReport,r136,r136-deepseekv4flash1default-skill,deepseek-v4.1-flash,True,1297,13398173,13259008,83941,109,0.111
+kit,Restart,r137,r137-deepseekv4flash1default-skill,deepseek-v4.1-flash,True,591,3366637,3266688,34863,52,0.046
