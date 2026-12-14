@@ -137,7 +137,7 @@ p { margin: 6px 0 12px; }
 .lead {
   font-size: clamp(15px, 1.7vw, 17px);
   color: #526477;
-  max-width: 820px;
+  max-width: none;
   margin: 0;
   line-height: 1.62;
 }
