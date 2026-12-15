@@ -467,31 +467,6 @@
   }
 
   /* 3. Benchmarks (Navy section — WCAG AAA contrast) */
-  .tasks-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 14px;
-    margin-bottom: 22px;
-  }
-  .task-box {
-    background: rgba(0, 18, 36, 0.45);
-    border: 1.5px solid rgba(255, 255, 255, 0.24);
-    border-radius: 8px;
-    padding: 14px 16px;
-  }
-  .task-box strong {
-    display: block;
-    font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
-    font-weight: 800;
-    font-size: 17px;
-    color: #FFFFFF;
-    margin-bottom: 4px;
-  }
-  .task-box span {
-    font-size: 14px;
-    color: #E8F0F8;
-    line-height: 1.45;
-  }
   .kpi-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -502,7 +477,7 @@
     background: #FFFFFF;
     color: #1D2127;
     border-radius: 8px;
-    padding: 22px 24px;
+    padding: 24px 24px 22px;
     position: relative;
     overflow: hidden;
     display: flex;
@@ -519,10 +494,10 @@
   .kpi-val {
     font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
     font-weight: 800;
-    font-size: clamp(30px, 3.8vw, 44px);
+    font-size: clamp(32px, 3.8vw, 44px);
     line-height: 1.08;
     color: #3065AC;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
   .kpi-amber .kpi-val { color: #1D2127; }
   .kpi-lbl {
@@ -530,40 +505,12 @@
     font-weight: 700;
     font-size: 17px;
     color: #1D2127;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
   }
   .kpi-note {
     font-size: 13.5px;
     color: #526477;
-    line-height: 1.48;
-  }
-  .kpi-split {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .kpi-split-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 10px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid #DCE4EB;
-  }
-  .kpi-split-row:last-child { border-bottom: none; padding-bottom: 0; }
-  .kpi-split-name {
-    font-family: 'Nunito', Arial, sans-serif;
-    font-weight: 700;
-    font-size: 16px;
-    color: #1D2127;
-  }
-  .kpi-split-num {
-    font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace;
-    font-weight: 700;
-    font-size: 20px;
-    color: #3065AC;
-    white-space: nowrap;
+    line-height: 1.5;
   }
   .navy-foot {
     display: flex;
@@ -950,7 +897,7 @@
   /* Responsive breakpoints */
   @media (max-width: 860px) {
     .steps-grid { grid-template-columns: repeat(2, 1fr); }
-    .tasks-grid, .kpi-grid, .two-col, .prereq-list { grid-template-columns: 1fr; }
+    .kpi-grid, .two-col, .prereq-list { grid-template-columns: 1fr; }
     .m-head { display: none; }
     .m-row {
       grid-template-columns: 1fr 1fr;
@@ -1079,62 +1026,34 @@
       <p class="kicker">Skill vs no kit</p>
       <div class="rule"></div>
       <h2>Does the kit make a difference?</h2>
-      <p class="lead">Ten models were evaluated on three held-out SSIS tasks without Visual Studio (<a class="link" href="tasks.html#set2">read the task specs →</a>). These tasks were held back from kit development and tuning.</p>
-
-      <div class="tasks-grid">
-        <div class="task-box">
-          <strong>Regions</strong>
-          <span>Shared cache and child package per active region</span>
-        </div>
-        <div class="task-box">
-          <strong>WideReport</strong>
-          <span>Aggregation, Pivot and byte-exact fixed-width output</span>
-        </div>
-        <div class="task-box">
-          <strong>Restart</strong>
-          <span>Checkpoint recovery after deliberate failure</span>
-        </div>
-      </div>
+      <p class="lead">Across 10 models on three unseen SSIS tasks (<a class="link" href="tasks.html#set2">read the task specs →</a>), the kit made strong models faster and cheaper and turned unreliable budget models into 100%-passing ones.</p>
 
       <div class="kpi-grid">
-        <div class="kpi">
-          <div class="kpi-val">16–45%</div>
-          <div>
-            <div class="kpi-lbl">less average time</div>
-            <div class="kpi-note">Across the 6 models that passed 9/9 in both arms</div>
-          </div>
-        </div>
         <div class="kpi kpi-amber">
-          <div class="kpi-val">6/9 → 9/9</div>
+          <div class="kpi-val">6 → 9</div>
           <div>
-            <div class="kpi-lbl">DeepSeek V4.1 Flash 1214</div>
-            <div class="kpi-note">Passed every run with the kit, cutting average time by 69% and cost by 67%</div>
+            <div class="kpi-lbl">of 10 models pass every run</div>
+            <div class="kpi-note">86/90 runs passed with the kit vs 70/87 without — every model with failures improved</div>
           </div>
         </div>
         <div class="kpi">
-          <div class="kpi-split">
-            <div class="kpi-split-row">
-              <span class="kpi-split-name">DeepSeek 1017</span>
-              <span class="kpi-split-num">2/6 → 9/9</span>
-            </div>
-            <div class="kpi-split-row">
-              <span class="kpi-split-name">Terra 6.1</span>
-              <span class="kpi-split-num">8/9 → 9/9</span>
-            </div>
-            <div class="kpi-split-row">
-              <span class="kpi-split-name">Luna 6</span>
-              <span class="kpi-split-num">0/9 → 5/9</span>
-            </div>
-          </div>
+          <div class="kpi-val">16–69%</div>
           <div>
-            <div class="kpi-lbl">3 more models improved</div>
-            <div class="kpi-note">DeepSeek 1017 &amp; Terra hit 9/9; Luna passed 5/9 with the kit (still 0/3 on Regions)</div>
+            <div class="kpi-lbl">faster per task</div>
+            <div class="kpi-note">Across all 9 models with a passing baseline — 16–45% faster even on flagship models</div>
+          </div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-val">12–67%</div>
+          <div>
+            <div class="kpi-lbl">lower cost per task</div>
+            <div class="kpi-note">Every model with a passing baseline cost less, unlocking 9/9 reliability from $0.044/task</div>
           </div>
         </div>
       </div>
 
       <div class="navy-foot">
-        <span>Skill comparison (MCP server outside this benchmark) · 3 runs/task per arm (DeepSeek 1017: 2 no-kit repeats) · averages include failures.</span>
+        <span>Held-out set 2 · skill vs no kit · 3 runs/task per arm (averages include failures).</span>
         <div class="btn-row">
           <a class="btn btn-navy" href="./">Full 10-model results →</a>
           <a class="btn btn-navy" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md" target="_blank" rel="noopener noreferrer">Methodology ↗</a>
