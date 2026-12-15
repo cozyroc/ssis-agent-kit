@@ -4,8 +4,8 @@ Agent runs from 2026-11-20 to 2026-12-12 that shaped the kit, and two held-out t
 build (or change) an SSIS project from a written spec, without Visual Studio, until the task's acceptance test passed. Kept for
 future analysis: the tasks, the prompts, metrics for every run, each agent's own final report, and the code each agent wrote.
 
-Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)
-(built from `costs-r20-r40.csv`, `opencode-*.csv`, `heldout-*.csv` and `gemini-*.csv` by `site/index.html`).
+Sortable tables of the current results: [cozyroc.github.io/ssis-agent-kit/benchmark](https://cozyroc.github.io/ssis-agent-kit/benchmark)
+(built from `costs-r20-r40.csv`, `opencode-*.csv`, `heldout-*.csv` and `gemini-*.csv` by `site/benchmark.html`).
 All tasks are described on [the tasks page](https://cozyroc.github.io/ssis-agent-kit/tasks.html).
 
 ## Headline: held-out set 2 (rounds 59-76)

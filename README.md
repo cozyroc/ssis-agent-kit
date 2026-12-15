@@ -5,7 +5,7 @@
 SSIS Agent Kit lets a coding agent create or change SQL Server Integration Services projects in C# without opening Visual Studio.
 The agent uses Microsoft's managed object model through a small helper library, validates the packages and runs them with `dtexec`.
 It can also inspect a failing package or prepare a project for SSISDB.
-See [Benchmarks](#benchmarks) for pass rates, time and cost, or [the site](https://cozyroc.github.io/ssis-agent-kit/) for individual tasks.
+See [Benchmarks](#benchmarks) for pass rates, time and cost, or [the site](https://cozyroc.github.io/ssis-agent-kit/) for an overview and detailed results.
 
 ## Quickstart
 
@@ -167,7 +167,7 @@ across providers reflect the harness as well as the model. The site's Gemini sec
   9/9 with it (cutting average time by 69% and cost by 67%), DeepSeek V4.1 Flash 1017 went from 2/6 to 9/9, and Luna 6 went
   from 0/9 to 5/9. On the development tasks every kit run passed, against 68% without.
 
-Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
+Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit/benchmark](https://cozyroc.github.io/ssis-agent-kit/benchmark)**.
 Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).
 
 ## Examples and repository layout
