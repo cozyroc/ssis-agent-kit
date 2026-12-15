@@ -3,7 +3,8 @@ const NAMES = {
   luna6: "Luna 6", terra61: "Terra 6.1", sol62: "Sol 6.2", astra62: "Astra 6.2", astra63: "Astra 6.3",
   sonnet55: "Sonnet 5.5", opus55: "Opus 5.5",
   "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
-  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7", "deepseek-v4.1-flash": "DeepSeek V4.1 Flash 1017",
+  "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7",
+  "deepseek-v4.1-flash": "DeepSeek V4.1 Flash 1017", "deepseek-v4.1-flash-1214": "DeepSeek V4.1 Flash 1214",
   "gemini-4-neon": "Gemini 4 Neon", "gemini-4-hydrogen": "Gemini 4 Hydrogen"
 };
 const TASKS = ["CustomerSales", "Ingest", "Delta"];
@@ -62,6 +63,7 @@ const HELDOUT_SETS = [["heldout-r47-r52.csv", 1, ["Dimension", "Reconcile", "Cha
                       ["heldout-r123-r128.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-r135-r137.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-r138-r143.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
+                      ["heldout-r146-r163.csv", 2, ["Regions", "WideReport", "Restart"], null, true],
                       ["heldout-change-r77-r78.csv", 1, ["Change"], { Change: "Change, after the fix" }]];
 const HELDOUT_TASKS = [...new Set(HELDOUT_SETS.flatMap(h => h[2].map(t => (h[3] || {})[t] || t)))];
 // Astra 6.3 on all nine tasks, two runs per task and arm (rounds 99-116): its development-task rows join load(),

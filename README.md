@@ -113,7 +113,7 @@ components, and third-party components.
 Agents built projects from [written specs](https://cozyroc.github.io/ssis-agent-kit/tasks.html) without Visual Studio.
 **Held-out set 2** compares the **skill** against **no kit** at **low effort**. The MCP server was outside this comparison.
 These tasks were held back from kit development and tuning. Every model ran each task three times per arm (DeepSeek V4.1
-Flash 1017 ran at default effort, with two no-kit repeats because Regions and WideReport timed out without the kit).
+Flash 1214 and 1017 ran at default effort; 1017 had two no-kit repeats because Regions and WideReport timed out without the kit).
 
 - Regions (a shared cache and a child package per active region)
 - WideReport (aggregation, Pivot and byte-exact fixed-width output)
@@ -134,12 +134,13 @@ Flash 1017 ran at default effort, with two no-kit repeats because Regions and Wi
 | Terra 6.1 | Codex | 8/9 → **9/9** | 139 s | $0.08 | 52% | 49% |
 | Gemini 4 Hydrogen | Antigravity | 9/9 → 9/9 | 185 s | $0.27 | 33% | 45% |
 | Gemini 4 Neon | Antigravity | 9/9 → 9/9 | 197 s | $0.43 | 16% | 25% |
+| DeepSeek V4.1 Flash 1214 | OpenCode Go | 6/9 → **9/9** | 385 s | $0.044 | 69% | 67% |
 | DeepSeek V4.1 Flash 1017 | OpenCode Go | 2/6 → **9/9** | 607 s | $0.056 | 58% | 55% |
 | Luna 6 | Codex | 0/9 → **5/9** | 491 s | $0.06 | – (fails without) | – (fails without) |
 
 Averages and savings are computed from per-task averages over all runs of an arm, failed runs included (for DeepSeek V4.1
-Flash 1017, 4 of 6 no-kit runs hit the 30-minute limit; on Restart, where both arms passed, the kit saved 37% time and 46%
-cost). Each provider ran in its own harness (and Opus/Sonnet ran earlier with agent memory on), so small speed differences
+Flash 1214, 2 of 9 no-kit runs timed out and 1 failed validation; on Restart, where both arms passed 3/3, the kit saved 59%
+time and 57% cost; for 1017, 4 of 6 no-kit runs timed out, saving 37% time and 46% cost on Restart). Each provider ran in its own harness (and Opus/Sonnet ran earlier with agent memory on), so small speed differences
 across providers reflect the harness as well as the model. The site's Gemini section uses sums of per-task medians instead
 (Hydrogen 38% time and 47% cost, Neon 11% and 23%).
 
@@ -149,8 +150,8 @@ across providers reflect the harness as well as the model. The site's Gemini sec
   and less than half the cost of **Opus 5.5** (123 s, $0.66/task).
 - **Best balance of speed and cost:** **Terra 6.1** passed every run at **$0.08/task** (139 s/task), and **Sol 6.2** at
   **$0.16/task** (131 s/task, 9/9 passed — about half the cost of Sonnet 5.5 and Astra 6.3, and 4× cheaper than Opus 5.5).
-- **Lowest cost (when speed does not matter):** **DeepSeek V4.1 Flash 1017** passed 9/9 at **$0.056/task** (against 2/6
-  without the kit), though it averaged 607 s/task (~10 minutes, with wide run-to-run spread).
+- **Lowest cost (when speed does not matter):** **DeepSeek V4.1 Flash 1214** passed 9/9 at **$0.044/task** and **385 s/task**
+  (6/9 without the kit — 37% faster and 21% cheaper than the earlier **1017** release at 607 s and $0.056/task).
 - **On Google's stack:** **Gemini 4 Hydrogen** beat **Gemini 4 Neon** on both speed and cost (185 s / $0.27 vs 197 s / $0.43;
   both 9/9).
 - **Not reliable enough unattended:** **Luna 6** passed 5 of 9 runs with the kit (0/3 on Regions) and 0 of 9 without, at
@@ -162,9 +163,9 @@ across providers reflect the harness as well as the model. The site's Gemini sec
   also retried less: 36 of 54 passed the acceptance test on the first try, against 6 of 54 without (one no-kit run failed).
 - **The gain was smallest on set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
   with the kit on one of them (median of three), and its set 2 saving moved between 7% and 31% across repeats.
-- **Smaller and cheaper models often fail without it.** On set 2, DeepSeek V4.1 Flash 1017 went from 2/6 without the kit
-  (timing out on Regions and WideReport) to 9/9 with it, and Luna 6 went from 0/9 to 5/9. On the development tasks every kit
-  run passed, against 68% without.
+- **Smaller and cheaper models often fail without it.** On set 2, DeepSeek V4.1 Flash 1214 went from 6/9 without the kit to
+  9/9 with it (cutting average time by 69% and cost by 67%), DeepSeek V4.1 Flash 1017 went from 2/6 to 9/9, and Luna 6 went
+  from 0/9 to 5/9. On the development tasks every kit run passed, against 68% without.
 
 Results by provider, model and task: **[cozyroc.github.io/ssis-agent-kit](https://cozyroc.github.io/ssis-agent-kit/)**.
 Method, caveats, logs and history: [`benchmarks/`](benchmarks/README.md).

@@ -577,9 +577,34 @@ Per-task averages (3 kit runs vs 2 no-kit runs; failed no-kit runs capped at 180
   whereas every no-kit run on `Regions` and `WideReport` hit the 30-minute limit (`r138`/`r141` produced no `.ispac`;
   `r139`/`r142` failed 4 and 2 acceptance checks). Only `Restart` passed without the kit (2/2), and the kit still cut its
   average time by 37% and cost by 46%.
-- **Lowest cost of any 100%-passing model** at $0.056/task with the kit (vs Terra 6.1's $0.082/task and Luna 6's $0.058 at
-  5/9 passed), driven by a 95-98% cache hit rate at $0.003/M, at the cost of slow turnaround and wide spread (33-109 tool
-  steps with the kit; 52-169 without). Every log had zero references to other run tags.
+- **Lowest cost of any 100%-passing model at the time of testing** at $0.056/task with the kit (since surpassed by DeepSeek V4.1 Flash 1214 below at $0.044/task and 385 s/task), driven by a 95-98% cache hit rate at $0.003/M, at the cost of slow turnaround and wide spread (33-109 tool steps with the kit; 52-169 without). Every log had zero references to other run tags.
+
+## Rounds 146-163: DeepSeek V4.1 Flash 1214 on held-out set 2 (2026-12-14 to 2026-12-15)
+
+DeepSeek V4.1 Flash 1214 (`opencode-go/deepseek-v4.1-flash`, refreshed OpenCode catalog) at default effort through OpenCode CLI
+(`1.14.33`), commit `724b3ae` (set-2 helpers unchanged since `v1.1.0`). **Three runs per task in both arms**: with the kit
+(`r146`–`r154`) and without the kit (`r155`–`r163`), 30-minute (1800 s) limit per run. Cost is OpenCode's reported cost at
+OpenCode Go list prices ($0.15 input, $0.003 cached read, $0.60 output + reasoning per million tokens). Data:
+`heldout-r146-r163.csv`.
+
+Per-task averages (3 kit runs vs 3 no-kit runs; timed-out no-kit runs capped at 1800 s):
+
+| Task | With the kit (3 runs) | Without the kit (3 runs) | Time saved | Cost saved |
+|---|---|---|---|---|
+| Regions | 3/3 · 428 s, $0.052 (376, 431, 476 s) | 1/3 · 1515 s, $0.175 (1800 timeout, 1067 fail, 1678 pass) | 72% | 71% |
+| WideReport | 3/3 · 453 s, $0.052 (526, 396, 436 s) | 2/3 · 1514 s, $0.153 (1318 pass, 1423 pass, 1800 timeout) | 70% | 66% |
+| Restart | 3/3 · 275 s, $0.030 (175, 200, 451 s) | 3/3 · 676 s, $0.069 (746, 511, 771 s) | 59% | 57% |
+| **Set 2 avg / task** | **9/9 · 385 s, $0.044** | **6/9 · 1235 s, $0.132** | **69%** | **67%** |
+
+- **Large jump over 1017 in both arms:** with the kit, 1214 stayed 9/9 while dropping average time by **37%** (385 s vs 607 s)
+  and cost by **21%** ($0.044 vs $0.056), with much tighter run-to-run spread (175–526 s vs 296–1297 s). Without the kit it
+  rose from 2/6 to **6/9** (passing WideReport 2/3 and Regions 1/3 where 1017 had timed out on every attempt).
+- **Still gains hugely from the kit:** the kit took pass rate from 6/9 to 9/9 and cut average time by 69% and cost by 67%.
+  Even on `Restart`, where both arms passed 3/3, the kit cut average time by 59% (275 s vs 676 s) and cost by 57% ($0.030 vs
+  $0.069).
+- **New lowest-cost 100%-passing model on the frontier** at $0.044/task and 385 s/task — faster and cheaper than both Luna 6
+  (491 s, $0.058 at 5/9) and DeepSeek V4.1 Flash 1017 (607 s, $0.056 at 9/9), with 17–55 tool steps with the kit (54–159
+  without) and a 92–99% cache hit rate. Every log had zero references to other run tags.
 
 ## Gemini 4 Neon and Hydrogen on all nine tasks (2026-12-10 to 2026-12-11)
 
@@ -673,7 +698,7 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 
 ## Caveats
 
-- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and all held-out set 2 models (rounds 59-76, 81-98, 117-122, 129-131, 132-134, 123-128 and 135-137, plus Astra 6.3's set 2 rows in 99-116). One run
+- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and all held-out set 2 models (rounds 59-76, 81-98, 117-122, 129-131, 132-134, 123-128, 135-137 and 146-163, plus Astra 6.3's set 2 rows in 99-116). One run
   per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode dev tasks, Luna dev tasks, held-out set 1 (47-52), rounds 53-58 and 77-78. Two runs per cell: Astra 6.3 dev and set 1 (rounds 99-116) and DeepSeek V4.1 Flash 1017 no-kit set 2 (rounds 138-143). With one run,
   differences of 10-20 s, and often more, are within run-to-run variation: three repeats of one cell in set 2 spread by up to 340 s.
 - Totals and medians: the set 2 percentages are totals over all runs of an arm; the site's tables show per-cell medians

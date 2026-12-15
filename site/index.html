@@ -29,7 +29,7 @@
 </header>
 <section class="page-head">
   <div class="container">
-    <p class="kicker">Benchmarks · Nine Models · Held-out &amp; Dev Tasks</p>
+    <p class="kicker">Benchmarks · Ten Models · Held-out &amp; Dev Tasks</p>
     <div class="rule"></div>
     <h1>SSIS Agent Kit benchmarks</h1>
     <p class="lead">AI coding agents building SQL Server Integration Services projects, with and without the
@@ -94,11 +94,11 @@ told not to use memory, and the visible transcripts show no memory content or re
 
 <h2 id="opencode">Models through OpenCode</h2>
 <p class="muted">Qwen4 Max, Kimi K3.1 Pro, Gemini 4 Argon, GLM 5.4 and Grok 4.7 on the development tasks (one run per task; only
-Qwen4 Max and Kimi K3.1 Pro ran without the kit), plus <b>DeepSeek V4.1 Flash 1017</b> on <b>held-out set 2</b> (three runs per
-task with the kit in rounds 123-128 and 135-137; two runs per task without the kit in rounds 138-143, 30-minute limit).
-Costed at OpenCode's prices.</p>
+Qwen4 Max and Kimi K3.1 Pro ran without the kit), plus <b>DeepSeek V4.1 Flash 1214</b> (rounds 146-163, three runs per task and arm)
+and <b>DeepSeek V4.1 Flash 1017</b> (rounds 123-128, 135-137 with the kit; 138-143 without, two no-kit repeats) on <b>held-out set 2</b>
+(30-minute limit). Costed at OpenCode's prices.</p>
 <div class="kpis" id="ockpis"></div>
-<p class="note"><b>Development-task savings are overstated.</b> On held-out set 2, DeepSeek V4.1 Flash 1017 passed 9/9 with the kit (607 s, $0.056/task) against 2/6 without (1428 s, $0.123/task — 58% less time and 55% lower cost per task; Regions and WideReport timed out without the kit).</p>
+<p class="note"><b>Development-task savings are overstated.</b> On held-out set 2, <b>DeepSeek V4.1 Flash 1214</b> passed 9/9 with the kit (385 s, $0.044/task) against 6/9 without (1235 s, $0.132/task — 69% less time and 67% lower cost per task). The earlier <b>1017</b> release passed 9/9 with the kit (607 s, $0.056/task) against 2/6 without (1428 s, $0.123/task — 58% less time and 55% lower cost).</p>
 <div class="wrap"><table id="opencode-table"></table></div>
 
 <h2 id="all">Claude Code, Codex and OpenCode models compared on the development tasks</h2>
