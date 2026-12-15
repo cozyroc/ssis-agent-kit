@@ -42,6 +42,15 @@
 </section>
 <main>
 
+<div class="note">
+  <b>The three task sets</b>
+  <ul>
+    <li><a href="#dev">Development tasks</a> (CustomerSales, Ingest, Delta) — used to build and tune the kit, so their savings overstate what to expect on new work.</li>
+    <li><a href="#set1">Held-out Set 1</a> (Dimension, Reconcile, Change) — held out when first run on v1.0.0, then used to fix gaps it exposed (editing existing projects, Unpivot, event handlers, flat-file locales), so it is no longer unseen for later runs.</li>
+    <li><a href="#set2">Held-out Set 2</a> (Regions, WideReport, Restart) — written afterward and never used to tune the kit; this is the only truly unseen set and the basis for the 10-model comparison.</li>
+  </ul>
+</div>
+
 <h2>How a run works</h2>
 <ul>
   <li>One coding agent gets the task's written spec, a warehouse database and an empty working folder, and works on its own.</li>

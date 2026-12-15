@@ -327,6 +327,8 @@ select:focus {
   font-size: 14px;
   margin: 14px 0 16px;
 }
+.note ul { margin: 6px 0 0; }
+.note li:last-child { margin-bottom: 0; }
 
 /* Task cards (tasks.html) */
 .task {
