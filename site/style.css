@@ -369,6 +369,7 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  scroll-margin-top: 72px;
 }
 .set-head {
   background: #F4F7FA;
