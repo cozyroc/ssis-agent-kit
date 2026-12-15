@@ -1026,7 +1026,7 @@
       <p class="kicker">Skill vs no kit</p>
       <div class="rule"></div>
       <h2>Does the kit make a difference?</h2>
-      <p class="lead">Across 10 models on three unseen SSIS tasks (<a class="link" href="tasks.html#set2">read the task specs →</a>), the kit made strong models faster and cheaper and turned unreliable budget models into 100%-passing ones.</p>
+      <p class="lead">Across 10 models from OpenAI, Anthropic, Google, and DeepSeek on three unseen SSIS tasks without Visual Studio (<a class="link" href="tasks.html#set2">read the task specs →</a>), the kit made strong models faster and cheaper and turned unreliable budget models into 100%-passing ones.</p>
 
       <div class="kpi-grid">
         <div class="kpi kpi-amber">
@@ -1062,66 +1062,7 @@
     </div>
   </section>
 
-  <!-- 4. How does it work? -->
-  <section class="sec" id="how-it-works">
-    <div class="container">
-      <p class="kicker">Workflow &amp; verification</p>
-      <div class="rule"></div>
-      <h2>How does it work?</h2>
-      <p class="lead">Instead of hand-editing brittle <code>.dtsx</code> XML, your coding agent builds packages through Microsoft's SSIS object model — then executes and verifies them for real.</p>
-
-      <div class="steps-grid">
-        <div class="step-card">
-          <div class="step-top"><span class="step-n">1</span><span class="step-title">Describe the job</span></div>
-          <p class="step-desc">Give your coding agent a plain-English spec and test database.</p>
-        </div>
-        <div class="step-card">
-          <div class="step-top"><span class="step-n">2</span><span class="step-title">Skill or MCP</span></div>
-          <p class="step-desc">Recipes and tools steer the agent past common SSIS traps.</p>
-        </div>
-        <div class="step-card">
-          <div class="step-top"><span class="step-n">3</span><span class="step-title">SSIS object model</span></div>
-          <p class="step-desc">Builds a deployable <code>.ispac</code> plus optional <code>.dtproj</code> for VS.</p>
-        </div>
-        <div class="step-card amber">
-          <div class="step-top"><span class="step-n">4</span><span class="step-title">Run with dtexec</span></div>
-          <p class="step-desc">Executes the package for real on Windows SSIS.</p>
-        </div>
-        <div class="step-card">
-          <div class="step-top"><span class="step-n">5</span><span class="step-title">Verify outputs</span></div>
-          <p class="step-desc">Checks logged counts, warehouse rows and output files.</p>
-        </div>
-      </div>
-
-      <div class="two-col">
-        <div class="card card-navy-top">
-          <div>
-            <h3>Fits your existing coding agent</h3>
-            <p>Install as a shell skill, a local MCP server, or both. Works with Claude Code, Codex, OpenCode, and other MCP or shell agents.</p>
-            <p class="muted">Generates standard Microsoft SSIS projects (<code>.ispac</code> plus <code>.dtproj</code> and <code>.sln</code> on request) and can also edit, diagnose, or prepare existing projects for SSISDB.</p>
-          </div>
-          <div class="btn-row">
-            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/SKILL.md" target="_blank" rel="noopener noreferrer">Skill guide ↗</a>
-            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/mcp/README.md" target="_blank" rel="noopener noreferrer">MCP server docs ↗</a>
-          </div>
-        </div>
-
-        <div class="card">
-          <div>
-            <h3>Verified by real execution</h3>
-            <p>A clean build isn't proof on its own. The live SSIS regression suite builds and runs both Starter packages with <code>dtexec</code>, checking logged job counts and the exported CSV header and line count.</p>
-            <p class="muted">Every benchmark run is likewise graded by executing its packages and verifying actual database and file outputs.</p>
-          </div>
-          <div class="btn-row">
-            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/mcp/tests/regression.py" target="_blank" rel="noopener noreferrer">regression.py ↗</a>
-            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit#what-it-can-build" target="_blank" rel="noopener noreferrer">Supported components ↗</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 5. How the 10 models compare -->
+  <!-- 4. How the 10 models compare -->
   <section class="sec sec-alt" id="models">
     <div class="container">
       <div class="sec-head-split">
@@ -1248,6 +1189,65 @@
       <div class="m-notes">
         <span>*Averages include failed runs: DeepSeek 1214's −69% / −67% includes 3 no-kit failures (on Restart, where both arms passed 3/3, it saved 59% time and 57% cost). Harnesses differ by provider; Opus and Sonnet ran with agent memory on.</span>
         <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md" target="_blank" rel="noopener noreferrer">Full benchmark notes ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. How does it work? -->
+  <section class="sec" id="how-it-works">
+    <div class="container">
+      <p class="kicker">Workflow &amp; verification</p>
+      <div class="rule"></div>
+      <h2>How does it work?</h2>
+      <p class="lead">Instead of hand-editing brittle <code>.dtsx</code> XML, your coding agent builds packages through Microsoft's SSIS object model — then executes and verifies them for real.</p>
+
+      <div class="steps-grid">
+        <div class="step-card">
+          <div class="step-top"><span class="step-n">1</span><span class="step-title">Describe the job</span></div>
+          <p class="step-desc">Give your coding agent a plain-English spec and test database.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-top"><span class="step-n">2</span><span class="step-title">Skill or MCP</span></div>
+          <p class="step-desc">Recipes and tools steer the agent past common SSIS traps.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-top"><span class="step-n">3</span><span class="step-title">SSIS object model</span></div>
+          <p class="step-desc">Builds a deployable <code>.ispac</code> plus optional <code>.dtproj</code> for VS.</p>
+        </div>
+        <div class="step-card amber">
+          <div class="step-top"><span class="step-n">4</span><span class="step-title">Run with dtexec</span></div>
+          <p class="step-desc">Executes the package for real on Windows SSIS.</p>
+        </div>
+        <div class="step-card">
+          <div class="step-top"><span class="step-n">5</span><span class="step-title">Verify outputs</span></div>
+          <p class="step-desc">Checks logged counts, warehouse rows and output files.</p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="card card-navy-top">
+          <div>
+            <h3>Fits your existing coding agent</h3>
+            <p>Install as a shell skill, a local MCP server, or both. Works with Claude Code, Codex, OpenCode, and other MCP or shell agents.</p>
+            <p class="muted">Generates standard Microsoft SSIS projects (<code>.ispac</code> plus <code>.dtproj</code> and <code>.sln</code> on request) and can also edit, diagnose, or prepare existing projects for SSISDB.</p>
+          </div>
+          <div class="btn-row">
+            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/SKILL.md" target="_blank" rel="noopener noreferrer">Skill guide ↗</a>
+            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/mcp/README.md" target="_blank" rel="noopener noreferrer">MCP server docs ↗</a>
+          </div>
+        </div>
+
+        <div class="card">
+          <div>
+            <h3>Verified by real execution</h3>
+            <p>A clean build isn't proof on its own. The live SSIS regression suite builds and runs both Starter packages with <code>dtexec</code>, checking logged job counts and the exported CSV header and line count.</p>
+            <p class="muted">Every benchmark run is likewise graded by executing its packages and verifying actual database and file outputs.</p>
+          </div>
+          <div class="btn-row">
+            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/mcp/tests/regression.py" target="_blank" rel="noopener noreferrer">regression.py ↗</a>
+            <a class="link" href="https://github.com/cozyroc/ssis-agent-kit#what-it-can-build" target="_blank" rel="noopener noreferrer">Supported components ↗</a>
+          </div>
+        </div>
       </div>
     </div>
   </section>
