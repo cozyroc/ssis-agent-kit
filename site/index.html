@@ -1070,7 +1070,7 @@
           <p class="kicker">Model selection</p>
           <div class="rule"></div>
           <h2>How the 10 models compare</h2>
-          <p class="lead"><a class="link" href="tasks.html#set2">Held-out set 2</a> averages (skill vs no kit) across all ten evaluated models, plus four representative picks:</p>
+          <p class="lead"><a class="link" href="tasks.html#set2">Held-out set 2</a> averages (skill vs no kit) across all ten evaluated models, plus the top pick from each provider:</p>
         </div>
         <div class="btn-row">
           <a class="btn btn-primary" href="benchmark">All 10 models →</a>
@@ -1109,7 +1109,7 @@
           <div>
             <div class="m-mobile-lbl">Avg time / task (kit)</div>
             <div class="bar-top"><span>86 s</span><span class="save">−38%</span></div>
-            <div class="bar-track"><div class="bar-time" style="width:18%"></div></div>
+            <div class="bar-track"><div class="bar-time" style="width:22%"></div></div>
           </div>
           <div>
             <div class="m-mobile-lbl">Avg cost / task (kit)</div>
@@ -1131,7 +1131,7 @@
           <div>
             <div class="m-mobile-lbl">Avg time / task (kit)</div>
             <div class="bar-top"><span>139 s</span><span class="save">−52%</span></div>
-            <div class="bar-track"><div class="bar-time" style="width:28%"></div></div>
+            <div class="bar-track"><div class="bar-time" style="width:36%"></div></div>
           </div>
           <div>
             <div class="m-mobile-lbl">Avg cost / task (kit)</div>
@@ -1139,6 +1139,28 @@
             <div class="bar-track"><div class="bar-cost" style="width:26%"></div></div>
           </div>
           <div><span class="pill pill-blue">Strong cost / time balance</span></div>
+        </div>
+
+        <div class="m-row">
+          <div>
+            <div class="m-name">Gemini 4 Hydrogen</div>
+            <div class="m-sub">Antigravity · low effort</div>
+          </div>
+          <div>
+            <div class="m-mobile-lbl">Passed (no → kit)</div>
+            <div class="m-pass">9/9 → 9/9</div>
+          </div>
+          <div>
+            <div class="m-mobile-lbl">Avg time / task (kit)</div>
+            <div class="bar-top"><span>185 s</span><span class="save">−33%</span></div>
+            <div class="bar-track"><div class="bar-time" style="width:48%"></div></div>
+          </div>
+          <div>
+            <div class="m-mobile-lbl">Avg cost / task (kit)</div>
+            <div class="bar-top"><span>$0.27</span><span class="save">−45%</span></div>
+            <div class="bar-track"><div class="bar-cost" style="width:87%"></div></div>
+          </div>
+          <div><span class="pill pill-blue">Best on Google's stack</span></div>
         </div>
 
         <div class="m-row m-row-amber">
@@ -1153,7 +1175,7 @@
           <div>
             <div class="m-mobile-lbl">Avg time / task (kit)</div>
             <div class="bar-top"><span>385 s</span><span class="save">−69%*</span></div>
-            <div class="bar-track"><div class="bar-time" style="width:78%"></div></div>
+            <div class="bar-track"><div class="bar-time" style="width:100%"></div></div>
           </div>
           <div>
             <div class="m-mobile-lbl">Avg cost / task (kit)</div>
@@ -1162,32 +1184,10 @@
           </div>
           <div><span class="pill pill-amber">Lowest cost at 9/9</span></div>
         </div>
-
-        <div class="m-row m-row-muted">
-          <div>
-            <div class="m-name">Luna 6</div>
-            <div class="m-sub">Codex · low effort · 0/3 on Regions</div>
-          </div>
-          <div>
-            <div class="m-mobile-lbl">Passed (no → kit)</div>
-            <div class="m-pass">0/9 → 5/9</div>
-          </div>
-          <div>
-            <div class="m-mobile-lbl">Avg time / task (kit)</div>
-            <div class="bar-top"><span>491 s</span><span class="na">no baseline</span></div>
-            <div class="bar-track"><div class="bar-time bar-muted" style="width:100%"></div></div>
-          </div>
-          <div>
-            <div class="m-mobile-lbl">Avg cost / task (kit)</div>
-            <div class="bar-top"><span>$0.06</span><span class="na">—</span></div>
-            <div class="bar-track"><div class="bar-cost bar-muted" style="width:19%"></div></div>
-          </div>
-          <div><span class="pill pill-muted">Improved, still unreliable</span></div>
-        </div>
       </div>
 
       <div class="m-notes">
-        <span>*Averages include failed runs: DeepSeek 1214's −69% / −67% includes 3 no-kit failures (on Restart, where both arms passed 3/3, it saved 59% time and 57% cost). Harnesses differ by provider; Opus and Sonnet ran with agent memory on.</span>
+        <span>*Averages include failed runs: DeepSeek 1214's −69% / −67% includes 3 no-kit failures (on Restart, where both arms passed 3/3, it saved 59% time and 57% cost). Only Luna 6 stayed below 9/9 with the kit (0/9 → 5/9, 0/3 on Regions). Harnesses differ by provider; Opus and Sonnet ran with agent memory on.</span>
         <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md" target="_blank" rel="noopener noreferrer">Full benchmark notes ↗</a>
       </div>
     </div>
