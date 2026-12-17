@@ -512,6 +512,18 @@
     color: #526477;
     line-height: 1.5;
   }
+  .navy-note {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-left: 4px solid #E79C23;
+    border-radius: 6px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: #E8F0F8;
+  }
+  .navy-note strong { color: #FFFFFF; }
   .navy-foot {
     display: flex;
     justify-content: space-between;
@@ -1050,6 +1062,10 @@
             <div class="kpi-note">Every model with a passing baseline cost less, unlocking 9/9 reliability from $0.044/task</div>
           </div>
         </div>
+      </div>
+
+      <div class="navy-note">
+        <strong>Not every SSIS toolkit helps:</strong> The only other similar kit we tried — a fixed-pattern generator (<a class="link" href="https://github.com/samueltauil/ssis-copilot-toolkit" target="_blank" rel="noopener noreferrer">SSIS Copilot Toolkit ↗</a>) — actually hurt performance compared to using no kit at all, taking 48% longer and ~2× the tokens in our initial evaluation (1,450 s vs. 980 s with no kit, and 115 s with SSIS Agent Kit; <a class="link" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md#findings" target="_blank" rel="noopener noreferrer">details ↗</a>).
       </div>
 
       <div class="navy-foot">
