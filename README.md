@@ -11,8 +11,8 @@ See [Benchmarks](#benchmarks) for pass rates, time and cost, or [the site](https
 
 Use Windows with .NET Framework 4.8 and the SSIS feature for SQL Server 2016, 2017, 2019, 2022 or 2025
 (assemblies in the GAC and `dtexec`). Install the drivers your packages use and have a test SQL Server available for database work.
-The default is **SQL Server 2025**. For an older installation, pass `-Target 2022` or `-Target 2019` to `build.ps1`,
-or set the corresponding year in `ssis_build`'s `target`.
+Builds use the **newest SSIS installed** (the doctor marks it as the default). For another version, pass `-Target 2019`
+(or another year) to `build.ps1`, or set the year in `ssis_build`'s `target`.
 
 The following command executes downloaded code immediately, so inspect the bootstrap script first unless you trust it
 (the SHA-256 check covers only the release zip).
@@ -31,7 +31,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\web-install.ps1
 
 The installer unpacks the release under `%LOCALAPPDATA%\ssis-agent-kit\<version>`, registers both interfaces for
 recognized clients (Claude Code, Codex and OpenCode), prints settings for others and runs the doctor. Run it again to upgrade.
-Use `-Version 1.1.1` to pin a release or `-Uninstall` to remove it. You can also unpack a [release](https://github.com/cozyroc/ssis-agent-kit/releases)
+Use `-Version 1.1.2` to pin a release or `-Uninstall` to remove it. You can also unpack a [release](https://github.com/cozyroc/ssis-agent-kit/releases)
 yourself and run `scripts\install.ps1`. From a source checkout this requires the .NET SDK to build the MCP server.
 
 Check the doctor's output for your target version and drivers. To repeat the check, call `ssis_doctor` or run this from the kit folder.

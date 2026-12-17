@@ -9,7 +9,7 @@
     <AssemblyName>ssis-agent-kit-mcp</AssemblyName>
     <RootNamespace>SsisKit.Mcp</RootNamespace>
     <!-- release builds pass -p:Version=<tag without v> (scripts/package.ps1) -->
-    <Version>1.1.1</Version>
+    <Version>1.1.2</Version>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
   </PropertyGroup>
@@ -26,6 +26,7 @@
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data" />
+    <Reference Include="System.ServiceProcess" />
   </ItemGroup>
 
   <!-- The kit itself is embedded: one source of truth with the skill. -->

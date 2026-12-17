@@ -22,24 +22,10 @@ namespace SsisKit.Mcp
             { "0x80047076", " (harmless: a column is read but not used; drop it from the SELECT to silence it)" },
         };
 
-        /// <summary>The dtexec of the SSIS version that built the .ispac (read from the first package), default 17.</summary>
+        /// <summary>The dtexec of the SSIS version that built the .ispac (read from the first package), default the newest installed.</summary>
         static string DtExecFor(string ispac)
         {
-            int major = 17;
-            try
-            {
-                using (var z = System.IO.Compression.ZipFile.OpenRead(ispac))
-                {
-                    var e = z.Entries.FirstOrDefault(x => x.FullName.EndsWith(".dtsx"));
-                    if (e != null)
-                    {
-                        var head = Inspector.Text(e);
-                        var m = Regex.Match(head.Length > 4096 ? head.Substring(0, 4096) : head, "LastModifiedProductVersion=\"(\\d+)\\.");
-                        if (m.Success) major = int.Parse(m.Groups[1].Value);
-                    }
-                }
-            }
-            catch { }
+            int major = Builder.MajorOf(ispac) ?? Builder.Targets[Builder.DefaultTarget()];
             return @"C:\Program Files\Microsoft SQL Server\" + major + @"0\DTS\Binn\DTExec.exe";
         }
 
@@ -83,7 +69,7 @@ namespace SsisKit.Mcp
         static readonly Regex BuildFailed = new Regex(@"BUILD FAILED|GENERATOR EXIT CODE|GENERATOR TIMED OUT|SAVE FAILED");
 
         [McpServerTool(Name = "ssis_build")]
-        [Description("Compile your Build.cs (a C# console program: static int Main(string[] args)) together with the kit's helpers (x64, .NET Framework; SSIS 17 / SQL Server 2025 by default, target 2016-2022 for older versions) " +
+        [Description("Compile your Build.cs (a C# console program: static int Main(string[] args)) together with the kit's helpers (x64, .NET Framework; by default for the newest SSIS installed - ssis_doctor marks it - or the version given in target) " +
                      "and run it. Your program builds the project, validates every package and saves the .ispac (proj.Save). " +
                      "Returns compile errors as 'Build.cs(line,col): error ...', or the program output: VALIDATE / WARN / SAVED lines. " +
                      "Success = 'EXIT 0' and a SAVED line. The compiled generator goes to obj\\ next to Build.cs; it runs in Build.cs's folder. " +
@@ -96,11 +82,13 @@ namespace SsisKit.Mcp
                          "[\"*\"] = every package in project order - only when each package is independent and safe to run again")] string[] run_packages = null,
             [Description("Project parameter values for those runs, e.g. {\"RunDate\": \"2025-03-15\", \"OutputFolder\": \"C:\\\\out\"}")] Dictionary<string, string> parameters = null,
             [Description("After a successful build, also write the Visual Studio project into this folder")] string dtproj_folder = null,
-            [Description("SQL Server version to build for: 2025 (default), 2022, 2019, 2017 or 2016 - needs that SSIS version installed (ssis_doctor)")] string target = "2025",
+            [Description("SQL Server version to build for: 2025, 2022, 2019, 2017 or 2016 - needs that SSIS version installed. Default: the newest installed (ssis_doctor marks it)")] string target = null,
             [Description("Kill the generator (and its child processes) after this many seconds")] int timeout_seconds = 300)
         {
             string text;
-            try { text = Builder.Build(source_path, args, timeout_seconds, target); }
+            bool chosen = string.IsNullOrEmpty(target);
+            if (chosen) target = Builder.DefaultTarget();
+            try { text = (chosen ? "target SQL Server " + target + " (the newest SSIS installed; pass target to change)\n" : "") + Builder.Build(source_path, args, timeout_seconds, target); }
             catch (Exception e) { text = "BUILD FAILED: " + e.Message; }
             bool failed = BuildFailed.IsMatch(text);
             var saved = Regex.Match(text, @"^SAVED (.+?\.ispac)", RegexOptions.Multiline);
@@ -125,7 +113,7 @@ namespace SsisKit.Mcp
                 sb.AppendLine().AppendLine("=== ssis_write_dtproj");
                 try
                 {
-                    var d = DtprojWriter.Write(ispac, Path.GetFullPath(dtproj_folder), "SQLServer" + (target ?? "2025"));
+                    var d = DtprojWriter.Write(ispac, Path.GetFullPath(dtproj_folder), "SQLServer" + target);
                     sb.Append(d); failed |= d.Contains("INCONSISTENT");
                 }
                 catch (Exception e) { sb.AppendLine("DTPROJ FAILED: " + e.Message); failed = true; }
@@ -239,11 +227,13 @@ namespace SsisKit.Mcp
         public static CallToolResult WriteDtproj(
             [Description("Absolute path of the .ispac")] string ispac,
             [Description("Project folder to write (created if missing)")] string folder,
-            [Description("TargetServerVersion, e.g. SQLServer2019, SQLServer2022, SQLServer2025")] string target = "SQLServer2025")
+            [Description("TargetServerVersion, e.g. SQLServer2019, SQLServer2022, SQLServer2025. Default: the SSIS version that built the .ispac")] string target = null)
         {
             try
             {
-                var text = DtprojWriter.Write(Path.GetFullPath(ispac), Path.GetFullPath(folder), target);
+                ispac = Path.GetFullPath(ispac);
+                if (string.IsNullOrEmpty(target)) target = "SQLServer" + (Builder.TargetOf(ispac) ?? "2025");
+                var text = DtprojWriter.Write(ispac, Path.GetFullPath(folder), target);
                 return Result(text, text.Contains("INCONSISTENT"));
             }
             catch (Exception e) { return Result("DTPROJ FAILED: " + e.Message, true); }

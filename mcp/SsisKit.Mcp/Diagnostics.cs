@@ -3,7 +3,9 @@ using System.Data.SqlClient;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.ServiceProcess;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace SsisKit.Mcp
@@ -18,15 +20,13 @@ namespace SsisKit.Mcp
             void Report(string level, string what, string detail) { if (level == "FAIL") fails++; sb.AppendLine(string.Format("{0,-4} {1,-26} {2}", level, what, detail)); }
             Report("OK", "SSIS Agent Kit", "MCP server " + Program.KitVersion + " (" + System.AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\') + ")");
 
-            const string gac = @"C:\Windows\Microsoft.NET\assembly";
             bool any = false;
+            var defaultTarget = Builder.DefaultTarget();
             foreach (var kv in Builder.Targets)
             {
-                var v = @"\v4.0_" + kv.Value + @".0.0.0__89845dcd8080cc91";
-                bool asm = Directory.Exists(gac + @"\GAC_MSIL\Microsoft.SqlServer.ManagedDTS" + v) && Directory.Exists(gac + @"\GAC_MSIL\Microsoft.SqlServer.DTSPipelineWrap" + v)
-                           && Directory.Exists(gac + @"\GAC_64\Microsoft.SqlServer.DTSRuntimeWrap" + v);
-                bool dt = File.Exists(@"C:\Program Files\Microsoft SQL Server\" + kv.Value + @"0\DTS\Binn\DTExec.exe");
-                if (asm && dt) { Report("OK", "SSIS " + kv.Value + " (SQL Server " + kv.Key + ")", "ssis_build target \"" + kv.Key + "\"; dtexec " + kv.Value + "0 x64"); any = true; }
+                bool asm = Builder.HasAssemblies(kv.Value), dt = Builder.HasDtexec(kv.Value);
+                var mark = kv.Key == defaultTarget ? " (default)" : "";
+                if (asm && dt) { Report("OK", "SSIS " + kv.Value + " (SQL Server " + kv.Key + ")", "ssis_build target \"" + kv.Key + "\"" + mark + "; dtexec " + kv.Value + "0 x64"); any = true; }
                 else if (asm || dt) Report("WARN", "SSIS " + kv.Value + " (SQL Server " + kv.Key + ")", "partial: assemblies=" + asm + " dtexec=" + dt + " - install the SSIS feature of SQL Server " + kv.Key + " to use this target");
             }
             if (!any) Report("FAIL", "SSIS", "no complete SSIS installation (x64 assemblies + dtexec) - install Integration Services from SQL Server setup");
@@ -51,7 +51,32 @@ namespace SsisKit.Mcp
                     }
                 }
             }
-            catch (Exception e) { Report("FAIL", "SQL Server " + server, "cannot connect with Windows authentication: " + e.GetBaseException().Message); }
+            catch (Exception e)
+            {
+                // The default localhost is only a guess: builds need no server, and the databases may be on another machine. A server
+                // someone named must work. Say what is installed locally (a container or tunnel on localhost has no Windows service).
+                bool local = Regex.IsMatch(server ?? "", @"^(localhost|\.|\(local\))$", RegexOptions.IgnoreCase);
+                var why = "cannot connect with Windows authentication: " + e.GetBaseException().Message;
+                if (local)
+                {
+                    ServiceController[] all = null;
+                    try   // if the services cannot be read, keep the connection error
+                    {
+                        all = ServiceController.GetServices();
+                        var defaultInstance = all.FirstOrDefault(s => s.ServiceName.Equals("MSSQLSERVER", StringComparison.OrdinalIgnoreCase));
+                        var named = all.Where(s => s.ServiceName.StartsWith("MSSQL$", StringComparison.OrdinalIgnoreCase)).Select(s => @"localhost\" + s.ServiceName.Substring(6)).ToList();
+                        if (defaultInstance == null && named.Count == 0)
+                            why = "no local SQL Server instance installed - builds work without one; for packages and sql_query that use a database, pass their server";
+                        else if (defaultInstance == null)
+                            why = "no default instance on this machine; named instance(s): " + string.Join(", ", named) + " - pass server with one of them";
+                        else if (defaultInstance.Status != ServiceControllerStatus.Running)
+                            why = "the local SQL Server service (MSSQLSERVER) is " + defaultInstance.Status + " - start it, or pass server <host>";
+                    }
+                    catch { }
+                    finally { if (all != null) foreach (var s in all) s.Dispose(); }
+                }
+                Report(local ? "WARN" : "FAIL", "SQL Server " + server, why);
+            }
 
             var sep = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
             if (sep != ".") Report("OK", "locale", "decimal separator is '" + sep + "' - the kit writes files with LocaleID 1033; set it yourself on anything built without the kit");

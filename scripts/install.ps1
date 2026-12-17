@@ -78,16 +78,28 @@ if (-not $NoMcp) {
   # Entries under former names are removed too.
   $remove = @($server) + $legacy
 
-  # Claude Code (its CLI writes to stderr when the server is missing; with ErrorActionPreference=Stop PowerShell 5.1 would abort on that)
-  if (Get-Command claude -ErrorAction SilentlyContinue) {
+  # Claude Code (its CLI writes to stderr when the server is missing; with ErrorActionPreference=Stop PowerShell 5.1 would abort on that).
+  # The claude CLI is often installed but not on PATH (native installer, npm): look in its usual folders too.
+  $claude = Get-Command claude -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.exe', '.cmd', '.bat' } |
+    Select-Object -First 1 -ExpandProperty Source   # not claude.ps1 (execution policy) or an extensionless shell shim
+  if (-not $claude) {
+    $claude = @("$HOME\.local\bin\claude.exe", "$env:APPDATA\npm\claude.cmd", "$HOME\.claude\local\claude.exe") |
+      Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+  }
+  $claudeAdd = "claude mcp add --scope user $server -- `"$exe`""
+  if (-not $claude -and (Test-Path "$HOME\.claude")) {
+    if ($Uninstall) { Say 'claude' "claude CLI not found - if Claude Code has the MCP server, run: claude mcp remove --scope user $server" }
+    else { Say 'claude' "claude CLI not found - to register the MCP server with Claude Code, run: $claudeAdd" }
+  }
+  if ($claude) {
     $ErrorActionPreference = 'Continue'
     foreach ($n in $remove) {
-      & claude mcp get $n 2>&1 | Out-Null
-      if ($LASTEXITCODE -eq 0) { & claude mcp remove -s user $n 2>&1 | Out-Null; if ($Uninstall -or $n -ne $server) { Say 'claude' "MCP '$n' removed" } }
+      $LASTEXITCODE = 1; & $claude mcp get $n 2>&1 | Out-Null   # reset: a claude that fails to start leaves the last exit code
+      if ($LASTEXITCODE -eq 0) { $LASTEXITCODE = 1; & $claude mcp remove -s user $n 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0 -and ($Uninstall -or $n -ne $server)) { Say 'claude' "MCP '$n' removed" } }
     }
     if (-not $Uninstall) {
-      & claude mcp add-json -s user $server ('{"type":"stdio","command":"' + $jsonExe + '"}').Replace('"', '\"') 2>&1 | Out-Null
-      if ($LASTEXITCODE -eq 0) { Say 'claude' "MCP registered (user scope): $exe" } else { Say 'claude' "FAILED to register - run: claude mcp add-json -s user $server ..." }
+      $LASTEXITCODE = 1; & $claude mcp add-json -s user $server ('{"type":"stdio","command":"' + $jsonExe + '"}').Replace('"', '\"') 2>&1 | Out-Null
+      if ($LASTEXITCODE -eq 0) { Say 'claude' "MCP registered (user scope): $exe" } else { Say 'claude' "FAILED to register - run: $claudeAdd" }
     }
     $ErrorActionPreference = 'Stop'
   }

@@ -1279,7 +1279,7 @@
       <div class="prereq-list">
         <div class="prereq-item">
           <span class="prereq-title">Windows &amp; SSIS runtime</span>
-          .NET Framework 4.8 and the SQL Server SSIS feature (targets 2016–2025, default <strong>2025</strong>) with <code>dtexec</code>.
+          .NET Framework 4.8 and the SQL Server SSIS feature (targets 2016–2025, default: the <strong>newest installed</strong>) with <code>dtexec</code>.
         </div>
         <div class="prereq-item">
           <span class="prereq-title">Database &amp; drivers</span>
@@ -1316,7 +1316,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\web-install.ps1 -NoSkill</
           <div>
             <h3>1. Automatic agent registration</h3>
             <p>Unpacks under <code class="wrap-code">%LOCALAPPDATA%\ssis-agent-kit\&lt;version&gt;</code>, configures <strong>Claude Code</strong>, <strong>Codex</strong>, and <strong>OpenCode</strong>, and prints settings for other agents.</p>
-            <p class="muted">Targeting SQL Server 2022 or earlier? Pass <code>-Target 2022</code> (or <code>2019</code> / <code>2017</code> / <code>2016</code>) to <code>build.ps1</code>, or set <code>target</code> in <code>ssis_build</code>.</p>
+            <p class="muted">Builds use the newest SSIS installed. For another version, pass <code>-Target 2019</code> (or another year) to <code>build.ps1</code>, or set <code>target</code> in <code>ssis_build</code>.</p>
           </div>
         </div>
 

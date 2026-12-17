@@ -4,13 +4,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace SsisKit.Mcp
 {
-    /// <summary>Compiles Build.cs + SsisKit.cs in-process with Roslyn (x64, .NET Framework, SSIS 17) and runs the result.</summary>
+    /// <summary>Compiles Build.cs + SsisKit.cs in-process with Roslyn (x64, .NET Framework, the SSIS version of the target) and runs the result.</summary>
     static class Builder
     {
         const string Gac = @"C:\Windows\Microsoft.NET\assembly";
@@ -18,6 +19,43 @@ namespace SsisKit.Mcp
 
         /// <summary>SQL Server version -> SSIS major version (assemblies v{major}.0.0.0, dtexec in {major}0\DTS\Binn).</summary>
         public static readonly Dictionary<string, int> Targets = new Dictionary<string, int> { { "2016", 13 }, { "2017", 14 }, { "2019", 15 }, { "2022", 16 }, { "2025", 17 } };
+
+        public static bool HasAssemblies(int major) => SsisRefs(major).All(File.Exists);
+        public static bool HasDtexec(int major) => File.Exists(@"C:\Program Files\Microsoft SQL Server\" + major + @"0\DTS\Binn\DTExec.exe");
+
+        /// <summary>The target used when none is given: the newest SQL Server version whose SSIS can build and run
+        /// (assemblies + dtexec), else the newest that can build, else 2025. Same rule as scripts\targets.ps1.</summary>
+        public static string DefaultTarget()
+        {
+            var newest = Targets.OrderByDescending(kv => kv.Value).ToList();
+            return newest.Where(kv => HasAssemblies(kv.Value) && HasDtexec(kv.Value)).Select(kv => kv.Key).FirstOrDefault()
+                ?? newest.Where(kv => HasAssemblies(kv.Value)).Select(kv => kv.Key).FirstOrDefault()
+                ?? "2025";
+        }
+
+        /// <summary>The SSIS major version that built an .ispac (its first package's LastModifiedProductVersion), or null.</summary>
+        public static int? MajorOf(string ispac)
+        {
+            try
+            {
+                using (var z = System.IO.Compression.ZipFile.OpenRead(ispac))
+                {
+                    var e = z.Entries.FirstOrDefault(x => x.FullName.EndsWith(".dtsx", StringComparison.OrdinalIgnoreCase));
+                    if (e == null) return null;
+                    var head = Inspector.Text(e);
+                    var m = Regex.Match(head.Length > 4096 ? head.Substring(0, 4096) : head, "LastModifiedProductVersion=\"(\\d+)\\.");
+                    return m.Success ? int.Parse(m.Groups[1].Value) : (int?)null;
+                }
+            }
+            catch { return null; }
+        }
+
+        /// <summary>The SQL Server version that built an .ispac ("2019"), or null.</summary>
+        public static string TargetOf(string ispac)
+        {
+            var major = MajorOf(ispac);
+            return major == null ? null : Targets.Where(kv => kv.Value == major).Select(kv => kv.Key).FirstOrDefault();
+        }
 
         static string[] SsisRefs(int major)
         {
@@ -46,9 +84,10 @@ namespace SsisKit.Mcp
             }
         }
 
-        public static string Build(string sourcePath, string[] args, int timeoutSeconds, string target = "2025")
+        public static string Build(string sourcePath, string[] args, int timeoutSeconds, string target = null)
         {
-            if (!Targets.TryGetValue(target ?? "2025", out int major)) return "BUILD FAILED: unknown target '" + target + "' - use one of " + string.Join(", ", Targets.Keys);
+            if (string.IsNullOrEmpty(target)) target = DefaultTarget();
+            if (!Targets.TryGetValue(target, out int major)) return "BUILD FAILED: unknown target '" + target + "' - use one of " + string.Join(", ", Targets.Keys);
             var sb = new StringBuilder();
             sourcePath = Path.GetFullPath(sourcePath);
             if (!File.Exists(sourcePath)) return "BUILD FAILED: file not found: " + sourcePath;
@@ -153,7 +192,7 @@ internal static class SsisKitUtf8Init
                     Directory.CreateDirectory(dir);
                     var src = Path.Combine(dir, "Warmup.cs");
                     File.WriteAllText(src, WarmupSource);
-                    var target = Targets.Keys.Reverse().FirstOrDefault(t => SsisRefs(Targets[t]).All(File.Exists)) ?? "2025";
+                    var target = DefaultTarget();
                     Build(src, new[] { Path.Combine(dir, "out") }, 120, target);
                     try { Directory.Delete(dir, true); } catch { }
                 }

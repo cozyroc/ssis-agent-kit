@@ -1,4 +1,4 @@
-## Module: troubleshooting, older SQL Server
+## Module: troubleshooting, other SQL Server versions
 
 **When a build or run fails without a clear message**
 - `powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/doctor.ps1` checks SSIS versions, compiler, OLE DB driver and SQL Server.
@@ -15,7 +15,7 @@
   `CONVERT(varchar(max), CAST(Name AS varbinary(max)), 2)`.
 - Object names may not contain `. \ / : [ ] " * ? < > |` (`dw.Product` is invalid as a task name); the kit replaces them with spaces.
 
-**Older SQL Server**: `build.ps1 -Target 2019` (or 2016/2017/2022) builds with that version's SSIS assemblies (they must be installed -
+**Another SQL Server version**: builds use the newest SSIS installed; `build.ps1 -Target 2019` (or 2016/2017/2022/2025) builds with that version's SSIS assemblies (they must be installed -
 `doctor.ps1` lists them); `run.ps1` then picks the matching dtexec and `-Dtproj` writes the matching `TargetServerVersion`.
 
 **Changing an existing package or project** (not generated from your `Build.cs`): `<kit>/ref/existing.md` - open it with

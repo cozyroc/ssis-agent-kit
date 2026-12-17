@@ -2,17 +2,23 @@
 and Project.params, and writes <Name>.dtproj (+ .database and .sln) in the layout VS 2026/SSDT saves.
 The .dtproj embeds the .ispac's own @Project.manifest, so package IDs/versions are consistent by construction.
 
-Usage: python -I dtproj.py <path\\Project.ispac> <project folder> [--target SQLServer2025]
+Usage: python -I dtproj.py <path\\Project.ispac> <project folder> [--target SQLServer2019]
 """
 import argparse, html, os, re, sys, urllib.parse, uuid, zipfile
 import xml.etree.ElementTree as ET
 
 ap = argparse.ArgumentParser()
 ap.add_argument("ispac"); ap.add_argument("folder")
-ap.add_argument("--target", default="SQLServer2025", help="TargetServerVersion, e.g. SQLServer2019, SQLServer2022, SQLServer2025")
+ap.add_argument("--target", help="TargetServerVersion, e.g. SQLServer2019, SQLServer2022, SQLServer2025 "
+                                   "(default: the SSIS version that built the .ispac, else SQLServer2025)")
 a = ap.parse_args()
 
 z = zipfile.ZipFile(a.ispac)
+if not a.target:
+    years = {13: "2016", 14: "2017", 15: "2019", 16: "2022", 17: "2025"}
+    first = next((i for i in z.infolist() if i.filename.lower().endswith(".dtsx")), None)
+    m = re.search(rb'LastModifiedProductVersion="(\d+)\.', z.read(first)[:4096]) if first else None
+    a.target = "SQLServer" + years.get(int(m.group(1)) if m else 0, "2025")
 manifest = z.read("@Project.manifest").decode("utf-8-sig")
 S = "{www.microsoft.com/SqlServer/SSIS}"
 if "<!DOCTYPE" in manifest: sys.exit("invalid project manifest")

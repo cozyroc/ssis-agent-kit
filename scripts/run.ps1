@@ -20,16 +20,19 @@ param(
 )
 $Ispac = (Resolve-Path $Ispac).Path
 # use the dtexec of the SSIS version that built the project (a 2019 project runs with the 2019 dtexec)
-$major = @{ '2016' = 13; '2017' = 14; '2019' = 15; '2022' = 16; '2025' = 17 }[$Target]
+. (Join-Path $PSScriptRoot 'targets.ps1')
+$major = if ($Target) { $SsisTargets[$Target] } else { $null }
 if (-not $major) {
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $z = [IO.Compression.ZipFile]::OpenRead($Ispac)
   try {
     $e = $z.Entries | Where-Object { $_.FullName -like '*.dtsx' } | Select-Object -First 1
-    $r = New-Object IO.StreamReader($e.Open()); $head = New-Object char[] 4096; [void]$r.Read($head, 0, 4096); $r.Close()
-    if ((-join $head) -match 'LastModifiedProductVersion="(\d+)\.') { $major = [int]$Matches[1] }
+    if ($e) {
+      $r = New-Object IO.StreamReader($e.Open()); $head = New-Object char[] 4096; [void]$r.Read($head, 0, 4096); $r.Close()
+      if ((-join $head) -match 'LastModifiedProductVersion="(\d+)\.') { $major = [int]$Matches[1] }
+    }
   } finally { $z.Dispose() }
-  if (-not $major) { $major = 17 }
+  if (-not $major) { $major = $SsisTargets[(Get-SsisDefaultTarget)] }
 }
 $dtexec = "C:\Program Files\Microsoft SQL Server\${major}0\DTS\Binn\DTExec.exe"
 if (-not (Test-Path $dtexec)) { throw "dtexec for SSIS $major not found: $dtexec (scripts\doctor.ps1 lists what is installed)" }

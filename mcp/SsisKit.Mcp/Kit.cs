@@ -34,7 +34,7 @@ namespace SsisKit.Mcp
 
         public const string Instructions =
 @"ssis-agent-kit: create, change, diagnose and deploy SSIS projects in C# with the kit's helpers over the SSIS object model -
-SQL Server 2025 (SSIS 17) by default, 2016-2022 with ssis_build target. Never open or run Visual Studio / devenv.
+SQL Server 2016-2025: ssis_build uses the newest SSIS installed (ssis_doctor marks it) unless target names another. Never open or run Visual Studio / devenv.
 Start with ssis_guide (once): it says which workflow fits (new project, change a generated or an existing project, diagnose a
 failure, deploy) and what to know first. New project: sql_query for the schemas you touch, one Build.cs (C# console program,
 static int Main) from an example, ssis_build until it exits 0 with a SAVED line, ssis_run the entry-point packages with real
@@ -76,7 +76,7 @@ too - one round trip instead of four. It stops at the first failure and says whi
 project order: use it only when each package is independent - a child run on its own gets no values from its parent, and a
 package that moves files or truncates tables does that again on every run. Leave `run_packages` out while fixing build errors.
 Compile errors on kit calls come with a `HINT:` saying where the method is defined and what to call it on.
-Older SQL Server: `ssis_build` with `target` ""2019"" (or 2016/2017/2022) builds with that SSIS version; `ssis_run` picks the matching dtexec.
+Another SQL Server version: `ssis_build` uses the newest SSIS installed; `target` ""2019"" (or 2016/2017/2022/2025) builds with that SSIS version; `ssis_run` picks the matching dtexec.
 New machine, or failures with no visible cause: `ssis_doctor`.
 
 Tool arguments (exact names):
@@ -118,7 +118,7 @@ Tool arguments (exact names):
                  .Replace("run with dtexec `/F`", "run with dtexec `/F`")
                  .Replace("`build`-style validate", "validate")
                  .Replace("`powershell -NoProfile -ExecutionPolicy Bypass -File <kit>/scripts/doctor.ps1` checks", "`ssis_doctor` checks")
-                 .Replace("`build.ps1 -Target 2019` (or 2016/2017/2022)", "`ssis_build` with `target` \"2019\" (or 2016/2017/2022)")
+                 .Replace("`build.ps1 -Target 2019` (or 2016/2017/2022/2025)", "`ssis_build` with `target` \"2019\" (or 2016/2017/2022/2025)")
                  .Replace("`run.ps1` then picks", "`ssis_run` then picks")
                  .Replace("`doctor.ps1` lists them", "`ssis_doctor` lists them")
                  .Replace("`-Dtproj` writes", "`ssis_write_dtproj` writes")

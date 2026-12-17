@@ -6,8 +6,8 @@ description: Create, change, run and debug SQL Server Integration Services (SSIS
 # SSIS Agent Kit
 
 Build and change SSIS projects **in C#** with the kit's helper library `<kit>/lib/SsisKit.cs` (`<kit>` = this skill's folder), thin
-helpers over Microsoft's SSIS object model. **Never open or run Visual Studio / devenv.** Targets SQL Server 2025 (SSIS 17) by
-default; for 2016, 2017, 2019 or 2022 add `-Target <year>` to `build.ps1`. This file and `<kit>/ref/` cover the API, so start there.
+helpers over Microsoft's SSIS object model. **Never open or run Visual Studio / devenv.** Builds for the newest SSIS
+installed (`doctor.ps1` marks it); for another version add `-Target <year>` (2016-2025) to `build.ps1`. This file and `<kit>/ref/` cover the API, so start there.
 When they do not answer something (a signature, what a helper sets, a component without a helper), search `SsisKit.cs` for that
 method rather than reading it whole, or call the object model directly in your program. If command output is cut off, re-run it
 narrower instead of stopping.
@@ -38,7 +38,7 @@ say and a guess could change files or data you were not asked to touch, ask.
 - `<kit>/ref/connections.md` - ADO.NET and ODBC
 - `<kit>/ref/transforms.md` - Union All, Merge Join, Unpivot, Slowly Changing Dimension, OLE DB Command, components without a helper
 - `<kit>/ref/existing.md` - **changing an existing project or package** (made elsewhere): open it, edit in place, keep IDs and names
-- `<kit>/ref/troubleshooting.md` - failures without a clear message, dtexec, sqlcmd, older SQL Server
+- `<kit>/ref/troubleshooting.md` - failures without a clear message, dtexec, sqlcmd, other SQL Server versions
 
 ## Workflow
 

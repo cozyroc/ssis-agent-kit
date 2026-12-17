@@ -1,5 +1,33 @@
 # Changes
 
+## 1.1.2 (2026-12-17)
+
+Install and first-run fixes from a test on a machine with only SQL Server 2016's SSIS and no local SQL Server.
+
+**Changed default**
+- **Builds use the newest SSIS installed** when no target is given (`build.ps1 -Target`, `ssis_build` `target`), instead of
+  always 2025. The newest version with both assemblies and `dtexec` wins, else the newest with assemblies, else 2025, as before.
+  `build.ps1` and `ssis_build` print the target they chose; the doctor marks it `(default)` and no longer warns that 2025 is
+  missing. Pass a target to build for another version, as before.
+- Writing the Visual Studio project (`dtproj.py`, `ssis_write_dtproj`) without a target takes the version that built the
+  `.ispac` (before, `SQLServer2025`). `ssis_build` with `dtproj_folder` and no target writes the version it chose.
+  `run.ps1` and `ssis_run` still use the `dtexec` of the version that built the `.ispac`.
+
+**Installer**
+- Claude Code: the installer finds the `claude` command on PATH or where its installers put it (`~\.local\bin`, npm,
+  `~\.claude\local`). When it cannot, it prints the exact `claude mcp add --scope user ssis-agent-kit -- "<exe>"` command
+  instead of skipping Claude Code without a word.
+
+**Doctor** (`doctor.ps1` and `ssis_doctor`)
+- SQL Server on the default `localhost`: when the connection fails, the doctor says whether no local instance is installed, only
+  named instances are (and which), or the service is stopped, and reports a WARN instead of a FAIL: builds need no server, and
+  the databases can be elsewhere (`-Server`). A server you name still FAILs when it cannot connect.
+- Python: the Microsoft Store shortcut no longer passes as Python. The doctor runs Python and needs Python 3; otherwise it
+  WARNs (the MCP server needs no Python), naming the Store shortcut when that is what it found.
+
+**Benchmarks** (not part of the release zip)
+- No benchmark ran on 1.1.2. The benchmark machine has SSIS 2025 installed, so its default target is unchanged.
+
 ## 1.1.1 (2026-12-17)
 
 Fixes since 1.1.0 (`35e86c5`). No change to the helpers' API or the workflow.

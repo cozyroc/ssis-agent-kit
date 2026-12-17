@@ -19,14 +19,16 @@ param(
   [string[]]$Run = @(),          # packages to run after a successful build, in order; * = every package in project order
   [string[]]$Param = @(),        # project parameter values for those runs: Name=Value[,Name=Value...]
   [string]$Dtproj,               # also write the Visual Studio project into this folder
-  [ValidateSet('2016', '2017', '2019', '2022', '2025')][string]$Target = '2025',
+  [ValidateSet('', '2016', '2017', '2019', '2022', '2025')][string]$Target = '',   # default: the newest SSIS installed (doctor.ps1 marks it)
   [Parameter(ValueFromRemainingArguments = $true)][string[]]$ProgramArgs
 )
 $ErrorActionPreference = 'Stop'
 $Run = @($Run | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })   # powershell -File passes 'A,B' as one string
 $kit = Join-Path $PSScriptRoot '..\lib\SsisKit.cs' | Resolve-Path
 $Source = Resolve-Path $Source
-$major = @{ '2016' = 13; '2017' = 14; '2019' = 15; '2022' = 16; '2025' = 17 }[$Target]
+. (Join-Path $PSScriptRoot 'targets.ps1')
+if (-not $Target) { $Target = Get-SsisDefaultTarget; Write-Host "target SQL Server $Target (the newest SSIS installed; -Target to change)" }
+$major = $SsisTargets[$Target]
 
 # Roslyn csc (modern C#). The .NET Framework csc only supports C# 5 and will reject the kit.
 # This only borrows the compiler binary that ships inside the Visual Studio folder; it never starts Visual Studio.
