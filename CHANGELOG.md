@@ -1,5 +1,27 @@
 # Changes
 
+## 1.1.1 (2026-12-17)
+
+Fixes since 1.1.0 (`35e86c5`). No change to the helpers' API or the workflow.
+
+**Kit**
+- `SsisProject.Open` on a `.dtproj` reads the project manifest with its namespace: it takes only the packages and connection
+  managers the manifest lists and keeps their `SSIS:EntryPoint` flags (1.1.0 dropped them). A folder without a `.dtproj` still
+  takes every `.dtsx` and `.conmgr` file. `ref/existing.md` updated to match.
+- `inspect.py` and `ssis_inspect` redact credentials (passwords, keys, tokens, shared access signatures) in connection strings
+  and property expressions, and values marked sensitive.
+- `dtproj.py` and `ssis_write_dtproj` check the `.ispac` manifest against its files before writing anything (missing, extra or
+  duplicate members, unsafe names) and escape names written into the project XML.
+
+**Installer**
+- `web-install.ps1` no longer deletes the version it has just installed when the install folder is given as an 8.3 short path,
+  and has more checks (tests in `scripts/tests/web-install.tests.ps1`). The release zip no longer ships `scripts/tests`.
+
+**Benchmarks** (not part of the release zip)
+- Rounds 117 onward (Sol 6.2 and both DeepSeek V4.1 Flash models on held-out set 2, the third Astra 6.3 set 2 repeat) ran on
+  the kit files of this release (kit unchanged since `a0b38ed`). Earlier rounds measured 1.1.0 or earlier, among them held-out
+  set 2 on Luna 6 and Terra 6.1 (rounds 81-98), Astra 6.3 on all nine tasks (99-116) and the Gemini 4 runs.
+
 ## 1.1.0 (2026-12-08)
 
 Everything since 1.0.0 (`b65de66`, 2026-12-03).

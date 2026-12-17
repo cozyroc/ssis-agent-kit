@@ -31,7 +31,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\web-install.ps1
 
 The installer unpacks the release under `%LOCALAPPDATA%\ssis-agent-kit\<version>`, registers both interfaces for
 recognized clients (Claude Code, Codex and OpenCode), prints settings for others and runs the doctor. Run it again to upgrade.
-Use `-Version 1.1.0` to pin a release or `-Uninstall` to remove it. You can also unpack a [release](https://github.com/cozyroc/ssis-agent-kit/releases)
+Use `-Version 1.1.1` to pin a release or `-Uninstall` to remove it. You can also unpack a [release](https://github.com/cozyroc/ssis-agent-kit/releases)
 yourself and run `scripts\install.ps1`. From a source checkout this requires the .NET SDK to build the MCP server.
 
 Check the doctor's output for your target version and drivers. To repeat the check, call `ssis_doctor` or run this from the kit folder.
