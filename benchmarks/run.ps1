@@ -56,6 +56,11 @@ function Sql([string]$db, [string]$query) {
   $cn = New-Object System.Data.SqlClient.SqlConnection("Data Source=$Server;Initial Catalog=$db;Integrated Security=SSPI")
   $cn.Open(); try { foreach ($batch in ($query -split '(?m)^\s*GO\s*$')) { if ($batch.Trim()) { $c = $cn.CreateCommand(); $c.CommandTimeout = 300; $c.CommandText = $batch; [void]$c.ExecuteNonQuery() } } } finally { $cn.Close() }
 }
+function Stop-Tree($proc) {   # stop an agent and its children; a child that cannot be stopped (taskkill exit 128/255) must not end the round
+  $ErrorActionPreference = 'Continue'   # PowerShell 5.1 turns native stderr into a terminating error under 'Stop'
+  & taskkill /T /F /PID $proc.Id 2>&1 | Out-Null
+  if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+}
 function Short($m) {   # gpt-6.2-astra -> astra62, claude-sonnet-5-5 -> sonnet55
   $m = ($m -split '/')[-1]   # opencode-go/glm-5.4 -> glm-5.4
   $parts = $m -split '[-_.]' | Where-Object { $_ -and $_ -notin 'gpt', 'claude' }
@@ -197,7 +202,7 @@ if ($Step -in 'all', 'run') {
         }
         foreach ($x in $procs | Where-Object { -not $_.P.HasExited }) {
           if (((Get-Date) - $x.Start).TotalSeconds -gt $TimeLimit) {
-            & taskkill /T /F /PID $x.P.Id 2>&1 | Out-Null
+            Stop-Tree $x.P
             $results[$x.Run.Tag] = @{ status = 'timeout'; seconds = $TimeLimit; memory = $x.Memory }
             Write-Host "stopped $($x.Run.Tag) at the $TimeLimit s limit"
           }
@@ -210,7 +215,7 @@ if ($Step -in 'all', 'run') {
     }
   } finally {
     # on any failure or interrupt: stop every agent still running (no paid run may continue unwatched), then restore the skill
-    foreach ($p in $launched) { if (-not $p.HasExited) { & taskkill /T /F /PID $p.Id 2>&1 | Out-Null } }
+    foreach ($p in $launched) { if (-not $p.HasExited) { Stop-Tree $p } }
     Unpark
   }
   $results | ConvertTo-Json | Set-Content (Join-Path $Bench "$Round-status.json") -Encoding utf8
