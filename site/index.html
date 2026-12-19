@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SSIS Agent Kit</title>
-<meta name="description" content="Build, run, and inspect standard Microsoft SSIS projects with your AI coding agent. Real Visual Studio 2026 captures, ten-model benchmarks, and Windows install guide.">
+<meta name="description" content="Build, run, and inspect standard Microsoft SSIS projects with your AI coding agent. Real Visual Studio 2026 captures, eleven-model benchmarks, and Windows install guide.">
 <meta property="og:title" content="SSIS Agent Kit — Build Real Microsoft SSIS Projects with AI Coding Agents">
 <meta property="og:description" content="Open-source toolkit that lets AI coding agents build, validate, and execute standard Microsoft SSIS packages with dtexec and Visual Studio output.">
 <meta property="og:type" content="website">
@@ -1038,21 +1038,21 @@
       <p class="kicker">Skill vs no kit</p>
       <div class="rule"></div>
       <h2>Does the kit make a difference?</h2>
-      <p class="lead">Across 10 models from OpenAI, Anthropic, Google, and DeepSeek on three unseen SSIS tasks without Visual Studio (<a class="link" href="tasks.html#set2">read the task specs →</a>), the kit made strong models faster and cheaper and turned unreliable budget models into 100%-passing ones.</p>
+      <p class="lead">Across 11 models from OpenAI, Anthropic, Google, and DeepSeek on three unseen SSIS tasks without Visual Studio (<a class="link" href="tasks.html#set2">read the task specs →</a>), the kit made strong models faster and cheaper and turned unreliable budget models into 100%-passing ones.</p>
 
       <div class="kpi-grid">
         <div class="kpi kpi-amber">
-          <div class="kpi-val">6 → 9</div>
+          <div class="kpi-val">7 → 10</div>
           <div>
-            <div class="kpi-lbl">of 10 models pass every run</div>
-            <div class="kpi-note">86/90 runs passed with the kit vs 70/87 without — every model with failures improved</div>
+            <div class="kpi-lbl">of 11 models pass every run</div>
+            <div class="kpi-note">95/99 runs passed with the kit vs 79/96 without — every model with failures improved</div>
           </div>
         </div>
         <div class="kpi">
-          <div class="kpi-val">16–69%</div>
+          <div class="kpi-val">0–69%</div>
           <div>
             <div class="kpi-lbl">faster per task</div>
-            <div class="kpi-note">Across all 9 models with a passing baseline — 16–45% faster even on flagship models</div>
+            <div class="kpi-note">Across all 10 models with a passing baseline — 16–45% on flagship models; Gemini Helium, already fast without the kit, was no faster with it</div>
           </div>
         </div>
         <div class="kpi">
@@ -1071,35 +1071,35 @@
       <div class="navy-foot">
         <span>Held-out set 2 · skill vs no kit · 3 runs/task per arm (averages include failures).</span>
         <div class="btn-row">
-          <a class="btn btn-navy" href="benchmark">Full 10-model results →</a>
+          <a class="btn btn-navy" href="benchmark">Full 11-model results →</a>
           <a class="btn btn-navy" href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md" target="_blank" rel="noopener noreferrer">Methodology ↗</a>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 4. How the 10 models compare -->
+  <!-- 4. How the 11 models compare -->
   <section class="sec sec-alt" id="models">
     <div class="container">
       <div class="sec-head-split">
         <div>
           <p class="kicker">Model selection</p>
           <div class="rule"></div>
-          <h2>How the 10 models compare</h2>
-          <p class="lead"><a class="link" href="tasks.html#set2">Held-out set 2</a> averages (skill vs no kit) across all ten evaluated models, plus the top pick from each provider:</p>
+          <h2>How the 11 models compare</h2>
+          <p class="lead"><a class="link" href="tasks.html#set2">Held-out set 2</a> averages (skill vs no kit) across all eleven evaluated models, plus the top pick from each provider:</p>
         </div>
         <div class="btn-row">
-          <a class="btn btn-primary" href="benchmark">All 10 models →</a>
+          <a class="btn btn-primary" href="benchmark">All 11 models →</a>
           <a class="btn" href="https://github.com/cozyroc/ssis-agent-kit#benchmarks" target="_blank" rel="noopener noreferrer">Summary table ↗</a>
         </div>
       </div>
 
       <figure class="chart-card" style="margin-left:0;margin-right:0;">
         <div class="chart-scroll">
-          <img src="./assets/set2-chart-light.svg" alt="Held-out set 2 with kit: average time per task vs average cost per task across all 10 tested models, showing the 100%-pass frontier from Sonnet 5.5 (86 s, $0.31) through Astra 6.3, Sol 6.2, Terra 6.1, to DeepSeek V4.1 Flash 1214 (385 s, $0.044)">
+          <img src="./assets/set2-chart-light.svg" alt="Held-out set 2 with kit: average time per task vs average cost per task across all 11 tested models, showing the 100%-pass frontier from Sonnet 5.5 (86 s, $0.31) through Astra 6.3, Sol 6.2, Terra 6.1, to DeepSeek V4.1 Flash 1214 (385 s, $0.044)">
         </div>
         <figcaption class="chart-cap">
-          <span>All 10 models on held-out set 2 (with kit): average time vs average cost per task. Green dashed line marks the 100%-pass speed/cost frontier.</span>
+          <span>All 11 models on held-out set 2 (with kit): average time vs average cost per task. Green dashed line marks the 100%-pass speed/cost frontier.</span>
           <a class="link" href="./assets/set2-chart-light.svg" target="_blank" rel="noopener noreferrer">Open full-size chart ↗</a>
         </figcaption>
       </figure>
@@ -1159,7 +1159,7 @@
 
         <div class="m-row">
           <div>
-            <div class="m-name">Gemini 4 Hydrogen</div>
+            <div class="m-name">Gemini Helium</div>
             <div class="m-sub">Antigravity · low effort</div>
           </div>
           <div>
@@ -1168,13 +1168,13 @@
           </div>
           <div>
             <div class="m-mobile-lbl">Avg time / task (kit)</div>
-            <div class="bar-top"><span>185 s</span><span class="save">−33%</span></div>
-            <div class="bar-track"><div class="bar-time" style="width:48%"></div></div>
+            <div class="bar-top"><span>133 s</span><span class="save">0%</span></div>
+            <div class="bar-track"><div class="bar-time" style="width:35%"></div></div>
           </div>
           <div>
             <div class="m-mobile-lbl">Avg cost / task (kit)</div>
-            <div class="bar-top"><span>$0.27</span><span class="save">−45%</span></div>
-            <div class="bar-track"><div class="bar-cost" style="width:87%"></div></div>
+            <div class="bar-top"><span>$0.24</span><span class="save">−23%</span></div>
+            <div class="bar-track"><div class="bar-cost" style="width:76%"></div></div>
           </div>
           <div><span class="pill pill-blue">Best on Google's stack</span></div>
         </div>
@@ -1336,7 +1336,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\web-install.ps1 -NoSkill</
 
       <div class="btn-row" style="margin-top:24px;">
         <a class="btn btn-primary" href="https://github.com/cozyroc/ssis-agent-kit#quickstart" target="_blank" rel="noopener noreferrer">Full Quickstart on GitHub ↗</a>
-        <a class="btn" href="benchmark">Full 10-model Results →</a>
+        <a class="btn" href="benchmark">Full 11-model Results →</a>
       </div>
     </div>
   </section>

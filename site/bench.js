@@ -5,7 +5,7 @@ const NAMES = {
   "qwen4-max": "Qwen4 Max", "kimi-k3.1-pro": "Kimi K3.1 Pro", "gemini-4-argon": "Gemini 4 Argon",
   "glm-5.4": "GLM 5.4", "grok-4.7": "Grok 4.7",
   "deepseek-v4.1-flash": "DeepSeek V4.1 Flash 1017", "deepseek-v4.1-flash-1214": "DeepSeek V4.1 Flash 1214",
-  "gemini-4-neon": "Gemini 4 Neon", "gemini-4-hydrogen": "Gemini 4 Hydrogen"
+  "gemini-4-neon": "Gemini 4 Neon", "gemini-4-hydrogen": "Gemini 4 Hydrogen", "gemini-helium": "Gemini Helium"
 };
 const TASKS = ["CustomerSales", "Ingest", "Delta"];
 const name = m => NAMES[m] || m;
@@ -82,14 +82,14 @@ async function loadHeldout() {
   })))];
 }
 
-// Gemini 4 Neon and Hydrogen through Antigravity on all nine tasks, three repeats. Tokens from the Antigravity transcripts,
-// cost at Google list prices.
-const GEMINI_FILE = "gemini-g121001-g121139.csv";
+// Gemini through Antigravity, three repeats: Neon and Hydrogen on all nine tasks, Helium on held-out set 2. Tokens from the
+// Antigravity transcripts, cost at Google list prices.
+const GEMINI_FILES = ["gemini-g121001-g121139.csv", "gemini-helium-h121901-h121923.csv"];
 const ALL_TASKS = [["CustomerSales", "Dev"], ["Ingest", "Dev"], ["Delta", "Dev"], ["Dimension", "Set 1"], ["Reconcile", "Set 1"],
                    ["Change", "Set 1"], ["Regions", "Set 2"], ["WideReport", "Set 2"], ["Restart", "Set 2"]];
 async function loadGemini() {
-  const text = await fetch("data/" + GEMINI_FILE).then(r => r.text());
-  return parseCsv(text).map(r => ({ arm: r.arm, task: r.task, round: r.round, repeat: +r.repeat, model: r.model, passed: r.passed === "True",
+  const texts = await Promise.all(GEMINI_FILES.map(f => fetch("data/" + f).then(r => r.text())));
+  return texts.flatMap(t => parseCsv(t)).map(r => ({ arm: r.arm, task: r.task, round: r.round, repeat: +r.repeat, model: r.model, passed: r.passed === "True",
     seconds: +r.seconds, tokens: +r.input_tokens, cached: +r.cached_input_tokens, out: +r.output_tokens, steps: +r.steps,
     cost: +r.cost_usd, accept: r.acceptance_runs === "" ? null : +r.acceptance_runs }));
 }

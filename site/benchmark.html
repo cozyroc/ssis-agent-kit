@@ -29,7 +29,7 @@
 </header>
 <section class="page-head">
   <div class="container">
-    <p class="kicker">Benchmarks · Ten Models · Held-out &amp; Dev Tasks</p>
+    <p class="kicker">Benchmarks · Eleven Models · Held-out &amp; Dev Tasks</p>
     <div class="rule"></div>
     <h1>SSIS Agent Kit benchmarks</h1>
     <p class="lead">AI coding agents building SQL Server Integration Services projects, with and without the
@@ -75,8 +75,9 @@ without it, one run per task.</p>
 <p class="note"><b>Development-task savings are overstated.</b> Astra 6.2 has not run the held-out tasks.</p>
 <div class="wrap"><table id="openai-table"></table></div>
 
-<h2 id="gemini">Google Gemini: Gemini 4 Neon and Gemini 4 Hydrogen</h2>
-<p class="muted">Through Antigravity, low effort, on all nine tasks, <b>three runs per model, task and arm</b> (108 runs), kit release 1.1.0.
+<h2 id="gemini">Google Gemini: Gemini 4 Neon, Gemini 4 Hydrogen and Gemini Helium</h2>
+<p class="muted">Through Antigravity, low effort, <b>three runs per model, task and arm</b>: Neon and Hydrogen on all nine tasks (108 runs, kit release 1.1.0),
+Gemini Helium on held-out set 2 (18 runs, 2026-12-19, kit 1.1.2; one Helium kit run wrote its project to a misspelled copy of its folder name and was checked there).
 Each figure is the <b>median of the three runs</b>; "Passed" counts the runs that passed. Every run was re-checked by running its
 acceptance test again. Time runs from the delegated task's start to its completion (one run ends at its final report instead,
 because a stray background command kept it open). Eleven launches were voided and rerun from scratch: four because of a setup
@@ -102,7 +103,7 @@ and <b>DeepSeek V4.1 Flash 1017</b> (rounds 123-128, 135-137 with the kit; 138-1
 <div class="wrap"><table id="opencode-table"></table></div>
 
 <h2 id="all">Claude Code, Codex and OpenCode models compared on the development tasks</h2>
-<p class="muted">The rounds through Claude Code, Codex and OpenCode (Gemini 4 Neon and Hydrogen are in <a href="#gemini">their own section</a>). Each figure is the sum of the per-task medians; cost is at API list prices.
+<p class="muted">The rounds through Claude Code, Codex and OpenCode (the Gemini models are in <a href="#gemini">their own section</a>). Each figure is the sum of the per-task medians; cost is at API list prices.
 Models marked <sup>¹</sup> ran through OpenCode. Every single run, with cached and output tokens: <a href="runs.html">all runs</a>.</p>
 <div class="kpis" id="kpis"></div>
 <div class="wrap"><table id="models"></table></div>
@@ -112,7 +113,7 @@ Models marked <sup>¹</sup> ran through OpenCode. Every single run, with cached 
   <li><b>Tasks:</b> CustomerSales, Ingest and Delta, the development tasks the kit was built and tuned on, and the held-out tasks
     Dimension, Reconcile and Change (set 1) and Regions, WideReport and Restart (set 2), all described on <a href="tasks.html">the tasks page</a>. A run passes when the task's acceptance test passes.</li>
   <li><b>Time</b> is wall-clock seconds for the whole agent session (Gemini: the delegated task's start to its completion). <b>Tokens</b> are input tokens, most of them cached.</li>
-  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the OpenAI models at prices from third-party price lists, the OpenCode models at OpenCode's prices, and Gemini 4 Neon and Hydrogen at Google's API list prices (an estimate: those runs used an Antigravity plan).</li>
+  <li><b>Cost</b> is computed from each run's token log at API list prices: Opus 5.5 and Sonnet 5.5 at Anthropic's prices, the OpenAI models at prices from third-party price lists, the OpenCode models at OpenCode's prices, and the Gemini models at Google's API list prices (an estimate: those runs used an Antigravity plan; Gemini Helium has the same list price as Hydrogen).</li>
   <li>Without the kit the agents had 15 minutes per task (30 on held-out set 2); the Gemini runs had 20 minutes in both arms, stated in the prompt and not enforced. A failed run still counts the money it spent.</li>
   <li>Raw data: <a href="https://github.com/cozyroc/ssis-agent-kit/tree/main/benchmarks">benchmarks/</a>; method and history in <a href="https://github.com/cozyroc/ssis-agent-kit/blob/main/benchmarks/README.md">benchmarks/README.md</a>.</li>
 </ul>
@@ -320,7 +321,7 @@ loadGemini().then(runs => {
     [passed("kit"), "runs passed with the kit"],
     [passed("nokit"), "runs passed without it"],
     ...models.map(m => [`${pct(tot(m, ["Set 2"]))} · ${pct(tot(m, ["Set 2"], "cost"))}`, `less time · lower cost, ${name(m)}, held-out set 2`]),
-    ...models.map(m => [`${pct(tot(m, ["Dev"]))} · ${pct(tot(m, ["Dev"], "cost"))}`, `less time · lower cost, ${name(m)}, development tasks`]),
+    ...models.filter(m => tot(m, ["Dev"]) != null).map(m => [`${pct(tot(m, ["Dev"]))} · ${pct(tot(m, ["Dev"], "cost"))}`, `less time · lower cost, ${name(m)}, development tasks`]),
   ]);
 }).catch(e => { document.getElementById("gkpis").textContent = "Could not load the Gemini data: " + e; });
 </script>

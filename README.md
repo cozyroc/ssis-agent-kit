@@ -131,6 +131,7 @@ Flash 1214 and 1017 ran at default effort; 1017 had two no-kit repeats because R
 | Astra 6.3 | Codex | 9/9 → 9/9 | 99 s | $0.30 | 36% | 27% |
 | Opus 5.5 | Claude Code | 9/9 → 9/9 | 123 s | $0.66 | 45% | 33% |
 | Sol 6.2 | Codex | 9/9 → 9/9 | 131 s | $0.16 | 44% | 30% |
+| Gemini Helium | Antigravity | 9/9 → 9/9 | 133 s | $0.24 | 0% | 23% |
 | Terra 6.1 | Codex | 8/9 → **9/9** | 139 s | $0.08 | 52% | 49% |
 | Gemini 4 Hydrogen | Antigravity | 9/9 → 9/9 | 185 s | $0.27 | 33% | 45% |
 | Gemini 4 Neon | Antigravity | 9/9 → 9/9 | 197 s | $0.43 | 16% | 25% |
@@ -142,7 +143,7 @@ Averages and savings are computed from per-task averages over all runs of an arm
 Flash 1214, 2 of 9 no-kit runs timed out and 1 failed validation; on Restart, where both arms passed 3/3, the kit saved 59%
 time and 57% cost; for 1017, 4 of 6 no-kit runs timed out, saving 37% time and 46% cost on Restart). Each provider ran in its own harness (and Opus/Sonnet ran earlier with agent memory on), so small speed differences
 across providers reflect the harness as well as the model. The site's Gemini section uses sums of per-task medians instead
-(Hydrogen 38% time and 47% cost, Neon 11% and 23%).
+(Hydrogen 38% time and 47% cost, Neon 11% and 23%, Helium 3% and 19%).
 
 **Which model to pick (with the kit):**
 
@@ -152,17 +153,19 @@ across providers reflect the harness as well as the model. The site's Gemini sec
   **$0.16/task** (131 s/task, 9/9 passed — about half the cost of Sonnet 5.5 and Astra 6.3, and 4× cheaper than Opus 5.5).
 - **Lowest cost (when speed does not matter):** **DeepSeek V4.1 Flash 1214** passed 9/9 at **$0.044/task** and **385 s/task**
   (6/9 without the kit — 37% faster and 21% cheaper than the earlier **1017** release at 607 s and $0.056/task).
-- **On Google's stack:** **Gemini 4 Hydrogen** beat **Gemini 4 Neon** on both speed and cost (185 s / $0.27 vs 197 s / $0.43;
-  both 9/9).
+- **On Google's stack:** **Gemini Helium** was the fastest and cheapest Gemini model (133 s / $0.24, 9/9), ahead of
+  **Gemini 4 Hydrogen** (185 s / $0.27) and **Gemini 4 Neon** (197 s / $0.43); Helium has the same list price as Hydrogen.
 - **Not reliable enough unattended:** **Luna 6** passed 5 of 9 runs with the kit (0/3 on Regions) and 0 of 9 without, at
   491 s/task.
 
 **What the kit changes:**
 
-- **Strong models pass without the kit; the kit makes them faster and cheaper.** Across all nine tasks the Gemini kit runs
+- **Strong models pass without the kit; the kit makes them cheaper and, for most, faster.** Across all nine tasks the Gemini kit runs
   also retried less: 36 of 54 passed the acceptance test on the first try, against 6 of 54 without (one no-kit run failed).
 - **The gain was smallest on set 2 tasks that need components the kit has no helpers for**; Gemini 4 Neon was 10% slower
-  with the kit on one of them (median of three), and its set 2 saving moved between 7% and 31% across repeats.
+  with the kit on one of them (median of three), and its set 2 saving moved between 7% and 31% across repeats. Gemini Helium,
+  already the fastest Gemini model without the kit, gained no time on set 2: slower with it on Regions (217 s vs 144 s on
+  average), faster on WideReport and Restart. It still cost 23% less, writing half the output tokens.
 - **Smaller and cheaper models often fail without it.** On set 2, DeepSeek V4.1 Flash 1214 went from 6/9 without the kit to
   9/9 with it (cutting average time by 69% and cost by 67%), DeepSeek V4.1 Flash 1017 went from 2/6 to 9/9, and Luna 6 went
   from 0/9 to 5/9. On the development tasks every kit run passed, against 68% without.

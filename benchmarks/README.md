@@ -40,6 +40,7 @@ table: [Rounds 59-76](#rounds-59-76-held-out-set-2-2026-12-07).
 | **Held-out set 2, Sol 6.2** | 117-122, 129-131 | 18: three per task and arm | 18/18 passed. Kit -44% time, -30% cost in total: 1175 s and $1.45 against 2103 s and $2.08 ([details](#rounds-117-122-129-131-sol-62-on-held-out-set-2-2026-12-13)) | `3897609` / `a0b38ed` / `9a18771` |
 | **Held-out set 2, DeepSeek V4.1 Flash 1017** | 123-128, 135-143 | 15: three per task with kit, two without | 9/9 passed with kit (607 s, $0.056/task) vs 2/6 without (1428 s, $0.123/task; -58% time, -55% cost per task) ([details](#rounds-123-128-135-143-deepseek-v41-flash-1017-on-held-out-set-2-2026-12-13-to-2026-12-14)) | `b85aaac` / `6ba6fc0` / `fba64c5` |
 | **Gemini 4 Neon and Hydrogen**, all nine tasks | g121001-g121009, g121121-g121129, g121131-g121139 | 108: three per model, task and arm | 54/54 passed with the kit, 53/54 without. On set 2 (sums of medians) the kit cut time by 11% (Neon) and 38% (Hydrogen) and cost by 23% and 47%; on set 1 time by 54% and 76%, on the development tasks by 71% and 74% ([details](#gemini-4-neon-and-hydrogen-on-all-nine-tasks-2026-12-10-to-2026-12-11)) | `v1.1.0` (`35e86c5`) |
+| **Gemini Helium**, held-out set 2 | h121901-h121903, h121911-h121913, h121921-h121923 | 18: three per task and arm | 18/18 passed. With the kit 133 s and $0.24 per task against 134 s and $0.31 without: **no time saved**, 23% lower cost (sums of medians: 3% and 19%) ([details](#gemini-helium-on-held-out-set-2-2026-12-19)) | `v1.1.2` (`2d182e8`) |
 | **Development tasks** (CustomerSales, Ingest, Delta): the kit was built on them, so these savings are **overstated** | 20-40 | Kit: 3 per cell (rounds 20-22); no kit, OpenCode, Luna: 1 per cell | Kit 48/48 vs no kit 13/18 for the GPT and Claude models; time -78%, cost -71% where both passed (table below) | earlier versions |
 
 **The development-task result below, read with this in mind:** CustomerSales, Ingest and Delta are the kit's *development*
@@ -92,6 +93,8 @@ Every pass was re-checked independently with the same acceptance test. Details b
 | `gemini-g121001-g121139.csv` | Gemini 4 Neon and Hydrogen on all nine tasks, three repeats (108 runs): arm, task, round, repeat, seconds, input, cached and output tokens, model calls (`steps`), cost at Google list prices, acceptance runs counted from the transcript and as the agent reported. |
 | `gemini-20261210/` | Repeat 1 of those runs: protocol, one result file per run (independent verification, timing, tokens, cost, audit note), the kit and no-kit prompts, and the scripts that recorded them (`record.py`, `tokens.py`, `aggregate.py`). |
 | `gemini-20261211/` | Repeats 2 and 3: protocol, one result file per run, the voided launches (`VOID.md`) and run notes (`notes.md`), and the scripts that prepared, re-checked and recorded them (`prep.py`, `reset.py`, `verify.py`, `record.py`, `tokens.py`) and built the CSV from all three repeats (`aggregate.py`). |
+| `gemini-helium-h121901-h121923.csv` | Gemini Helium on held-out set 2, three repeats (18 runs), in the columns of the Neon/Hydrogen file. |
+| `gemini-helium-20261219/` | Those runs: the kit and no-kit prompts, T3 Code's request and completion times (`harness-times.tsv`), run notes (`notes.md`) and the scripts that re-checked and collected them (`verify.py`, `collect.py`). |
 | `opencode-nokit-r41-r43.csv` | Qwen4 Max and Kimi K3.1 Pro without the kit (rounds 41-43; round 43 hit the OpenCode Go usage limit and does not count). |
 | `costs-r20-r40.csv` | Every run in the main README's table (kit rounds 20-22 and 35-37, no-kit rounds 23-25, 31 and 38-40) with cached and output tokens and its cost at API list prices. |
 | `split-r16-r17.csv` | The skill-split measurement (rounds 16-17): 60 skill-arm runs, both tasks, seconds, input tokens and steps. |
@@ -679,6 +682,49 @@ Median of the three runs per cell; totals are sums of those medians (as on the s
   the prompts and no tool call into a memory or agent configuration folder (`.gemini`, `.claude`, `.codex`); Antigravity's own
   system prompt is not in the transcript, so injected context cannot be ruled out.
 
+## Gemini Helium on held-out set 2 (2026-12-19)
+
+Gemini Helium (`gemini-helium`, generally available since 2026-12-18) at low thought level through Antigravity, run the same
+way as Gemini 4 Neon and Hydrogen above: a T3 Code delegated task per run, a fresh session each time, the same prompt wording
+(`gemini-helium-20261219/prompt-*-example.txt`) and a 20-minute budget for both arms, stated in the prompt and not enforced.
+**Three runs per task and arm** on held-out set 2 (18 runs): repeat 1 is rounds h121901-h121903, repeats 2 and 3 are
+h121911-h121913 and h121921-h121923. Kit: release 1.1.2 (`2d182e8`), a snapshot per round made by `run.ps1 -Step setup`. Up to
+four runs shared the machine. Per-run data: `gemini-helium-h121901-h121923.csv`.
+
+- **Time** runs from the delegated task's request to its completion as T3 Code recorded them (`harness-times.tsv`), as for
+  Neon and Hydrogen. **Tokens** come from each run's Antigravity transcript; **cost** is those tokens at Google's list price
+  for Gemini Helium, the same as Gemini 4 Hydrogen ($1.50 input, $0.075 cached input, $7.50 output per 1M tokens): an
+  estimate, since the runs used an Antigravity plan. Every run was re-checked by running its acceptance test again
+  (`verify.py`); `collect.py` built the CSV.
+- **One run worked in the wrong folder:** `h121921-geminiheliumlow-skill` (Regions, kit, repeat 3) wrote its whole project to
+  `h121921-geminiheliumlow_skill` (underscore) instead of its empty working folder. It used its own warehouse and touched no
+  other run's files; it counts, and was re-checked from that folder. No launch was voided.
+
+| Task | With the kit (3 runs) | Without the kit (3 runs) | Saved (medians: time, cost) |
+|---|---|---|---|
+| Regions | 3/3 · 223 s · $0.39 (200, 223, 229 s) | 3/3 · 148 s · $0.35 (148, 161, 124 s) | **-51%, -12%** |
+| WideReport | 3/3 · 110 s · $0.20 (173, 106, 110 s) | 3/3 · 166 s · $0.33 (114, 252, 166 s) | 34%, 41% |
+| Restart | 3/3 · 49 s · $0.10 (49, 67, 41 s) | 3/3 · 78 s · $0.17 (78, 82, 78 s) | 37%, 41% |
+| **Set 2, sums of medians** | **382 s · $0.69** | **392 s · $0.85** | **3%, 19%** |
+| Set 2, average per task | 133 s · $0.24 | 134 s · $0.31 | 0%, 23% |
+
+- **The fastest Gemini model in both arms.** With the kit Helium averaged 133 s and $0.24 per task against Hydrogen's 185 s
+  and $0.27 and Neon's 197 s and $0.43; without the kit 134 s against 234 s (Neon) and 275 s (Hydrogen) (averages of all runs).
+- **The kit cut cost, not time.** Without the kit Helium was already fast, so the kit's time gain on WideReport and Restart
+  was cancelled by Regions, where every kit run was slower than every no-kit run. Regions needs the Cache connection manager,
+  Cache Transform, cache-mode Lookup and a Foreach ADO loop, none of which the kit has helpers for; all three kit runs built
+  them through the raw object model, and all three lost an acceptance run to the same detail: the Foreach ADO enumerator's
+  `Type` left at 0 (`EnumerateTables`) instead of `EnumerateRowsInFirstTable`. The kit runs wrote 52% fewer
+  output tokens (the dearest ones) and read 29% more input (sums of medians), so cost still fell.
+- **Repeats point both ways:** the kit's set 2 time saving was -24%, 20% and -3% in repeats 1-3 (cost 8%, 36% and 21%).
+- **Retries:** 3 of 9 kit runs and 2 of 9 no-kit runs passed the acceptance test on the first try; 19 acceptance runs in all
+  against 26, counted from the transcripts (each `run_command` that invoked `acceptance.py`) and matching what the agents
+  reported. Five of the nine no-kit runs first hand-wrote an `@Project.manifest` that `dtexec` rejected ("'Project' element
+  for Project is missing"); all six WideReport runs, in both arms, first lost the leading zero of `0.00` in the fixed-width
+  file.
+- **Memory:** as for Neon and Hydrogen, the delegation has no switch for Antigravity's history or knowledge features. Each
+  run was a fresh session told not to use memory; all 18 reported no injected memory or kit guidance.
+
 ## Cost (rounds 20-40)
 
 The main README ranks the models by what the three tasks cost with the kit. Each run's cost comes from its own logs
@@ -698,7 +744,7 @@ Terra 6.1 $1 / $0.05 / $5, Luna 6 $0.10 / $0.01 / $0.50. The OpenCode models are
 
 ## Caveats
 
-- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and all held-out set 2 models (rounds 59-76, 81-98, 117-122, 129-131, 132-134, 123-128, 135-137 and 146-163, plus Astra 6.3's set 2 rows in 99-116). One run
+- Repeats differ by round. Three runs per cell (medians reported): kit rounds 20-22 and all held-out set 2 models (rounds 59-76, 81-98, 117-122, 129-131, 132-134, 123-128, 135-137 and 146-163, plus Astra 6.3's set 2 rows in 99-116; the Gemini runs, g121001-g121139 and h121901-h121923). One run
   per cell: the no-kit rounds 23-25, 31 and 38-40, OpenCode dev tasks, Luna dev tasks, held-out set 1 (47-52), rounds 53-58 and 77-78. Two runs per cell: Astra 6.3 dev and set 1 (rounds 99-116) and DeepSeek V4.1 Flash 1017 no-kit set 2 (rounds 138-143). With one run,
   differences of 10-20 s, and often more, are within run-to-run variation: three repeats of one cell in set 2 spread by up to 340 s.
 - Totals and medians: the set 2 percentages are totals over all runs of an arm; the site's tables show per-cell medians
